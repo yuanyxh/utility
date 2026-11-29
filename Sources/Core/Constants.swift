@@ -153,6 +153,7 @@ enum EnvKeys {
     static let neuronTrashDays = "MEMORY_NEURON_TRASH_DAYS"
     static let neuronLlmPairs = "MEMORY_NEURON_LLM_PAIRS"
     static let neuronReviewConcurrency = "MEMORY_NEURON_REVIEW_CONCURRENCY"
+    static let neuronOrphanSweep = "MEMORY_NEURON_ORPHAN_SWEEP"
 
     /// Cross-encoder model directory; `RECALL_RERANK=0` disables re-ranking.
     static let rerankModelDir = "RERANK_MODEL_DIR"

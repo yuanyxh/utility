@@ -446,7 +446,6 @@ claude mcp add --transport http mino-brain http://127.0.0.1:[PORT]
 | `forget` | 删除记忆 |
 | `set_memory_processed` | 读写记忆 processed 位 |
 | `project_search` | 代码库多层级检索 |
-| `project_notes` | 项目本地 Markdown 文档检索 |
 | `tool_resource` | 读取 skill 附属资源 |
 | (动态) | `MCP/Skills` 下每个 skill 注册为一个工具 |
 
@@ -555,7 +554,7 @@ cp -R examples/zh-Hans/MCP/* ~/.config/utility/notes/MCP/
 | `mcp.memoryMaxContentChars` | `0` | 单条记忆的建议长度上限(字符)，超限只警告不拒写；`0` 不限 |
 | `mcp.memoryMaxSummaries` / `memoryMaxSummariesPerEpisode` | `0` | 活跃整合摘要的预算；超预算时最旧摘要折叠为一条更高层级摘要(上限 3 层)；`0` 不折叠 |
 | `mcp.rankSignalRecency` / `rankSignalAccess` / `rankSignalQuality` | `0` | 可选排序信号，需先在评测集上对比再逐个开启；全 `0` 为纯相关度排序 |
-| `mcp.neuron` | 见 `default-config.yaml` | 记忆神经网：`enabled`/`build`/`maintenance`、扩散 `maxDepth`/`beam`/`activationFloor`、分层 `archiveDays`/`trashDays`、每日建边 `llmPairs`、审查并发 `reviewConcurrency` |
+| `mcp.neuron` | 见 `default-config.yaml` | 记忆神经网：`enabled`/`build`/`maintenance`、扩散 `maxDepth`/`beam`/`activationFloor`、分层 `archiveDays`/`trashDays`、每日建边 `llmPairs`、审查并发 `reviewConcurrency`、孤立补扫 `orphanSweep` |
 | `mcp.synonyms` | `{}` | 检索同义词增量补充(同名覆盖、异名追加) |
 | `mcp.toolDefaults` | `recall: 6` 等 | 各工具默认返回条数 |
 | `mcp.qdrantPath` / `knowledgeBasePath` | `""` | 存储路径；留空用默认路径 |

@@ -307,6 +307,7 @@ enum PythonScriptRunner {
             (EnvKeys.neuronTrashDays, String(mcp.neuron.trashDays)),
             (EnvKeys.neuronLlmPairs, String(mcp.neuron.llmPairs)),
             (EnvKeys.neuronReviewConcurrency, String(mcp.neuron.reviewConcurrency)),
+            (EnvKeys.neuronOrphanSweep, String(mcp.neuron.orphanSweep)),
         ]
         for (key, value) in neuronEnv {
             env[key] = value

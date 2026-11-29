@@ -1,7 +1,7 @@
 # 项目依赖图（graph.sqlite）
 
 `utility -a` 触发 gateway 在项目根写 `.agent-gateway/graph.sqlite`，MCP 工具 `project_lookup` / `project_impact` 读它。
-两个工具与 `project_notes` 一样必传项目根 `path`，图库由 `<path>/.agent-gateway/graph.sqlite` 派生；旧项目的 `.utility/graph.sqlite` 只读回退并在首次写入时复制到新路径。
+两个工具均必传项目根 `path`，图库由 `<path>/.agent-gateway/graph.sqlite` 派生；旧项目的 `.utility/graph.sqlite` 只读回退并在首次写入时复制到新路径。
 旧 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，图库是唯一的项目索引。
 
 ## 组件

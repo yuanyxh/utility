@@ -103,7 +103,6 @@ enum GatewayConfigWriter {
             "maxContentChars": mcp.memoryMaxContentChars,
             "maxSummaries": mcp.memoryMaxSummaries,
             "maxSummariesPerEpisode": mcp.memoryMaxSummariesPerEpisode,
-            "governanceApply": mcp.memoryGovernanceApply,
             "rankSignal": [
                 "recency": mcp.rankSignalRecency,
                 "access": mcp.rankSignalAccess,
@@ -120,6 +119,7 @@ enum GatewayConfigWriter {
                 "trashDays": mcp.neuron.trashDays,
                 "llmPairs": mcp.neuron.llmPairs,
                 "reviewConcurrency": mcp.neuron.reviewConcurrency,
+                "orphanSweep": mcp.neuron.orphanSweep,
             ],
             "brain": [
                 "pairMode": mcp.brain.pairMode,

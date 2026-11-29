@@ -131,3 +131,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 - 新增 `workspace.agentCli` 作为全局默认启动命令；解析顺序：工作区 `protocol.startCommand` → `workspace.agentCli` → 无。会话创建与卡片 `start_command`/`startable` 共用同一解析。
 - 理由：生产 10 张卡 `start_command` 全为空，`startable=false`，`service_start` 无法拉起任何工作区；逐工作区配置成本高。
 - 验证：隔离 HOME 真实应用 + tmux，control start 后全局命令落盘 `AGENT_CLI_OK`；证据 `.agent/plans/2026-11-25-agent-mesh/evidence/agent-cli-config.md`。
+
+## 2026-11-29 下线 project_notes
+
+**决策**：整条链移除 MCP 工具 `project_notes`（tool/schema/handler/默认值/文案）、`ProjectNotesArm`、`search_notes_*` 缓存与 REST `/api/project/notes/prewarm`；两仓文档同步。
+
+**理由**：运行时的 notes 预热线程、笔记嵌入计算与缓存读写占用不可接受；该工具低频。
+
+**影响**：项目 Markdown 失去向量语义检索，`recall` 的 `lexical_notes` 臂仅提供词法检索；`reranker`/`embedder` 仍被 `recall` 使用，常驻内存不因此释放。已落盘 `note_vectors.sqlite` 无读者，清理需另行确认。
