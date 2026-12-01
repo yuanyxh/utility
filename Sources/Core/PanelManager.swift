@@ -41,18 +41,32 @@ public final class PanelManager {
     }
 
     private func onRequestClose(_ panel: PanelProtocol) {
+        let target = externalRestoreTarget(panel)
         remove(panel.panelID)
+        if let target {
+            // Activate first so no workspace window grabs key while the panel goes away.
+            restore(to: target)
+            panel.closePanel()
+            return
+        }
         panel.closePanel()
         hideIfEmpty()
     }
 
     private func onRequestPaste(_ panel: PanelProtocol) {
+        let target = externalRestoreTarget(panel)
         lock.lock()
         let idx = stack.firstIndex(where: { $0.panelID == panel.panelID })
         let nextPanel: PanelProtocol? = (idx ?? 0) > 0 ? stack[(idx ?? 0) - 1] : nil
         lock.unlock()
 
         remove(panel.panelID)
+        if let target {
+            restore(to: target)
+            panel.closePanel()
+            schedulePaste(attempts: 9)
+            return
+        }
         panel.closePanel()
         if nextPanel != nil {
             cgEventPaste()
@@ -60,6 +74,18 @@ public final class PanelManager {
         } else {
             finishPaste()
         }
+    }
+
+    /// The app that opened the panel, when it is not utility itself.
+    private func externalRestoreTarget(_ panel: PanelProtocol) -> NSRunningApplication? {
+        guard let app = panel.restoreTargetApplication, !app.isTerminated else {
+            return nil
+        }
+        return app
+    }
+
+    private func restore(to app: NSRunningApplication) {
+        _ = app.activate(options: [])
     }
 
     /// Paste into the tool window when staying in-app, else into the previous app.

@@ -80,6 +80,13 @@ public final class TranslationPanelController: NSWindowController {
     /// Frontmost app before the panel opened (restored when pasting)
     var previousFrontmostApp: NSRunningApplication?
 
+    /// App that should regain focus after paste or ESC; nil when utility itself triggered the panel.
+    var restoreTargetApplication: NSRunningApplication? {
+        guard let app = previousFrontmostApp, !app.isTerminated else { return nil }
+        let current = NSRunningApplication.current
+        return app.processIdentifier == current.processIdentifier ? nil : app
+    }
+
     public init() {
         let panel = TranslationPanel(
             contentRect: NSRect(x: 0, y: 0, width: 620, height: 440),
@@ -436,6 +443,8 @@ extension TranslationPanelController: PanelProtocol {
     }
 
     func showPanel(context: [String: Any]?) {
+        // Capture the trigger app before any activation moves focus to utility.
+        previousFrontmostApp = NSWorkspace.shared.frontmostApplication
         if let text = context?["text"] as? String, !text.isEmpty {
             show(with: text)
             startTranslation(text: text)
