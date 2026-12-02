@@ -178,6 +178,6 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - **仓边界（2026-10-26 定）**：Python 能力层迁往独立仓 `agent-gateway`（随 app 分发 wheel，首启装 venv）；
   服务端与 RN/Expo 在独立 workspace 仓（Node/TS）。**禁止在本仓新增服务端、Agent、移动端代码**，
   也禁止把 Python 层再做成本仓内的"多包"；`Sources/MCPScripts` 已于 2026-10-26 随 G2 删除
-- Orchestrate 已实现 + 真实测试验证通过（2026-07-15），但代码已移除（2026-08-03 确认），设计沉淀见 `.claude/docs/architecture/design-notes.md` 与 `.claude/plans/agent-orchestrate.md`
+- Orchestrate 已实现 + 真实测试验证通过（2026-07-15），但代码已移除（2026-08-03 确认），设计沉淀见 `.claude/docs/architecture/design-notes.md` 与 `.agent/plans/legacy/agent-orchestrate.md`
 - devflow 研发编排（云效需求拉取 → 子会话 → 状态流转 → 汇报）为当前落地方向
 - MCP 移植、Agent 寄生模式已完成；项目依赖图持续维护

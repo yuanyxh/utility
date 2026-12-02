@@ -18,6 +18,7 @@
 | `.agent/domains/macos-desktop-app.md` | 窗口、焦点、权限、打包 |
 | `.agent/domains/terminal-integration.md` | 终端能力、输入编码、通知 |
 | `.claude/docs/architecture/*.md` | 模块级实现细节与历史踩坑 |
+| `.agent/knowledge/interaction-observability.md` | 开发期视觉、终端与协议交互的观测手段与判定标准 |
 | `.agent/lessons.md` | 本项目的验证与重构教训 |
 
 ## 加载规则

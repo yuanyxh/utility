@@ -378,7 +378,7 @@ output: {json_keys: [judge]}
 
 ## 七、文档状态
 
-- 本文件已落位于 `.claude/plans/ai-capability-governance.md`（原 `a.md`，已移入）。
+- 本文件已落位于 `.agent/plans/legacy/ai-capability-governance.md`（原 `a.md`，已移入）。
 - `c.md`（Token Proxy 输入成本治理头脑风暴）仍在仓库根目录，按用户「不处理」保留原状。
 - 工作区未提交：阶段 1 + 阶段 0.1–0.4 + 阶段 2（`EnvKeys`、17 处改名、契约校验扩到 5 组、gen-article 死代码清理）+ 阶段 5（新增 `llm_client.py`；改 `summary_llm.py` / `server.py` / `proxy_usage.py` / `proxy_router.py` / `token_proxy.py` / `scripts/check-router-config-contract.py`）+ 阶段 3（`ConfigDefaults`、`ai.llmTimeout` → `AI_LLM_TIMEOUT`、`config.llm_timeout()` 单一来源链、`default-config.yaml`）+ 阶段 4（`server_embed` 维度解析、`server` 启动维度校验）+ **阶段 6 主体**（新增 `prompt_loader.py` + `prompts/zh-Hans/` 10 个模板；改 `summarize.py` / `summary_rules.py` / `server.py` / `proxy_router.py` / `config.py`；Swift 侧 `L10n` 语言判据收敛 + `EnvKeys.utilityLang` 注入 + `default-config.yaml`）+ `.claude/CLAUDE.md` 同步（七处：输入过滤、classifier 加速、转发入口与模型发现、LLM 统一入口、超时单一来源与两个 aiTimeout 辨析、embedder 维度解析与冷层校验、提示词外置）+ `.claude/rules/internal-task-registration.md`（去掉已移除任务名）+ **阶段 6.4 + `en` 变体**（新增 `Sources/Core/MCPScriptsResources.swift`；重写 `Sources/Core/PromptManager.swift`；`prompts/` 增至 26 份 = 13 feature × {`zh-Hans`,`en`}；`prompt_loader` 拆出 `parse_template`；`summarize.py` 的 `quality_judge` user 前缀改走模板；契约脚本扩到 6 组 / 26 份模板 / 自检 17 项）+ **阶段 7**（新增 `Sources/MCPScripts/tool_text.py`；`synonyms.py` 加 `load_synonyms()` 增量合并；`server.py` 23 处参数描述改走 `param_text`、`ERR_*` 常量收敛、2 条日志改英文；Swift 侧 `ConfigTypes.swift` 加 `mcp.synonyms` + `MCPProcessManager.swift` 注入 `MCP_SYNONYMS`；契约脚本扩到 7 组 / 自检 24 项；`default-config.yaml` 加 `prompts` 与 `mcp.synonyms` 段；`README.md` 重写「自定义提示词模板」段）+ `.claude/CLAUDE.md` 同步（新增「工具参数描述国际化」节、`synonyms` 增量合并条、MCP 层文案英文条）+ 本文件。
 

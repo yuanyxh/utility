@@ -2,17 +2,25 @@
 
 ## 当前目标
 
-2026-11-27 生产基线 1.2.48；Agent Mesh 卡状态判据与任务载荷已部署并通过 L3，工作区改动待提交。
+2026-12-02 生产基线 1.2.59；当日项目审查（17 域）完成并关闭交付自检，本轮 P1/P2 整改已部署、提交并推送。
 
-- `.agent/plans/2026-11-16-review-followups/` 15 项全部完成；上期三个待办均已在报告落结论：lume VM（`vm-report.md`，两项 proxy 端口测试受 VM 网络限制）、零调用工具（`tool-review.md`，`memory_expand` 2026-12-09 复盘）、上期 T17（`t17-merge.md`，无需改造）
+- 审查报告：`notes/Review/2026-12-02/`（17 域 + `16-上期遗留` 对账），窗口 2026-11-27 ~ 12-02，utility `c4fc988`、agent-gateway `fff2ab4`
+- 本轮提交：utility `65f9aed`；agent-gateway `4083d21`、`e9b6a93`；跨仓文档改动见对应仓库日志
 
 ## 进行中
 
-- Agent Mesh（2026-11-25）：实现 + review 修复 + 部署验证完成（Utility 1.2.42）。网关 `services/mesh` 1016 tests、utility `run-tests.sh` 49 tests、ruff 与 l10n 全绿；证据 `.agent/plans/2026-11-25-agent-mesh/evidence/`（本机隔离、lume 真实 agent、生产 1.2.42）。生产实测：10 个工作区卡默认注册、状态与 tmux 会话一致、心跳 30s、状态校验与 CLI 自动端口正常。待补：VM 无 tmux，`utility-env` 内 GUI 工作区未验；VM→宿主反向消息未测；生产未启用 peers。2026-11-26 新增全局启动命令 `workspace.agentCli`（解析 `protocol.startCommand` → `agentCli` → 无），隔离 HOME 端到端验证 `service_start` 可拉起命令；utility 55 tests 通过，未提交。
-- 2026-11-27 卡状态判据修复：`ready` 改为主会话前台进程名匹配 `startCommand` 首 token（`MeshAgentState`），空 shell 不再冒充 ready；`service_start` 对已有 shell 用 send-keys 注入启动命令。生产 1.2.46 实测：agent-gateway 由假 ready 变 offline，拉起后 8 秒内 pane 变 claude。
-- 2026-11-27 任务载荷与回执：`kind=task/reply` 注入主会话单行提示词，未就绪先拉起并排队；CLI 新增 `--reply-to`。1.2.48 实测：task 自动提交执行、agent 回执并注入发送方会话，闭环通过。
+- 2026-12-02 审查遗留观察项：recall p95 4,144.73 ms（已加 `latency_ms.expand/gate`、`order` 埋点，下一期归因）；知识补货已上线 LLM 生成主题，待观察是否再空转；MCP RSS 2.45 GiB（用户暂不采样）；冷层 1,023 条空正文（用户暂不动）；RSS 285 条无 `created_at`；零调用工具 7 个。
 - 待办：Dock 退出误报（进程 exit 0 后仍显示「在后台运行」，强制退出会丢 tmux 会话），用户暂不处理；`VM→宿主` 反向消息与 peers 仍未验。
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
+- 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
+
+## 最近完成（2026-12-02）
+
+- 1.2.59 部署核验：17:12 安装；MCP 与代理 17:12 重启，8613/9001 健康 200；venv 与随包 wheel 均含 `propose_topics`/`insert_topics`/`knowledge_topics` 提示词/`skip_dir`/`MAX_FILE_BYTES`/`latency_ms.order`/article 回退日志；L3 主题生成 14.6 秒返回 3 个合法主题。
+- P1 recall 补齐计数：采集器新增 `retrieval.promoted_rate`（真实窗口 54.96% → triggered），`review_selftest` 14/14 通过。
+- P1 知识补货：`knowledge_refill` 耗尽时用 LLM 生成新主题（中英提示词、`propose_topics`、`insert_topics`），gateway 998 tests 通过。
+- P2：图索引 `SKIP_DIRS` 补构建产物、1 MB 上限覆盖四条读路径；`article.py` 回退 WARNING；`pipeline.py` 阶段埋点；RSS 判据按 `created_at` 窗口统计；`check_agent_vibe.py` detail 误报修复；`config.yaml` 死键清理与 `orphanSweep`/`excludeTags` 迁移。
+- 跨仓文档：yjzt-app-framework 契约 655→167 行 + 12 个 `.agent/knowledge` 文件、7 个规则补 `paths`；yzjt-tms-ios 281→160 行 + 6 个知识文件；yjzt-wms-app `form-field-convention.md` 补 `paths`。
 
 ## 历史（2026-11-07 至 11-10，已归档）
 

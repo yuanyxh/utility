@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | todo-20261103-002 | RSS 历史 430 条未知日期无法回溯来源日期 | P3 open | 代码评审；解析结果已统一为 `RSSItem.unknownDate`，仅保留哨兵；2026-11-23 复核仍 open |
 | todo-20261103-003 | 为 SwiftPM 增加可执行的依赖版本扫描与审计入口 | P3 open | 基座升级；`verify.outdated` / `verify.audit` 暂为 none；2026-11-23 已手工扫描一次，见 `upgrades.md` |
+| todo-20261202-005 | `yunxiao` MCP Authorization 为 `~/.claude.json` 明文 token | P2 open | 2026-11-20 首次发现，用户决定暂不处理；2026-12-02 复核仍存在 |
 
 ## 规则
 
@@ -19,6 +20,10 @@
 
 | 编号 | 事项 | 结果 | 日期 |
 | --- | --- | --- | --- |
+| todo-20261202-001 | `status.md` 当前目标停留在 1.2.48 | 已完成：目标改为 1.2.59 与 12-02 审查整改，Mesh 已完成项转入「最近完成」 | 2026-12-02 |
+| todo-20261202-002 | 计划目录双写 | 已完成：9 个旧计划迁入 `.agent/plans/legacy/`，5 处引用同步，`.claude/plans` 已移除 | 2026-12-02 |
+| todo-20261202-003 | knowledge 索引缺项 | 已完成：README 补 `interaction-observability.md` | 2026-12-02 |
+| todo-20261202-004 | environment.md 未复核 | 已完成：补 Node/Python、运行中实例（1.2.59、9001、8613）与 project_notes 下线 | 2026-12-02 |
 | todo-20261123-001 | 记忆图层镜像缺 `tags` / `confidence` | 已完成：`node_meta` 补两键 + 归一化，LinkTest 回归，920 tests | 2026-11-23 |
 | todo-20261103-001 | 1.1.41 工作区改动按主题拆分提交 | 已完成：工作区改动已随 1.2.x 多轮提交 | 2026-11-20 |
 | todo-20261120-001 | status.md 六段旧「进行中」归档 | 已完成：保留换机迁移与 GUI 化两项待 L3，其余转历史 | 2026-11-20 |

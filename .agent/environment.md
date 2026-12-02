@@ -1,6 +1,6 @@
 # 环境探测
 
-探测时间：2026-11-20（本机只读命令）
+探测时间：2026-12-02（复核；平台与 VM 状态沿用 2026-11-20 结论）
 
 ## 平台
 
@@ -15,6 +15,8 @@
 | swift-format | 6.4.4（`xcrun swift-format`，Xcode 内置） | 格式门；项目内 `.swift-format` 定义 120 列、4 空格 |
 | swiftlint | 缺失 | 静态检查门暂缺 |
 | lume | 0.7.0（`~/.local/bin/lume`，不在 PATH） | 可用；VM `utility-env` / `macos-base-clean` 均 stopped |
+| Node | v24.16.0（`node` 在 PATH） | 可用 |
+| Python | 3.9.6（`python3`）、3.12（`/opt/homebrew/bin/python3.12`） | 可用；脚本按需显式指定解释器 |
 
 ## 可脚本化驱动方式
 
@@ -32,6 +34,15 @@
 | 运行日志 | `~/.cache/utility/debug.log` | 可用 |
 | 用户配置 | `~/.config/utility/config.yaml` | 可用 |
 | 终端会话元数据 | `~/.config/utility/terminal-sessions.json` | 可用 |
+
+## 运行中实例（2026-12-02）
+
+| 项 | 值 | 状态 |
+| --- | --- | --- |
+| Utility.app | 1.2.59（17:12 安装） | 运行中 |
+| MCP `mino-brain` | `127.0.0.1:9001`，pid 30203 | 健康 200 |
+| token proxy | `127.0.0.1:8613`，pid 30202 | 健康 200 |
+| 已下线工具 | `project_notes`（2026-11-29） | 不再注册 |
 
 ## 已知限制
 
