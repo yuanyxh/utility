@@ -1,0 +1,71 @@
+import XCTest
+
+@testable import utility
+
+final class TranslationRetryPolicyTests: XCTestCase {
+    func testEmptyOutputRetries() {
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "你好", output: ""))
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "你好", output: "  \n"))
+    }
+
+    func testUnchangedTranslatableInputRetries() {
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "完成", output: "完成"))
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "好的", output: "好的"))
+        XCTAssertTrue(
+            TranslationRetryPolicy.shouldRetry(
+                input: "The quick brown fox.", output: "The quick brown fox.",
+            ),
+        )
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "Hello", output: "Hello"))
+    }
+
+    func testWhitespaceOnlyDifferenceRetries() {
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "hello\nworld", output: "hello world"))
+    }
+
+    func testTranslatedOutputDoesNotRetry() {
+        XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: "你好", output: "Hello"))
+    }
+
+    func testPreservableInputsDoNotRetry() {
+        let inputs = [
+            "function foo() { return 42; }",
+            "{\"name\": \"test\"}",
+            "https://example.com/a?b=1",
+            "GET /api/v1/users?page=1",
+            "2026-12-04 09:13:00",
+            "README",
+        ]
+        for input in inputs {
+            XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: input, output: input), input)
+        }
+    }
+
+    func testFallbackTargetFollowsChineseSide() {
+        XCTAssertEqual(
+            TranslationRetryPolicy.fallbackTarget(for: "好的", firstLang: "zh", secondLang: "en"),
+            "en",
+        )
+        XCTAssertEqual(
+            TranslationRetryPolicy.fallbackTarget(for: "Hello", firstLang: "zh", secondLang: "en"),
+            "zh",
+        )
+        XCTAssertEqual(
+            TranslationRetryPolicy.fallbackTarget(for: "好的", firstLang: "en", secondLang: "zh"),
+            "en",
+        )
+        XCTAssertEqual(
+            TranslationRetryPolicy.fallbackTarget(for: "Hello", firstLang: "en", secondLang: "zh"),
+            "zh",
+        )
+    }
+
+    func testKanaFallsBackToChinese() {
+        XCTAssertEqual(
+            TranslationRetryPolicy.fallbackTarget(
+                for: "これはテストです", firstLang: "zh", secondLang: "en",
+            ),
+            "zh",
+        )
+    }
+}

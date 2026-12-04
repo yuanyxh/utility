@@ -34,6 +34,20 @@ public final class Translator {
         )
     }
 
+    private func makeRequest(text: String, source: String, target: String) -> OpenAIChatRequest {
+        let config = ConfigManager.shared.config
+        return OpenAIChatRequest(
+            model: config.ai.model,
+            messages: [
+                .init(role: "system", content: buildSystemPrompt(source: source, target: target)),
+                .init(role: "user", content: text),
+            ],
+            temperature: 0.1,
+            thinking: .init(type: "enabled"),
+            reasoningEffort: "low",
+        )
+    }
+
     // MARK: - Callback
 
     @discardableResult
@@ -48,21 +62,37 @@ public final class Translator {
         }
 
         let client = OpenAIClient(apiKey: config.ai.apiKey)
-        let request = OpenAIChatRequest(
-            model: config.ai.model,
-            messages: [
-                .init(role: "system", content: buildSystemPrompt(source: source, target: target)),
-                .init(role: "user", content: text),
-            ],
-            temperature: 0.1,
-            thinking: .init(type: "disabled"),
-        )
-
-        client.chat(request: request, baseURL: config.ai.baseURL) { result in
+        client.chat(
+            request: makeRequest(text: text, source: source, target: target),
+            baseURL: config.ai.baseURL,
+        ) { result in
             switch result {
-            case let .success(response):
-                completion(response.choices.first?.message.content ?? "", nil)
-            case let .failure(error):
+            case .success(let response):
+                let content = response.choices.first?.message.content ?? ""
+                guard target == "auto",
+                    TranslationRetryPolicy.shouldRetry(input: text, output: content)
+                else {
+                    completion(content, nil)
+                    return
+                }
+                let fixed = TranslationRetryPolicy.fallbackTarget(
+                    for: text,
+                    firstLang: config.translation.firstLang,
+                    secondLang: config.translation.secondLang,
+                )
+                debugLog("[Translator] auto result unchanged or empty, retrying target=\(fixed)")
+                client.chat(
+                    request: self.makeRequest(text: text, source: "auto", target: fixed),
+                    baseURL: config.ai.baseURL,
+                ) { retry in
+                    switch retry {
+                    case .success(let retried):
+                        completion(retried.choices.first?.message.content ?? content, nil)
+                    case .failure:
+                        completion(content, nil)
+                    }
+                }
+            case .failure(let error):
                 completion(nil, error)
             }
         }
@@ -80,18 +110,32 @@ public final class Translator {
         }
 
         let client = OpenAIClient(apiKey: config.ai.apiKey)
-        let request = OpenAIChatRequest(
-            model: config.ai.model,
-            messages: [
-                .init(role: "system", content: buildSystemPrompt(source: source, target: target)),
-                .init(role: "user", content: text),
-            ],
-            temperature: 0.1,
-            thinking: .init(type: "disabled"),
+        let response = try await client.chat(
+            request: makeRequest(text: text, source: source, target: target),
+            baseURL: config.ai.baseURL,
         )
-
-        let response = try await client.chat(request: request, baseURL: config.ai.baseURL)
-        return response.choices.first?.message.content ?? ""
+        let content = response.choices.first?.message.content ?? ""
+        guard target == "auto",
+            TranslationRetryPolicy.shouldRetry(input: text, output: content)
+        else {
+            return content
+        }
+        let fixed = TranslationRetryPolicy.fallbackTarget(
+            for: text,
+            firstLang: config.translation.firstLang,
+            secondLang: config.translation.secondLang,
+        )
+        debugLog("[Translator] auto result unchanged or empty, retrying target=\(fixed)")
+        do {
+            let retried = try await client.chat(
+                request: makeRequest(text: text, source: "auto", target: fixed),
+                baseURL: config.ai.baseURL,
+            )
+            return retried.choices.first?.message.content ?? content
+        } catch {
+            debugLog("[Translator] retry failed: \(error.localizedDescription)")
+            return content
+        }
     }
 }
 
