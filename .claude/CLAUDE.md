@@ -101,6 +101,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 工具描述与参数描述固定英文，不进语言目录；参数描述只做 `inputSchema.description`，未登记的键抛 `MissingParamText`
 - `param.memory_content` 与 `TOOL_DESCRIPTIONS["remember"]` 必须同为三要素口径
 - `context` 只写情境/背景（触发问题、何时何地适用、关联项），**禁止**验证状态、待办与「为什么保留」类备注；`param.memory_context` 与 remember 描述必须同口径
+- 翻译请求必须 `thinking: enabled` + `reasoningEffort: low`；关闭思考会让模型在 auto 模式对短词/中英混合句原样返回。`target=auto` 输出为空或与可翻译输入相同时用固定方向重试一次（`TranslationRetryPolicy`），代码/URL/数字/缩写不重试
 
 ### MCP 服务（server.py）
 - 记忆覆盖必须「先 add 成功后软标记旧条」，禁止先 delete；禁止原地更新正文；消费方用 `processed & (bit0|bit1)` 跳过已沉淀/已作废条目

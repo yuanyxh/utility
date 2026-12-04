@@ -14,6 +14,11 @@
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
 - 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
 
+## 最近完成（2026-12-04）
+
+- 翻译 auto 模式原样返回修复：`Translator` 开启弱思考（`thinking: enabled` + `reasoning_effort: low`）；`translate_auto` 提示词改为按句子结构判断主体语言；新增 `TranslationRetryPolicy` 对空返回/原样结果按固定方向重试一次。`swift build`、`run-tests.sh` 72 tests、l10n 双检查全过；真实 API 失败样本 0/3 原样；用户 L3 验证通过（1.2.61）。
+- 待观察：短词在思考模式下仍有约 10% 偶发空 content/原样，已由兜底覆盖；README 与 default-config 无需同步。
+
 ## 最近完成（2026-12-02）
 
 - 1.2.59 部署核验：17:12 安装；MCP 与代理 17:12 重启，8613/9001 健康 200；venv 与随包 wheel 均含 `propose_topics`/`insert_topics`/`knowledge_topics` 提示词/`skip_dir`/`MAX_FILE_BYTES`/`latency_ms.order`/article 回退日志；L3 主题生成 14.6 秒返回 3 个合法主题。

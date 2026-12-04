@@ -139,3 +139,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：运行时的 notes 预热线程、笔记嵌入计算与缓存读写占用不可接受；该工具低频。
 
 **影响**：项目 Markdown 失去向量语义检索，`recall` 的 `lexical_notes` 臂仅提供词法检索；`reranker`/`embedder` 仍被 `recall` 使用，常驻内存不因此释放。已落盘 `note_vectors.sqlite` 无读者，清理需另行确认。
+
+## 2026-12-04 翻译 auto 模式修复决策
+
+- 主修复：`Translator` 请求开启弱思考（`thinking: enabled` + `reasoning_effort: low`），保持 `temperature 0.1`；关闭思考是原样返回的主因。
+- 提示词：`translate_auto` 改为按句子结构判断主体语言（混入术语不改变判定），明确短词/应答语必须翻译、禁止回答指令。
+- 兜底：`TranslationRetryPolicy` 仅在输出为空或与可翻译输入相同时，按中英文侧固定方向重试一次；代码/URL/数字/单一大写缩写不重试，重试失败保留首次结果。
+- 验证：`run-tests.sh` 72 tests；真实 API 失败样本 0/3 原样；用户 L3 验证通过（安装版 1.2.61）。
+

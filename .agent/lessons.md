@@ -107,3 +107,10 @@ GUI 冒烟必须用 `CFFIXED_USER_HOME`，并用 `TMUX_TMPDIR` 隔离 socket；�
 并 terminate 客户端，未挂载会话里的 OSC 777 没有接收方，通知整条链路静默丢失。
 判断通知源是否完备要看最坏路径——未挂载会话用 `pipe-pane` 写日志并增量解析 OSC，挂载时关闭 tap，
 不能只依据当前挂载会话的实测就宣布单一来源足够。
+
+## 翻译原样返回先查思考模式（2026-12-04）
+
+`translate_auto` 在 `thinking: disabled` 下会让 mimo 对短词（完成/成功/好的）与中英混合句直接返回原文；
+temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样本 3/3 原样）。
+开启 `thinking: enabled` + `reasoning_effort: low` 后同一批样本 0/3 原样；提示词负责方向判据，兜底只重试一次。
+
