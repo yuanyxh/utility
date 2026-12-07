@@ -61,8 +61,8 @@ struct RSSCommand: ParsableCommand {
 
         if fetch {
             runAsync {
-                let new = try await RSSManager.shared.fetchAll()
-                return L10n.RSS.fetchDone(count: new.count)
+                let report = try await RSSManager.shared.fetchAll()
+                return L10n.RSS.fetchDone(count: report.inserted.count)
             }
         }
 

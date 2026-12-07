@@ -474,8 +474,21 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
         rssFetchTask?.cancel()
         rssFetchTask = Task {
             do {
-                _ = try await RSSManager.shared.fetchAll()
+                let report = try await RSSManager.shared.fetchAll()
                 guard !Task.isCancelled else { return }
+                if report.isTotalFailure {
+                    debugLog("[MenuBar] RSS fetch failed for all \(report.total) feeds")
+                    EventBus.shared.publish(
+                        AppEvent.notify,
+                        payload: NotificationPayload(
+                            title: L10n.Notify.rssFetchFailed,
+                            body: L10n.RSS.digestFetchFailed(
+                                failed: report.failedFeeds.count,
+                                total: report.total,
+                            ),
+                        ),
+                    )
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 debugLog("[MenuBar] RSS fetch failed: \(error)")

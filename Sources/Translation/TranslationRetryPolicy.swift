@@ -5,7 +5,9 @@ enum TranslationRetryPolicy {
     /// Empty output, or output identical to a translatable input.
     static func shouldRetry(input: String, output: String) -> Bool {
         guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return !isPreservable(input)
+        }
         guard normalize(output) == normalize(input) else { return false }
         return !isPreservable(input)
     }
@@ -28,10 +30,11 @@ enum TranslationRetryPolicy {
         if trimmed.isEmpty { return true }
         if trimmed.contains("://") || trimmed.lowercased().hasPrefix("www.") { return true }
         if trimmed.contains("```") { return true }
-        if trimmed.contains(where: { "{}();=<>".contains($0) }) { return true }
+        if trimmed.contains(where: { "{};=<>".contains($0) }) { return true }
         if !trimmed.contains(where: { $0.isLetter || isCJK($0) }) { return true }
         let tokens = trimmed.split(whereSeparator: { $0.isWhitespace })
         if tokens.count == 1, let token = tokens.first,
+            token.count <= 6,
             token.unicodeScalars.allSatisfy({ $0.isASCII }),
             token.contains(where: { $0.isLetter }),
             token.uppercased() == String(token)

@@ -19,14 +19,19 @@ public final class RSSParser: NSObject, XMLParserDelegate {
     ]
 
     public func parse(data: Data, feedName: String) -> [RSSItem] {
+        parseStrict(data: data, feedName: feedName) ?? []
+    }
+
+    /// nil means the XML itself was rejected; an empty array means a valid but
+    /// empty feed. Callers counting feed health need that distinction.
+    public func parseStrict(data: Data, feedName: String) -> [RSSItem]? {
         self.feedName = feedName
         items = []
         channelDate = ""
         channelDateLocked = false
         let parser = XMLParser(data: data)
         parser.delegate = self
-        parser.parse()
-        return items
+        return parser.parse() ? items : nil
     }
 
     // MARK: - XMLParserDelegate

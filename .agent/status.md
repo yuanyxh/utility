@@ -14,6 +14,13 @@
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
 - 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
 
+## 最近完成（2026-12-07）
+
+- 审查遗留整改 T1-T12（计划 `.agent/plans/2026-12-07-review-followups/`，未提交）：翻译面板目标应用改为隐藏→可见时捕获；`TranslationRetryPolicy` 空输出先判可保留、代码与缩略语判据收紧；`Translator` 两条重试路径统一到可注入的 `runWithRetry`；RSS 抓取改为 `RSSFetchReport` + 单 feed 重试，全失败抛错退出 1、部分失败在日报首行标注；gateway 增加 402 余额告警（60 s 去重）、`promoted_rows`/`promoted_lead`、主题生成按实际调用扣预算、`skipped_dir` 诊断；supersede 图索引冲突记忆；seed `safety.md` 补 SEC-05/SEC-06；检查器覆盖 `.claude/rules` 行数（告警级）。
+- 验证：utility `swift build` 与 85 tests 通过，l10n 双检查 0 告警；gateway 1005 tests 通过（必须用 `discover -s tests -t .`，否则先导入 venv 旧副本）、ruff check/format 通过。
+- 独立审查（两个新上下文子代理）：两仓均判「可合并」，无阻塞；采纳 6 条：菜单栏 RSS 全失败告警、`parseStrict` 区分解析失败与空 feed、重试遇取消立即返回、方括号句不再误判可保留、402 日志去重加命名常量与截断标记、recall 响应透传 `promoted_lead`。
+- 1.2.62 部署核验（10:48）：app 20M、资源 bundle 与两个语言文件齐全且含 `rss.digest_fetch_failed`；包内 wheel 与 `Sources/Gateway` 同 hash，wheel 内 6 个改动模块与仓库源文件、安装副本三方同 hash；MCP 10:48:51 初始化完成、8613/9001 健康 200；二进制含 `Unparseable feed` 与 `RSS fetch failed for all` 字符串。
+
 ## 最近完成（2026-12-04）
 
 - 翻译 auto 模式原样返回修复：`Translator` 开启弱思考（`thinking: enabled` + `reasoning_effort: low`）；`translate_auto` 提示词改为按句子结构判断主体语言；新增 `TranslationRetryPolicy` 对空返回/原样结果按固定方向重试一次。`swift build`、`run-tests.sh` 72 tests、l10n 双检查全过；真实 API 失败样本 0/3 原样；用户 L3 验证通过（1.2.61）。

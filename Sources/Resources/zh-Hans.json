@@ -128,6 +128,7 @@
     "rss.mark_all_read_done": "✅ 全部标记为已读",
     "rss.digest_title": "# RSS 日报 — {day}",
     "rss.digest_empty": "今日无有效内容。",
+    "rss.digest_fetch_failed": "⚠️ 本次有 {failed:d}/{total:d} 个订阅源抓取失败，内容可能不完整。",
     "rss.digest_filtered_header": "## 已过滤条目",
     "rss.filter_no_link": "无链接",
     "rss.filter_historical": "历史已收录",

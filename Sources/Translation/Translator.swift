@@ -48,6 +48,51 @@ public final class Translator {
         )
     }
 
+    /// Chat transport used by the retry policy; injectable so both paths share one implementation.
+    typealias ChatCall = (
+        OpenAIChatRequest, @escaping (Result<OpenAIChatResponse, Error>) -> Void
+    ) -> Void
+
+    /// Run one auto-target translation, retrying once in a fixed direction when the
+    /// policy says the first answer is unusable. Used by both the callback and async paths.
+    static func runWithRetry(
+        input: String,
+        target: String,
+        firstLang: String,
+        secondLang: String,
+        firstRequest: OpenAIChatRequest,
+        retryRequest: @escaping (String) -> OpenAIChatRequest,
+        chat: @escaping ChatCall,
+        completion: @escaping (String?, Error?) -> Void,
+    ) {
+        chat(firstRequest) { result in
+            switch result {
+            case .success(let response):
+                let content = response.choices.first?.message.content ?? ""
+                guard target == "auto",
+                    TranslationRetryPolicy.shouldRetry(input: input, output: content)
+                else {
+                    completion(content, nil)
+                    return
+                }
+                let fixed = TranslationRetryPolicy.fallbackTarget(
+                    for: input, firstLang: firstLang, secondLang: secondLang,
+                )
+                debugLog("[Translator] auto result unchanged or empty, retrying target=\(fixed)")
+                chat(retryRequest(fixed)) { retry in
+                    switch retry {
+                    case .success(let retried):
+                        completion(retried.choices.first?.message.content ?? content, nil)
+                    case .failure:
+                        completion(content, nil)
+                    }
+                }
+            case .failure(let error):
+                completion(nil, error)
+            }
+        }
+    }
+
     // MARK: - Callback
 
     @discardableResult
@@ -62,40 +107,18 @@ public final class Translator {
         }
 
         let client = OpenAIClient(apiKey: config.ai.apiKey)
-        client.chat(
-            request: makeRequest(text: text, source: source, target: target),
-            baseURL: config.ai.baseURL,
-        ) { result in
-            switch result {
-            case .success(let response):
-                let content = response.choices.first?.message.content ?? ""
-                guard target == "auto",
-                    TranslationRetryPolicy.shouldRetry(input: text, output: content)
-                else {
-                    completion(content, nil)
-                    return
-                }
-                let fixed = TranslationRetryPolicy.fallbackTarget(
-                    for: text,
-                    firstLang: config.translation.firstLang,
-                    secondLang: config.translation.secondLang,
-                )
-                debugLog("[Translator] auto result unchanged or empty, retrying target=\(fixed)")
-                client.chat(
-                    request: self.makeRequest(text: text, source: "auto", target: fixed),
-                    baseURL: config.ai.baseURL,
-                ) { retry in
-                    switch retry {
-                    case .success(let retried):
-                        completion(retried.choices.first?.message.content ?? content, nil)
-                    case .failure:
-                        completion(content, nil)
-                    }
-                }
-            case .failure(let error):
-                completion(nil, error)
-            }
-        }
+        Self.runWithRetry(
+            input: text,
+            target: target,
+            firstLang: config.translation.firstLang,
+            secondLang: config.translation.secondLang,
+            firstRequest: makeRequest(text: text, source: source, target: target),
+            retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
+            chat: { request, done in
+                client.chat(request: request, baseURL: config.ai.baseURL, completion: done)
+            },
+            completion: completion,
+        )
         return nil
     }
 
@@ -110,31 +133,25 @@ public final class Translator {
         }
 
         let client = OpenAIClient(apiKey: config.ai.apiKey)
-        let response = try await client.chat(
-            request: makeRequest(text: text, source: source, target: target),
-            baseURL: config.ai.baseURL,
-        )
-        let content = response.choices.first?.message.content ?? ""
-        guard target == "auto",
-            TranslationRetryPolicy.shouldRetry(input: text, output: content)
-        else {
-            return content
-        }
-        let fixed = TranslationRetryPolicy.fallbackTarget(
-            for: text,
-            firstLang: config.translation.firstLang,
-            secondLang: config.translation.secondLang,
-        )
-        debugLog("[Translator] auto result unchanged or empty, retrying target=\(fixed)")
-        do {
-            let retried = try await client.chat(
-                request: makeRequest(text: text, source: "auto", target: fixed),
-                baseURL: config.ai.baseURL,
+        return try await withCheckedThrowingContinuation { continuation in
+            Self.runWithRetry(
+                input: text,
+                target: target,
+                firstLang: config.translation.firstLang,
+                secondLang: config.translation.secondLang,
+                firstRequest: makeRequest(text: text, source: source, target: target),
+                retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
+                chat: { request, done in
+                    client.chat(request: request, baseURL: config.ai.baseURL, completion: done)
+                },
+                completion: { content, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(returning: content ?? "")
+                    }
+                },
             )
-            return retried.choices.first?.message.content ?? content
-        } catch {
-            debugLog("[Translator] retry failed: \(error.localizedDescription)")
-            return content
         }
     }
 }

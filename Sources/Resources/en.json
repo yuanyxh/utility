@@ -128,6 +128,7 @@
     "rss.mark_all_read_done": "All marked as read",
     "rss.digest_title": "# RSS Digest — {day}",
     "rss.digest_empty": "No valid content today.",
+    "rss.digest_fetch_failed": "⚠️ {failed:d}/{total:d} feeds failed to fetch; coverage may be incomplete.",
     "rss.digest_filtered_header": "## Filtered items",
     "rss.filter_no_link": "No link",
     "rss.filter_historical": "Already archived",

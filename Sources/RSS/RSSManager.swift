@@ -44,30 +44,71 @@ public final class RSSManager {
         }
     }
 
-    /// Fetch all subscription feeds, merge new items into the database
+    /// Outcome of one fetch sweep: what went in, and which feeds never answered.
+    public struct RSSFetchReport {
+        public let inserted: [RSSItem]
+        public let succeeded: Int
+        public let failedFeeds: [String]
+
+        public var total: Int {
+            succeeded + failedFeeds.count
+        }
+
+        /// Every configured feed failed; an outage, not an empty day.
+        public var isTotalFailure: Bool {
+            total > 0 && succeeded == 0
+        }
+    }
+
+    /// Fetch all subscription feeds, merge new items into the database.
+    /// A feed that fails twice is reported instead of being silently dropped.
     @discardableResult
-    public func fetchAll() async throws -> [RSSItem] {
+    public func fetchAll() async throws -> RSSFetchReport {
         let feeds = ConfigManager.shared.config.rss.feeds
         guard !feeds.isEmpty else {
-            return []
+            return RSSFetchReport(inserted: [], succeeded: 0, failedFeeds: [])
         }
 
         var allNew: [RSSItem] = []
+        var succeeded = 0
+        var failedFeeds: [String] = []
 
         for feed in feeds {
-            guard let url = URL(string: feed.url) else { continue }
-            do {
-                let resp = try await HTTP.get(url: url)
-                let parser = RSSParser()
-                let newItems = parser.parse(data: resp.data, feedName: feed.name)
-                let inserted = try addIfNew(newItems)
+            guard let url = URL(string: feed.url) else {
+                failedFeeds.append(feed.name)
+                continue
+            }
+            if let inserted = await fetch(feed: feed, url: url) {
+                succeeded += 1
                 allNew.append(contentsOf: inserted)
-            } catch {
-                debugLog("[RSS] Failed to fetch \(feed.name): \(error)")
+            } else {
+                failedFeeds.append(feed.name)
             }
         }
 
-        return allNew
+        return RSSFetchReport(inserted: allNew, succeeded: succeeded, failedFeeds: failedFeeds)
+    }
+
+    /// One feed with a single retry; nil means it failed both times.
+    private func fetch(feed: RSSFeedConfig, url: URL) async -> [RSSItem]? {
+        for attempt in 0...1 {
+            if Task.isCancelled { return nil }
+            do {
+                let resp = try await HTTP.get(url: url)
+                guard let parsed = RSSParser().parseStrict(data: resp.data, feedName: feed.name)
+                else {
+                    debugLog("[RSS] Unparseable feed \(feed.name)")
+                    return nil
+                }
+                return try addIfNew(parsed)
+            } catch {
+                debugLog("[RSS] Failed to fetch \(feed.name) (attempt \(attempt + 1)): \(error)")
+                if attempt == 0 {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
+            }
+        }
+        return nil
     }
 
     /// Deduplicated insert of new items

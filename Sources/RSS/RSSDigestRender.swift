@@ -129,8 +129,19 @@ enum RSSDigestRender {
         return result
     }
 
-    static func render(day: String, articles: [Article], filtered: [Filtered]) -> String {
+    static func render(
+        day: String,
+        articles: [Article],
+        filtered: [Filtered],
+        fetchFailure: (failed: Int, total: Int)? = nil,
+    ) -> String {
         var lines = [L10n.RSS.digestTitle(day: day), ""]
+        if let fetchFailure {
+            lines.append(
+                L10n.RSS.digestFetchFailed(failed: fetchFailure.failed, total: fetchFailure.total)
+            )
+            lines.append("")
+        }
         if articles.isEmpty {
             lines.append(L10n.RSS.digestEmpty)
             lines.append("")

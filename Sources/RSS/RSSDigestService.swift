@@ -1,5 +1,17 @@
 import Foundation
 
+/// Failures that must surface as a failed task instead of an empty digest.
+enum RSSDigestError: LocalizedError {
+    case fetchFailed(failed: Int, total: Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .fetchFailed(let failed, let total):
+            "all \(total) feeds failed to fetch (\(failed) failed)"
+        }
+    }
+}
+
 /// RSS daily digest pipeline: fetch -> filter -> decide -> expand -> read -> summarize -> render.
 final class RSSDigestService {
     static let shared = RSSDigestService()
@@ -29,9 +41,24 @@ final class RSSDigestService {
         let root = try outputRoot(cfg)
         let archive = RSSDigestRender.archivePath(root: root, day: today)
 
+        var fetchReport: RSSManager.RSSFetchReport?
         if fetch, !dryRun {
-            let added = try await RSSManager.shared.fetchAll()
-            debugLog("[RSS] fetched \(added.count) new items")
+            let report = try await RSSManager.shared.fetchAll()
+            fetchReport = report
+            debugLog(
+                "[RSS] fetched \(report.inserted.count) new items, "
+                    + "feeds ok=\(report.succeeded) failed=\(report.failedFeeds.count)"
+            )
+            if report.isTotalFailure {
+                throw RSSDigestError.fetchFailed(failed: report.failedFeeds.count, total: report.total)
+            }
+        }
+        let partialFailure: (failed: Int, total: Int)? = {
+            guard let report = fetchReport, !report.failedFeeds.isEmpty else { return nil }
+            return (report.failedFeeds.count, report.total)
+        }()
+        if let partialFailure {
+            debugLog("[RSS] partial fetch failure: failed=\(partialFailure.failed)/\(partialFailure.total)")
         }
 
         let items = try RSSManager.shared.unread(maxAgeDays: cfg.maxAgeDays)
@@ -73,7 +100,12 @@ final class RSSDigestService {
         let articles = await prepareArticles(expanded, cfg: cfg, filtered: &filtered)
 
         let merged = mergeWithExisting(articles, filtered: filtered, archive: archive)
-        let text = RSSDigestRender.render(day: today, articles: merged.articles, filtered: merged.filtered)
+        let text = RSSDigestRender.render(
+            day: today,
+            articles: merged.articles,
+            filtered: merged.filtered,
+            fetchFailure: partialFailure,
+        )
         try write(text, to: archive)
         if cfg.markRead {
             for item in items {
@@ -81,7 +113,8 @@ final class RSSDigestService {
             }
         }
         let summary = "rss daily: \(archive.path) articles=\(merged.articles.count) "
-            + "filtered=\(merged.filtered.count)"
+            + "filtered=\(merged.filtered.count) "
+            + "failedFeeds=\(partialFailure?.failed ?? 0)"
         debugLog("[RSS] \(summary)")
         let reasonCounts = Dictionary(grouping: merged.filtered, by: \.reason)
             .mapValues(\.count)

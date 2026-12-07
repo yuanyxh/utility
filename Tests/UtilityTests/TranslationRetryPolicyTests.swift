@@ -23,6 +23,28 @@ final class TranslationRetryPolicyTests: XCTestCase {
         XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "hello\nworld", output: "hello world"))
     }
 
+    func testEmptyOutputDoesNotRetryPreservableInput() {
+        XCTAssertFalse(
+            TranslationRetryPolicy.shouldRetry(input: "https://example.com/a?b=1", output: ""),
+        )
+        XCTAssertFalse(
+            TranslationRetryPolicy.shouldRetry(input: "function foo() { return 42; }", output: ""),
+        )
+        XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: "README", output: ""))
+    }
+
+    func testParenthesizedSentenceAndUppercaseWordRetry() {
+        XCTAssertTrue(
+            TranslationRetryPolicy.shouldRetry(input: "Hello (world)", output: "Hello (world)"),
+        )
+        XCTAssertTrue(
+            TranslationRetryPolicy.shouldRetry(
+                input: "See [1] for details", output: "See [1] for details",
+            ),
+        )
+        XCTAssertTrue(TranslationRetryPolicy.shouldRetry(input: "SUCCESS", output: "SUCCESS"))
+    }
+
     func testTranslatedOutputDoesNotRetry() {
         XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: "你好", output: "Hello"))
     }

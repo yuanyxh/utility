@@ -293,6 +293,13 @@ public final class TranslationPanelController: NSWindowController {
         window?.isVisible ?? false
     }
 
+    /// Record the trigger app only on the hidden-to-visible transition.
+    /// A repeated trigger must not overwrite it with utility itself.
+    private func captureTriggerAppIfNeeded() {
+        guard !isPanelVisible else { return }
+        previousFrontmostApp = NSWorkspace.shared.frontmostApplication
+    }
+
     /// When the panel is already shown: fill in the selected text and trigger translation (does not move the panel)
     func fillAndTranslate(_ text: String) {
         guard !text.isEmpty else { return }
@@ -369,8 +376,8 @@ public final class TranslationPanelController: NSWindowController {
             screen: window?.screen,
         )
         window?.setFrameOrigin(origin)
-        // Record the current frontmost app, restore to it when pasting
-        previousFrontmostApp = NSWorkspace.shared.frontmostApplication
+        // Record the trigger app, restore to it when pasting
+        captureTriggerAppIfNeeded()
         window?.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
 
@@ -411,7 +418,7 @@ public final class TranslationPanelController: NSWindowController {
     /// Pop up an empty panel (not activated, keeps the source app frontmost so selected text can be fetched later)
     func showEmpty() {
         resetState()
-        previousFrontmostApp = NSWorkspace.shared.frontmostApplication
+        captureTriggerAppIfNeeded()
         // Positioning
         let origin = WindowPositioning.savedOrNearMouse(
             windowSize: window?.frame.size ?? .zero,
@@ -443,8 +450,6 @@ extension TranslationPanelController: PanelProtocol {
     }
 
     func showPanel(context: [String: Any]?) {
-        // Capture the trigger app before any activation moves focus to utility.
-        previousFrontmostApp = NSWorkspace.shared.frontmostApplication
         if let text = context?["text"] as? String, !text.isEmpty {
             show(with: text)
             startTranslation(text: text)
@@ -463,11 +468,8 @@ extension TranslationPanelController: PanelProtocol {
             return
         }
 
-        let preApp = NSWorkspace.shared.frontmostApplication
-        previousFrontmostApp = preApp
-
         showEmpty()
-        guard let app = preApp else { return }
+        guard let app = previousFrontmostApp else { return }
         Task { @MainActor in
             if let text = await SelectedTextService.getSelectedText(from: app), !text.isEmpty {
                 activateForInput()
