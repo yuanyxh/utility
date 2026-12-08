@@ -40,6 +40,10 @@
   全量回填时曾用「高置信自动接受」临时策略，已按用户要求回滚，不得恢复为默认。
 - 桥接：每个非主连通分量补 1 条 `kind='bridge'` 边（权重=最高余弦，绕过 0.62），
   已归档的桥在下次桥接时恢复为 active。
+- 定向补边：`memory_network_backfill.py --only-isolated [--member-max N] [--months 2026-08,...] [--limit N]`
+  只处理命中条件的锚点，按最旧优先，`--dry-run` 可预演。`--run-tag` 把标记写入每条边
+  `metadata.run`，之后无标签写入经 `json_patch` 合并、不会覆盖。脚本不会自动备份：运行前先做
+  `VACUUM INTO` 备份，回滚时停 MCP 后用该备份覆盖原库。
 - 稀疏码：2048 维、k=64、带 `context_key`；同一模型空间内可比。
 
 ## 嵌入模型不变量（严重，已踩坑）
@@ -57,7 +61,9 @@
 - 扩散/吸引子走 `GraphIndex`，SQL 仅作回退；扩展需带预算（`memory_expand` 默认 500 节点）。
 - 时间戳：历史 `datetime.now()` 写入的是 naive 本地时间，读取统一经 `forgetting.as_utc` 按本地时区解释后转 UTC；新写入 `last_decay_at` 带 `+00:00`。禁止把 naive 直接当 UTC，否则上海时区会偏移 8 小时。
 - 冷层摘要的 `importance` 取全部源记忆的最高值（无源或异常回退 5），避免重要事实被摘要后降级为普通条目。
-- 日常巩固：`consolidate.py` 在建边后做桥接；`llm_skipped` 时必须告警。
+- 日常巩固：`consolidate.py` 在建边后做桥接；孤立补扫优先单成员、最旧优先，候选预算
+  `memory.neuron.orphanSweep`（默认 200 个），LLM 复核预算 `memory.neuron.orphanLlmPairs`（默认 40 对）；`llm_skipped` 时必须告警。
+- 图清理：`reconcile_network` 删除无成员行或成员全部非 active 的神经元及其突触、成员行；有任一活跃成员则保留，清理数记 `inactive_neurons`。
 - 日重放：预算 40 次 LLM 调用/天、20 分钟；推断边 `inferred=1`、权重 0.35、14 天未采纳撤销。
 - 实体/事实：`entities`/`entity_mentions`/`memory_edges`；事实写入按 evidence 幂等，
   同一 evidence 不重复计 support；`polarity`/`confidence` 存在边的 metadata。
@@ -68,7 +74,7 @@
 | --- | --- |
 | `memory_brain_migrate.py` | v1→v3 迁移（幂等，自动备份） |
 | `memory_brain_backfill.py` | 稀疏码 / 实体事实回填（`--sparse --force`、`--entities --batch/--concurrency`） |
-| `memory_network_backfill.py` | 全量建边（`--pair-mode v3 --llm-pairs/--concurrency`） |
+| `memory_network_backfill.py` | 全量建边或定向补边（`--pair-mode v3 --llm-pairs/--concurrency`；定向用 `--only-isolated/--member-max/--months/--limit/--run-tag/--skip-bridges`） |
 | `memory_network_rollback.py` | 从备份整库恢复（先 DELETE 再导入） |
 | `memory_centroids.py` | 用现役嵌入模型重算质心（`VACUUM INTO` 备份，`--dry-run`） |
 | `memory_brain_eval.py` | 拓扑评估（孤立率、分量、直径、检索延迟） |

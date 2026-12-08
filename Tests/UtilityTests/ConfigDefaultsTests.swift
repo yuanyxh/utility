@@ -7,6 +7,7 @@ final class ConfigDefaultsTests: XCTestCase {
             .appendingPathComponent("config-defaults-\(UUID().uuidString)", isDirectory: true)
         let config = ConfigManager.readConfigOrDefault(in: directory)
         XCTAssertEqual(config.mcp?.enabled, true)
+        XCTAssertEqual(config.mcp?.neuron.orphanLlmPairs, 40)
     }
 
     func testBrainConfigDefaultsAndOverrides() throws {
@@ -47,6 +48,7 @@ final class ConfigDefaultsTests: XCTestCase {
               neuron:
                 maxDepth: 7
                 reviewConcurrency: 9
+                orphanLlmPairs: 60
             """
         try yaml.write(
             to: directory.appendingPathComponent("config.yaml"),
@@ -56,6 +58,7 @@ final class ConfigDefaultsTests: XCTestCase {
         let config = ConfigManager.readConfigOrDefault(in: directory)
         XCTAssertEqual(config.mcp?.neuron.maxDepth, 7)
         XCTAssertEqual(config.mcp?.neuron.reviewConcurrency, 9)
+        XCTAssertEqual(config.mcp?.neuron.orphanLlmPairs, 60)
     }
 
     func testDecimalizedRewritesScientificFloatsOnly() {

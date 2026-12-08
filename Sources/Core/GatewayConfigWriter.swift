@@ -120,6 +120,7 @@ enum GatewayConfigWriter {
                 "llmPairs": mcp.neuron.llmPairs,
                 "reviewConcurrency": mcp.neuron.reviewConcurrency,
                 "orphanSweep": mcp.neuron.orphanSweep,
+                "orphanLlmPairs": mcp.neuron.orphanLlmPairs,
             ],
             "brain": [
                 "pairMode": mcp.brain.pairMode,

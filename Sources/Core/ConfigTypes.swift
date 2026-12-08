@@ -287,6 +287,7 @@ public struct NeuronConfig: Codable {
     var llmPairs: Int = 100
     var reviewConcurrency: Int = 1
     var orphanSweep: Int = 200
+    var orphanLlmPairs: Int = 40
 
     public init() {}
 
@@ -303,6 +304,7 @@ public struct NeuronConfig: Codable {
         llmPairs = try c.decodeIfPresent(Int.self, forKey: .llmPairs) ?? 100
         reviewConcurrency = try c.decodeIfPresent(Int.self, forKey: .reviewConcurrency) ?? 1
         orphanSweep = try c.decodeIfPresent(Int.self, forKey: .orphanSweep) ?? 200
+        orphanLlmPairs = try c.decodeIfPresent(Int.self, forKey: .orphanLlmPairs) ?? 40
     }
 }
 
