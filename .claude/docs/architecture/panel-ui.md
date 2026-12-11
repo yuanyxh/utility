@@ -12,7 +12,7 @@
 - **向焦点控件定向粘贴必须走响应链**：`finishPaste` 直接 `sendAction(paste:, to: firstResponder)` 会给不响应 `paste:` 的视图（终端/WebView）抛 unrecognized selector，进程 SIGABRT（2026-11-12 翻译回车粘贴闪退）；用 `tryToPerform` 沿链查找，兜底 `sendAction(to: nil)`
 - **面板目标应用只在隐藏→可见时捕获**：`previousFrontmostApp` 由 `captureTriggerAppIfNeeded()` 写入，面板已可见时再触发必须复用旧值；无条件重取会拿到 utility 自身，`restoreTargetApplication` 返回 nil，ESC/粘贴回不到外部应用（2026-12-07 修复 `c4fc988` 的回归）
 - Stage 独立不入栈
-- **自动弹出也必须走 requestShow**（context 带 `auto`），不能直接 `orderFront`：直接显示的面板不在栈里，`dispatchKey` 分发不到，ESC 失效，`hasVisiblePanel` 也会漏判（2026-10-29 知识面板 showAuto 修复）
+- **自动弹出也必须走 requestShow**（context 带 `auto`），不能直接 `orderFront`：直接显示的面板不在栈里，`dispatchKey` 分发不到，ESC 失效，`hasVisiblePanel` 也会漏判（2026-10-29 自动弹出 showAuto 修复）
 - **常驻窗口必须注册 `AppWindowRegistry`**（终端 / 配置 / Stage）：`hideIfEmpty` 用 `hasVisibleWindow` 决定是否 `NSApp.hide`，漏注册会让常驻窗口在最后一个面板关闭时被连带隐藏（2026-10-29 Stage 修复）
 
 ### 应用形态与主窗口
@@ -46,7 +46,7 @@
 
 ### 全局热键（HotkeyManager）
 - `keyCodeMap` 必须**完整覆盖 26 个字母 + 常用符号**：表里缺哪个键，配了它的热键就 `parse` 失败，弹「热键解析失败」通知 —— 且**只影响用户自己配的那个键**，看起来像配置写错了
-  - 实测踩坑（2026-10-16）：知识面板默认热键 `option+k` 部署后立刻报解析失败，根因是表里只列了 c/d/f/v/s/a/x/z/w/q/e/r/y/t **14 个字母**，没有 `k`。现补齐 60 条并与 `kVK_ANSI_*` 逐项核对
+  - 实测踩坑（2026-10-16）：默认热键 `option+k` 部署后立刻报解析失败，根因是表里只列了 c/d/f/v/s/a/x/z/w/q/e/r/y/t **14 个字母**，没有 `k`。现补齐 60 条并与 `kVK_ANSI_*` 逐项核对
 - `parse` 的 keyCode 用 `Optional`，**不能用 0 表示「未匹配」**：`a` 的 ANSI 键码就是 0，旧的 `guard keyCode != 0` 让 `cmd+a`/`option+a` 一律解析失败
 - 热键只在 `AppDelegate.registerAllHotkeys()`（启动时调一次）注册，**配置重载不重注册** —— 改热键要重启 app
 ### OCR overlay
@@ -74,4 +74,4 @@
 
 ### i18n 补充
 - 本仓 JSON 只保留 Swift 用到的键；`mcp` / `proxy` 已随 RSS 上移全部迁到 gateway
-- 语言无关的路径/默认值常量（季度目录名、知识卡片目录名、Clash 节点名）两语言取同值，避免切换语言后路径漂移
+- 语言无关的路径/默认值常量（季度目录名、Clash 节点名）两语言取同值，避免切换语言后路径漂移

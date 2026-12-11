@@ -27,11 +27,22 @@ final class RSSDigestService {
         var kind: String = "article"
         var text: String = ""
         var dateKnown: Bool = true
+        var titleTranslation: String = ""
+        var keepReason: String = ""
+    }
+
+    private struct Decision {
+        var keep: Bool
+        var kind: String
+        var reason: String
+        var code: String
+        var titleTranslation: String
     }
 
     private struct SummaryPayload {
         var titleTranslation: String
         var summary: String
+        var keepReason: String
     }
 
     func run(fetch: Bool = true, dryRun: Bool = false, day: String? = nil) async throws -> String {
@@ -98,6 +109,7 @@ final class RSSDigestService {
             cfg: cfg
         )
         let articles = await prepareArticles(expanded, cfg: cfg, filtered: &filtered)
+        await translateFilteredTitles(&filtered, cfg: cfg)
 
         let merged = mergeWithExisting(articles, filtered: filtered, archive: archive)
         let text = RSSDigestRender.render(
@@ -112,7 +124,8 @@ final class RSSDigestService {
                 try? RSSManager.shared.markAsRead(item.id)
             }
         }
-        let summary = "rss daily: \(archive.path) articles=\(merged.articles.count) "
+        let summary =
+            "rss daily: \(archive.path) articles=\(merged.articles.count) "
             + "filtered=\(merged.filtered.count) "
             + "failedFeeds=\(partialFailure?.failed ?? 0)"
         debugLog("[RSS] \(summary)")
@@ -163,12 +176,18 @@ final class RSSDigestService {
         let (decisions, responded) = await decide(candidates, cfg: cfg)
         var selected: [Entry] = []
         for (index, item) in candidates.enumerated() {
-            let decision = decisions[index] ?? (keep: true, kind: "article", reason: "", code: "")
+            let decision =
+                decisions[index]
+                ?? Decision(
+                    keep: true, kind: "article", reason: "", code: "", titleTranslation: ""
+                )
             guard decision.keep else {
-                filtered.append(filteredEntry(
-                    item,
-                    reasonText(code: decision.code, fallback: decision.reason)
-                ))
+                filtered.append(
+                    filteredEntry(
+                        item,
+                        reasonText(code: decision.code, fallback: decision.reason),
+                        titleTranslation: decision.titleTranslation
+                    ))
                 continue
             }
             selected.append(
@@ -177,7 +196,9 @@ final class RSSDigestService {
                     link: item.link,
                     feed: item.feedName,
                     kind: decision.kind,
-                    dateKnown: item.dateKnown
+                    dateKnown: item.dateKnown,
+                    titleTranslation: decision.titleTranslation,
+                    keepReason: decision.reason
                 )
             )
         }
@@ -199,9 +220,10 @@ final class RSSDigestService {
         var ready: [Entry] = []
         for var entry in entries {
             guard let text = fetched.bodies[entry.link], text.count >= 50 else {
-                filtered.append(filteredEntry(
-                    entry, Self.fetchFailureText(fetched.failures[entry.link]),
-                ))
+                filtered.append(
+                    filteredEntry(
+                        entry, Self.fetchFailureText(fetched.failures[entry.link]),
+                    ))
                 continue
             }
             entry.text = text
@@ -209,20 +231,32 @@ final class RSSDigestService {
         }
 
         let summaries = await summarize(ready, cfg: cfg)
+        let valid = ready.filter { entry in
+            guard let payload = summaries[entry.link] else { return false }
+            return !payload.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        let previews = await translatedPreviews(valid, cfg: cfg)
         var articles: [RSSDigestRender.Article] = []
         for entry in ready {
             guard let payload = summaries[entry.link],
-                  !payload.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                !payload.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else {
                 filtered.append(filteredEntry(entry, L10n.RSS.filterSummaryFailed))
                 continue
             }
+            let translation =
+                payload.titleTranslation.isEmpty
+                ? entry.titleTranslation : payload.titleTranslation
+            let keepReason = payload.keepReason.isEmpty ? entry.keepReason : payload.keepReason
             articles.append(
                 RSSDigestRender.Article(
                     title: entry.title,
                     url: entry.link,
-                    titleTranslation: payload.titleTranslation,
+                    titleTranslation: translation,
                     summary: payload.summary,
+                    keepReason: keepReason,
+                    preview: previews[entry.link]
+                        ?? RSSDigestRender.previewMarkdown(entry.text, limit: cfg.previewChars),
                     dateKnown: entry.dateKnown
                 )
             )
@@ -230,26 +264,117 @@ final class RSSDigestService {
         return articles
     }
 
+    /// Translate formatted previews into the configured first language.
+    private func translatedPreviews(
+        _ entries: [Entry],
+        cfg: RSSDailyConfig
+    ) async -> [String: String] {
+        let source = translationSource
+        let target = translationTarget
+        let items = entries.map {
+            (
+                link: $0.link,
+                preview: RSSDigestRender.previewMarkdown($0.text, limit: cfg.previewChars),
+            )
+        }
+        var results: [String: String] = [:]
+        let width = max(1, cfg.maxConcurrency)
+        var start = 0
+        while start < items.count {
+            let chunk = Array(items[start..<min(start + width, items.count)])
+            await withTaskGroup(of: (String, String).self) { group in
+                for item in chunk {
+                    group.addTask { [client] in
+                        let translated = await Self.translatePreview(
+                            client: client,
+                            text: item.preview,
+                            source: source,
+                            target: target,
+                            cfg: cfg
+                        )
+                        return (item.link, translated)
+                    }
+                }
+                for await (link, preview) in group {
+                    results[link] = preview
+                }
+            }
+            start += width
+        }
+        return results
+    }
+
+    private static func translatePreview(
+        client: MCPClient,
+        text: String,
+        source: String,
+        target: String,
+        cfg: RSSDailyConfig
+    ) async -> String {
+        guard !text.isEmpty else { return "" }
+        let prompt = PromptManager.shared.prompt(
+            for: "translate",
+            variables: ["source": source, "target": target],
+        )
+        guard !prompt.isEmpty else { return text }
+        do {
+            let translated = try await client.chat(
+                prompt: text,
+                system: prompt,
+                maxTokens: min(4096, max(512, text.count * 2)),
+                timeout: TimeInterval(cfg.llmTimeout),
+                extraBody: [
+                    "thinking": ["type": "enabled"],
+                    "reasoning_effort": "low",
+                ],
+                label: "rss_preview"
+            )
+            let trimmed = translated.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return text }
+            return RSSDigestRender.previewMarkdown(trimmed, limit: cfg.previewChars)
+        } catch {
+            debugLog("[RSS] preview translation failed: \(error)")
+            return text
+        }
+    }
+
+    private var translationSource: String {
+        let value = ConfigManager.shared.config.translation.sourceLang
+        return value.isEmpty ? "auto" : value
+    }
+
+    private var translationTarget: String {
+        let first = ConfigManager.shared.config.translation.firstLang
+        guard !first.isEmpty, first != "auto" else {
+            return L10n.currentLanguage.hasPrefix("zh") ? "zh" : "en"
+        }
+        return first
+    }
+
     // MARK: - LLM steps
 
     private func decide(
         _ items: [RSSItem],
         cfg: RSSDailyConfig
-    ) async -> (decisions: [Int: (keep: Bool, kind: String, reason: String, code: String)], responded: Bool) {
-        var decisions: [Int: (keep: Bool, kind: String, reason: String, code: String)] = [:]
+    ) async -> (decisions: [Int: Decision], responded: Bool) {
+        var decisions: [Int: Decision] = [:]
         var responded = false
         let batch = max(1, cfg.filterBatch)
         var start = 0
         while start < items.count {
-            let chunk = Array(items[start ..< min(start + batch, items.count)])
+            let chunk = Array(items[start..<min(start + batch, items.count)])
             let lines = chunk.enumerated().map { index, item in
                 let description = Self.plainText(item.itemDescription, limit: 300)
                 return "[\(index)] \(item.title) | \(item.feedName) | \(description)"
             }
-            let tokens = min(4000, max(800, chunk.count * 120))
+            let tokens = min(8000, max(1200, chunk.count * 160))
             let parsed = await chatJSON(
                 "rss_filter",
-                ["items_text": lines.joined(separator: "\n")],
+                [
+                    "items_text": lines.joined(separator: "\n"),
+                    "source_lang": translationSource,
+                    "target_lang": translationTarget,
+                ],
                 label: "rss_filter",
                 maxTokens: tokens,
                 cfg: cfg
@@ -263,11 +388,13 @@ final class RSSDigestService {
                     var kind = (entry["kind"] as? String) ?? "article"
                     if !["article", "digest", "skip"].contains(kind) { kind = "article" }
                     let keep = Self.boolValue(entry["keep"], default: kind != "skip")
-                    decisions[start + index] = (
+                    decisions[start + index] = Decision(
                         keep: keep,
                         kind: kind == "digest" ? "digest" : "article",
                         reason: ((entry["reason"] as? String) ?? "").trimmingCharacters(in: .whitespaces),
-                        code: ((entry["reason_code"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+                        code: ((entry["reason_code"] as? String) ?? "").trimmingCharacters(in: .whitespaces),
+                        titleTranslation: ((entry["title_translation"] as? String) ?? "")
+                            .trimmingCharacters(in: .whitespaces)
                     )
                 }
             } else {
@@ -283,7 +410,7 @@ final class RSSDigestService {
         let batch = max(1, cfg.summaryBatch)
         var start = 0
         while start < entries.count {
-            let chunk = Array(entries[start ..< min(start + batch, entries.count)])
+            let chunk = Array(entries[start..<min(start + batch, entries.count)])
             results.merge(await summarizeChunk(chunk, cfg: cfg)) { _, new in new }
             start += batch
         }
@@ -305,7 +432,11 @@ final class RSSDigestService {
         let tokens = min(4000, max(1200, chunk.count * 700))
         let parsed = await chatJSON(
             "rss_summary",
-            ["items_text": blocks.joined(separator: "\n\n")],
+            [
+                "items_text": blocks.joined(separator: "\n\n"),
+                "source_lang": translationSource,
+                "target_lang": translationTarget,
+            ],
             label: "rss_summary",
             maxTokens: tokens,
             cfg: cfg
@@ -319,6 +450,8 @@ final class RSSDigestService {
                 titleTranslation: ((item["title_translation"] as? String) ?? "")
                     .trimmingCharacters(in: .whitespaces),
                 summary: ((item["summary"] as? String) ?? "")
+                    .trimmingCharacters(in: .whitespaces),
+                keepReason: ((item["keep_reason"] as? String) ?? "")
                     .trimmingCharacters(in: .whitespaces)
             )
         }
@@ -340,6 +473,55 @@ final class RSSDigestService {
         return results
     }
 
+    /// Fill missing filter-row translations; failures keep the original title.
+    private func translateFilteredTitles(
+        _ filtered: inout [RSSDigestRender.Filtered],
+        cfg: RSSDailyConfig
+    ) async {
+        let indexes = filtered.indices.filter {
+            filtered[$0].titleTranslation.isEmpty
+                && !filtered[$0].title.isEmpty
+                && needsTranslation(filtered[$0].title)
+        }
+        guard !indexes.isEmpty else { return }
+        let batch = max(1, cfg.filterBatch)
+        var start = 0
+        while start < indexes.count {
+            let chunk = Array(indexes[start..<min(start + batch, indexes.count)])
+            let lines = chunk.enumerated().map { offset, index in
+                "[\(offset)] \(filtered[index].title)"
+            }
+            let parsed = await chatJSON(
+                "rss_titles",
+                [
+                    "items_text": lines.joined(separator: "\n"),
+                    "source_lang": translationSource,
+                    "target_lang": translationTarget,
+                ],
+                label: "rss_titles",
+                maxTokens: min(4000, max(800, chunk.count * 80)),
+                cfg: cfg
+            )
+            if let items = parsed?["items"] as? [[String: Any]] {
+                for item in items {
+                    guard let offset = Self.intValue(item["index"]),
+                        offset >= 0, offset < chunk.count,
+                        let translation = (item["title_translation"] as? String)?
+                            .trimmingCharacters(in: .whitespaces),
+                        !translation.isEmpty
+                    else { continue }
+                    filtered[chunk[offset]].titleTranslation = translation
+                }
+            }
+            start += batch
+        }
+    }
+
+    private func needsTranslation(_ title: String) -> Bool {
+        guard translationTarget.hasPrefix("zh") else { return true }
+        return !RSSDigestRender.containsCJK(title)
+    }
+
     private func chatJSON(
         _ feature: String,
         _ variables: [String: String],
@@ -351,7 +533,7 @@ final class RSSDigestService {
             debugLog("[RSS] prompt missing: \(feature)")
             return nil
         }
-        for attempt in 0 ..< 2 {
+        for attempt in 0..<2 {
             do {
                 let raw = try await client.chat(
                     prompt: prompt,
@@ -417,12 +599,13 @@ final class RSSDigestService {
             for link in links {
                 let key = RSSDigestRender.normalizeURL(link.url)
                 if history.contains(key) {
-                    filtered.append(RSSDigestRender.Filtered(
-                        title: link.title,
-                        url: link.url,
-                        feed: entry.feed,
-                        reason: L10n.RSS.filterHistorical
-                    ))
+                    filtered.append(
+                        RSSDigestRender.Filtered(
+                            title: link.title,
+                            url: link.url,
+                            feed: entry.feed,
+                            reason: L10n.RSS.filterHistorical
+                        ))
                     continue
                 }
                 if seen.contains(key) { continue }
@@ -439,13 +622,15 @@ final class RSSDigestService {
         limit: Int,
         cfg: RSSDailyConfig
     ) async -> [(title: String, url: String)] {
-        guard let parsed = await chatJSON(
-            "rss_digest",
-            ["feed_name": feed, "page_text": page],
-            label: "rss_digest",
-            maxTokens: 2500,
-            cfg: cfg
-        ), let items = parsed["links"] as? [[String: Any]] else {
+        guard
+            let parsed = await chatJSON(
+                "rss_digest",
+                ["feed_name": feed, "page_text": page],
+                label: "rss_digest",
+                maxTokens: 2500,
+                cfg: cfg
+            ), let items = parsed["links"] as? [[String: Any]]
+        else {
             return []
         }
         var links: [(title: String, url: String)] = []
@@ -480,13 +665,15 @@ final class RSSDigestService {
         let limit = max(1, width)
         var start = 0
         while start < unique.count {
-            let chunk = Array(unique[start ..< min(start + limit, unique.count)])
+            let chunk = Array(unique[start..<min(start + limit, unique.count)])
             await withTaskGroup(of: (String, String?, Int?).self) { group in
                 for url in chunk {
                     group.addTask { [client] in
-                        guard let page = try? await client.readMarkdown(
-                            url: url, maxChars: maxChars, timeout: timeout,
-                        ), page.ok, let markdown = page.markdown else {
+                        guard
+                            let page = try? await client.readMarkdown(
+                                url: url, maxChars: maxChars, timeout: timeout,
+                            ), page.ok, let markdown = page.markdown
+                        else {
                             return (url, nil, await Self.probeStatus(url))
                         }
                         let text = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -517,7 +704,7 @@ final class RSSDigestService {
         request.timeoutInterval = 6
         request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
         guard let (_, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse
+            let http = response as? HTTPURLResponse
         else { return nil }
         return http.statusCode
     }
@@ -575,8 +762,9 @@ final class RSSDigestService {
         )
     }
 
-    /// Map the LLM's enum code to a localized label; free text stays as a fallback.
+    /// Prefer the model's target-language note; fall back to the localized enum label.
     private func reasonText(code: String, fallback: String) -> String {
+        if !fallback.isEmpty { return fallback }
         switch code {
         case "release": return L10n.RSS.filterRelease
         case "ad": return L10n.RSS.filterAd
@@ -586,16 +774,21 @@ final class RSSDigestService {
         case "duplicate": return L10n.RSS.filterDuplicate
         case "shallow": return L10n.RSS.filterShallow
         case "stale": return L10n.RSS.filterStale
-        default: return fallback.isEmpty ? L10n.RSS.filterNoLongTermValue : fallback
+        default: return L10n.RSS.filterNoLongTermValue
         }
     }
 
-    private func filteredEntry(_ item: RSSItem, _ reason: String) -> RSSDigestRender.Filtered {
+    private func filteredEntry(
+        _ item: RSSItem,
+        _ reason: String,
+        titleTranslation: String = ""
+    ) -> RSSDigestRender.Filtered {
         RSSDigestRender.Filtered(
             title: item.title,
             url: item.link,
             feed: item.feedName,
-            reason: reason
+            reason: reason,
+            titleTranslation: titleTranslation
         )
     }
 
@@ -604,7 +797,8 @@ final class RSSDigestService {
             title: entry.title,
             url: entry.link,
             feed: entry.feed,
-            reason: reason
+            reason: reason,
+            titleTranslation: entry.titleTranslation
         )
     }
 
@@ -726,7 +920,7 @@ final class RSSDigestService {
     /// Collect every syntactically complete object inside the array that follows `"items"`.
     private static func completeItems(_ text: String) -> [[String: Any]] {
         guard let key = text.range(of: "\"items\""),
-              let open = text[key.upperBound...].firstIndex(of: "[")
+            let open = text[key.upperBound...].firstIndex(of: "[")
         else { return [] }
         var objects: [[String: Any]] = []
         var depth = 1
@@ -737,7 +931,13 @@ final class RSSDigestService {
         while index < text.endIndex {
             let ch = text[index]
             if inString {
-                if escaping { escaping = false } else if ch == "\\" { escaping = true } else if ch == "\"" { inString = false }
+                if escaping {
+                    escaping = false
+                } else if ch == "\\" {
+                    escaping = true
+                } else if ch == "\"" {
+                    inString = false
+                }
             } else {
                 switch ch {
                 case "\"": inString = true
@@ -746,7 +946,7 @@ final class RSSDigestService {
                     depth += 1
                 case "}":
                     depth -= 1
-                    if depth == 1, let from = start, let object = decodeObject(String(text[from ... index])) {
+                    if depth == 1, let from = start, let object = decodeObject(String(text[from...index])) {
                         objects.append(object)
                     }
                     if depth == 1 { start = nil }
@@ -775,10 +975,11 @@ enum RSSPrompt {
         // SwiftPM flattens resource dirs; the language lives in the file name.
         let candidates = [L10n.currentLanguage, L10n.baselineLanguage]
         for language in candidates {
-            guard let url = Bundle.module.url(
-                forResource: "\(feature).\(language)",
-                withExtension: "md"
-            ), let text = try? String(contentsOf: url, encoding: .utf8)
+            guard
+                let url = Bundle.module.url(
+                    forResource: "\(feature).\(language)",
+                    withExtension: "md"
+                ), let text = try? String(contentsOf: url, encoding: .utf8)
             else { continue }
             return stripFrontMatter(text)
         }

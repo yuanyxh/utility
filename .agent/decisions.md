@@ -147,3 +147,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 - 兜底：`TranslationRetryPolicy` 仅在输出为空或与可翻译输入相同时，按中英文侧固定方向重试一次；代码/URL/数字/单一大写缩写不重试，重试失败保留首次结果。
 - 验证：`run-tests.sh` 72 tests；真实 API 失败样本 0/3 原样；用户 L3 验证通过（安装版 1.2.61）。
 
+## 2026-12-11 下线知识卡片
+
+**决策**：移除知识卡片功能的全部代码、配置、建表定义与两仓契约；生产 `config.yaml` / `agent-gateway.yaml` 的 `knowledge` 段备份后移除。`~/.config/utility/knowledge.sqlite` 按用户 13:52 追加指令移入废纸篓，未物理销毁。
+
+**理由**：用户判定知识卡片的作用没有体现出来；随后追加要求删除该数据库文件。
+
+**影响**：数据导出不再包含 `knowledge.sqlite` 与 `liked` 外部角色；`knowledge` 配置段、`option+k` 热键、知识面板与补货链路全部下线。回滚按 git 历史恢复；被删代码已备入 `~/.Trash/{utility,agent-gateway}-knowledge-removal-20261211-1551/`，数据库在 `~/.Trash/knowledge.sqlite.20261211_135302`。
+

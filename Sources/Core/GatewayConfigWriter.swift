@@ -29,7 +29,6 @@ enum GatewayConfigWriter {
             "backupCount": config.general.logBackupCount,
         ]
         root["server"] = server(config)
-        root["knowledge"] = knowledge(config.knowledge)
         root["graph"] = graph(config.graph, existing: root["graph"] as? [String: Any])
         if let search = legacySearch() {
             root["search"] = search
@@ -145,16 +144,6 @@ enum GatewayConfigWriter {
             "excludeDirs": mcp.noteExcludeDirs,
             "extensions": mcp.noteExtensions,
             "excludeTags": mcp.excludeTags,
-        ]
-    }
-
-    private static func knowledge(_ knowledge: KnowledgeConfig) -> [String: Any] {
-        [
-            "enabled": knowledge.enabled,
-            "topicTarget": knowledge.poolTargetTopic,
-            "maxFailStreak": knowledge.maxFailStreak,
-            "retentionDays": knowledge.retentionDays,
-            "topics": object(knowledge.topics) ?? [],
         ]
     }
 

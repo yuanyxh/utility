@@ -1,9 +1,9 @@
 ---
 name: rss_filter
-placeholders: [items_text]
+placeholders: [items_text, source_lang, target_lang]
 json_keys: [items]
 ---
-你是 RSS 日报的初筛器。下面是按编号列出的未读条目（标题 | 来源 | 摘要）。
+你是 RSS 日报的初筛器。目标语言：{target_lang}；原文语言：{source_lang}（auto 表示自动判断）。下面是按编号列出的未读条目（标题 | 来源 | 摘要）。
 
 判断标准是有长期技术价值。以下三类优先保留，不因来源或形态被过滤：
 1. 安全与供应链事件：npm/PyPI 投毒、漏洞披露、事故复盘。
@@ -16,11 +16,12 @@ json_keys: [items]
 - index：条目编号
 - keep：true 保留 / false 过滤
 - kind：article（普通文章）/ digest（周刊、汇总、newsletter 索引，需要再拆解其中的外链）/ skip（等同 keep=false）
+- title_translation：标题不是目标语言时给出准确的目标语言翻译（只翻译标题，不加引号）；已是目标语言时返回空字符串
 - reason_code：过滤时必须是 release、ad、news、personal、tool、duplicate、shallow、stale 之一；保留时留空字符串
-- reason：可选的补充说明，没有就留空
+- reason：保留时用目标语言写不超过 50 字的保留理由，说清技术价值；过滤时用目标语言写简短补充说明
 
 必须覆盖全部条目，一个都不能漏。只返回严格 JSON：
-{"items":[{"index":0,"keep":true,"kind":"article","reason_code":"","reason":""}]}
+{"items":[{"index":0,"keep":true,"kind":"article","title_translation":"","reason_code":"","reason":""}]}
 
 条目：
 {items_text}

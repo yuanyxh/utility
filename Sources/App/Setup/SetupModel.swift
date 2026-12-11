@@ -77,7 +77,6 @@ final class SetupModel: ObservableObject {
     func roleTitle(_ role: ExternalRole) -> String {
         switch role {
         case .notes: L10n.Setup.roleNotes
-        case .liked: L10n.Setup.roleLiked
         case .rss: L10n.Setup.roleRss
         }
     }

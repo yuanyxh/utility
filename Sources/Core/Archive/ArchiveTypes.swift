@@ -4,7 +4,6 @@ import Foundation
 enum ArchiveScope: String, CaseIterable, Codable, Sendable {
     case config
     case memory
-    case knowledge
     case local
     case terminal
     case notes
@@ -14,7 +13,6 @@ enum ArchiveScope: String, CaseIterable, Codable, Sendable {
 /// External directories that live outside `~/.config/utility`.
 enum ExternalRole: String, Codable, Sendable {
     case notes
-    case liked
     case rss
 }
 

@@ -139,9 +139,6 @@ enum PythonScriptRunner {
             for (key, value) in aiEnvironment() {
                 env[key] = value
             }
-            for (key, value) in knowledgeEnvironment() {
-                env[key] = value
-            }
             for (key, value) in noteEnvironment() {
                 env[key] = value
             }
@@ -234,29 +231,6 @@ enum PythonScriptRunner {
         if let recall = ProcessInfo.processInfo.environment[EnvKeys.recallRerank], !recall.isEmpty {
             env[EnvKeys.recallRerank] = recall
         }
-        return env
-    }
-
-    /// Knowledge panel seeds and pool budgets, serialized for the Python refill script.
-    /// Extracted for the same reason as `aiEnvironment()`: there are **two injection points**
-    /// (`baseEnvironment()` and `taskEnvironmentOverrides()`), and a value written twice silently diverges.
-    static func knowledgeEnvironment() -> [String: String] {
-        var env: [String: String] = [:]
-        let knowledge = ConfigManager.shared.config.knowledge
-        if !knowledge.topics.isEmpty {
-            let seeds = knowledge.topics.map {
-                [
-                    "name": $0.name, "kind": $0.kind,
-                    "scope": $0.scope, "exclude": $0.exclude,
-                ]
-            }
-            if let json = encodeJSON(seeds) {
-                env[EnvKeys.knowledgeTopics] = json
-            }
-        }
-        env[EnvKeys.knowledgeTopicTarget] = String(knowledge.poolTargetTopic)
-        env[EnvKeys.knowledgeMaxFailStreak] = String(knowledge.maxFailStreak)
-        env[EnvKeys.knowledgeRetentionDays] = String(knowledge.retentionDays)
         return env
     }
 
@@ -367,9 +341,6 @@ enum PythonScriptRunner {
         var overrides: [String: String] = [:]
         if !isSelfManaged {
             overrides = aiEnvironment()
-            for (key, value) in knowledgeEnvironment() {
-                overrides[key] = value
-            }
             for (key, value) in noteEnvironment() {
                 overrides[key] = value
             }

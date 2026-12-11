@@ -47,7 +47,6 @@ final class ExportModel: ObservableObject {
         switch scope {
         case .config: L10n.Export.scopeConfig
         case .memory: L10n.Export.scopeMemory
-        case .knowledge: L10n.Export.scopeKnowledge
         case .local: L10n.Export.scopeLocal
         case .terminal: L10n.Export.scopeTerminal
         case .notes: L10n.Export.scopeNotes

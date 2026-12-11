@@ -178,9 +178,6 @@ struct ArchiveCheckCommand: ParsableCommand {
               apiKey: secret
             mcp:
               knowledgeBasePath: \(notes.path)
-            knowledge:
-              enabled: true
-              likedSaveDir: \(notes.path)/cards
             rss:
               daily:
                 enabled: true
@@ -207,15 +204,11 @@ struct ArchiveCheckCommand: ParsableCommand {
             at: sourceRoot.appendingPathComponent("cold_sync.sqlite"),
             sql: "CREATE TABLE sync (id TEXT);",
         )
-        try createDatabase(
-            at: sourceRoot.appendingPathComponent("knowledge.sqlite"),
-            sql: "CREATE TABLE card (id TEXT);",
-        )
         let config = try loadConfig(sourceRoot)
         let archive = base.appendingPathComponent("archive.zip")
         let manifest = try ConfigArchive.export(
             options: ArchiveOptions(
-                scopes: [.config, .memory, .knowledge, .local, .terminal, .notes],
+                scopes: [.config, .memory, .local, .terminal, .notes],
             ),
             config: config,
             configDir: sourceRoot,
@@ -277,10 +270,6 @@ struct ArchiveCheckCommand: ParsableCommand {
         try require(
             imported.mcp?.knowledgeBasePath == targetNotes.path,
             "knowledgeBasePath was not rewritten",
-        )
-        try require(
-            imported.knowledge.likedSaveDir == targetNotes.appendingPathComponent("cards").path,
-            "nested likedSaveDir was not rewritten",
         )
         try require(
             imported.rss.daily.outputDir == targetNotes.appendingPathComponent("RSS").path,
@@ -352,15 +341,12 @@ struct ArchiveCheckCommand: ParsableCommand {
 
         let scopeRoot = base.appendingPathComponent("E")
         try write(
-            "knowledge:\n  enabled: false\nterminal:\n  enabled: false\n",
+            "terminal:\n  enabled: false\n",
             to: scopeRoot.appendingPathComponent("config.yaml"),
         )
         let scopeConfig = try loadConfig(scopeRoot)
         let available = ArchiveScope.available(in: scopeConfig, configDir: scopeRoot)
-        try require(
-            !available.contains(.knowledge) && !available.contains(.terminal),
-            "scope filtering failed",
-        )
+        try require(!available.contains(.terminal), "scope filtering failed")
         try require(
             ArchiveScope.defaultSelection(in: scopeConfig, configDir: scopeRoot).contains(.notes),
             "notes is not a default scope",

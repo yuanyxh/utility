@@ -38,7 +38,7 @@ AI 层另需 Python 3.12。运行时来自独立仓 [`agent-gateway`](https://gi
 
 ## 换机迁移
 
-旧机器：设置（⌘,）→「数据与迁移」→「导出用户数据…」，勾选范围后保存 ZIP。包内包含配置、记忆库、知识库、剪贴板与提醒、终端工作区、笔记目录与知识卡/RSS 产出；API 密钥默认剥离，勾选「包含 API 密钥」才保留。
+旧机器：设置（⌘,）→「数据与迁移」→「导出用户数据…」，勾选范围后保存 ZIP。包内包含配置、记忆库、剪贴板与提醒、终端工作区、笔记目录与 RSS 产出；API 密钥默认剥离，勾选「包含 API 密钥」才保留。
 
 新机器：首次启动会打开初始化向导。选择 ZIP 后，每个外部目录可以按原路径恢复，也可以改选新路径；同名文件可选跳过或覆盖。随后检查 Homebrew、Xcode 命令行工具、Python 3.12+、tmux、Python 依赖与嵌入模型，缺失项在确认后安装。Homebrew 自身会在 Terminal 中打开官方安装脚本，因为它需要管理员密码。
 
@@ -230,6 +230,7 @@ rss:
 | `rss.daily.markRead` | `true` | 生成成功后把本次处理的条目标记已读 |
 | `rss.daily.maxConcurrency` | `4` | 正文并发抓取数 |
 | `rss.daily.articleMaxChars` | `12000` | 单篇正文截断长度 |
+| `rss.daily.previewChars` | `800` | 日报中每篇正文摘录的字符数 |
 | `rss.daily.filterBatch` | `40` | 初筛每批条数 |
 | `rss.daily.summaryBatch` | `4` | 总结每批条数 |
 | `rss.daily.maxAgeDays` | `7` | 只处理最近 N 天发布的条目，`0` 表示不限 |

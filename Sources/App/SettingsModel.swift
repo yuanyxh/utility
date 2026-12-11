@@ -90,10 +90,6 @@ final class SettingsModel: ObservableObject {
 
         range(L10n.Settings.fieldClipboardPollInterval, config.clipboard.pollInterval, 0.05, 5)
         range(L10n.Settings.fieldFontSize, config.terminal.fontSize, 8, 32)
-        range(
-            L10n.Settings.fieldRefillInterval,
-            Double(config.knowledge.refillIntervalMinutes), 1, 1440,
-        )
         nonNegative(L10n.Settings.fieldHttpTimeout, config.general.httpTimeout)
         nonNegative(L10n.Settings.fieldClipboardMaxDays, Double(config.clipboard.maxDays))
         nonNegative(L10n.Settings.fieldMaxAgeDays, Double(config.rss.daily.maxAgeDays))
@@ -101,7 +97,6 @@ final class SettingsModel: ObservableObject {
         hotkey(L10n.Settings.fieldClipboardHotkey, config.clipboard.hotkey)
         hotkey(L10n.Settings.fieldTranslationHotkey, config.translation.hotkey)
         hotkey(L10n.Settings.fieldTranslationHotkeyOcr, config.translation.hotkeyOCR)
-        hotkey(L10n.Settings.fieldKnowledgeHotkey, config.knowledge.hotkey)
 
         return errors
     }

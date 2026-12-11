@@ -16,8 +16,8 @@ ZIP 根目录固定四类内容：
 |---|---|
 | `manifest.json` | 格式版本、应用版本、范围、文件哈希、外部目录记录 |
 | `config/` | `config.yaml`、`agent-gateway.yaml`、`prompts/`、`retrieval_thresholds.json` |
-| `data/` | 记忆、知识库、剪贴板、提醒、工作区、终端会话等 SQLite/JSON |
-| `external/<role>/` | 笔记目录、知识卡目录、RSS 产出（`notes` / `liked` / `rss`） |
+| `data/` | 记忆、剪贴板、提醒、工作区、终端会话等 SQLite/JSON |
+| `external/<role>/` | 笔记目录、RSS 产出（`notes` / `rss`） |
 
 `manifest.json` 的关键字段：
 
@@ -26,13 +26,13 @@ ZIP 根目录固定四类内容：
 - `includesSecrets`：是否保留了 `apiKey`。
 - `files[]`：归档内每个文件的相对路径、sha256 与字节数。
 - `external[]`：每个外部角色的原绝对路径、归档路径、文件数与字节数。
-- `sourcePaths`：`notesDir`、`knowledgeBasePath`、`likedSaveDir`、`rssOutputDir`、`qdrantPath` 的原值。
+- `sourcePaths`：`notesDir`、`knowledgeBasePath`、`rssOutputDir`、`qdrantPath` 的原值。
 
 ## 导出
 
-1. 按配置计算可选范围；知识库与终端工作区分别受 `knowledge.enabled`、`terminal.enabled` 控制，用量库仅在文件存在时出现且默认不选。
+1. 按配置计算可选范围；终端工作区受 `terminal.enabled` 控制，用量库仅在文件存在时出现且默认不选。知识卡片已下线，`knowledge.sqlite` 保留在磁盘但不再进入归档。
 2. SQLite 用 GRDB `DatabaseReader.backup(to:)` 做在线快照，包含 WAL 内容；非 SQLite 文件直接复制。读取器先以只读打开，若遇到 WAL 库缺少 `-shm`（`SQLITE_CANTOPEN`，错误 14）则回退为读写打开，让 SQLite 创建 sidecar；备份本身只读。
-3. 外部目录递归枚举，跳过符号链接、`.git/`、`.DS_Store`、`.trash/`、`*.tmp`、`*.lock`；`liked`/`rss` 位于笔记目录内时不重复打包。
+3. 外部目录递归枚举，跳过符号链接、`.git/`、`.DS_Store`、`.trash/`、`*.tmp`、`*.lock`；`rss` 位于笔记目录内时不重复打包。
 4. 未勾选「包含 API 密钥」时，`config.yaml` 与 `agent-gateway.yaml` 内所有名为 `apiKey` 的键置空。
 5. 计算每个文件的 sha256，写 `manifest.json`，用 `ditto -c -k --norsrc` 生成 ZIP。
 
@@ -64,9 +64,9 @@ flowchart TD
 ## 外部目录与路径改写
 
 - 默认恢复到 manifest 记录的原路径。
-- 目标路径缺失或用户改选时，只改写三个键：`mcp.knowledgeBasePath`、`knowledge.likedSaveDir`、`rss.daily.outputDir`。
+- 目标路径缺失或用户改选时，只改写两个键：`mcp.knowledgeBasePath`、`rss.daily.outputDir`。
 - `mcp.qdrantPath` 不在外部角色内，归档也不含向量数据：归档记录的路径在本机不存在时，导入页单独展示该路径并要求另选目标，导入前改写 `mcp.qdrantPath`；新目录为空，记忆需重新嵌入。
-- `likedSaveDir` / `rss.daily.outputDir` 若位于旧笔记目录内，notes 改路径时按相对路径一并平移；显式给出的角色路径优先。
+- `rss.daily.outputDir` 若位于旧笔记目录内，notes 改路径时按相对路径一并平移；显式给出的角色路径优先。
 - 同名文件按角色选择「跳过已存在」或「覆盖」；覆盖前把被覆盖文件备份到 `<backup>/external-<role>/`。
 - 外部目录复制使用逐文件复制，失败时保留已完成文件与备份，可重试。
 

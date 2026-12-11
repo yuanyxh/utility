@@ -9,8 +9,6 @@ extension ArchiveScope {
     ) -> [ArchiveScope] {
         allCases.filter { scope in
             switch scope {
-            case .knowledge:
-                config.knowledge.enabled
             case .terminal:
                 config.terminal.enabled
             case .usage:
@@ -79,8 +77,6 @@ extension ArchiveScope {
                     )
                 )
             }
-        case .knowledge:
-            append("knowledge.sqlite", as: "data/knowledge.sqlite", kind: .sqliteBackup)
         case .local:
             append("data.sqlite", as: "data/data.sqlite", kind: .sqliteBackup)
         case .terminal:
@@ -103,11 +99,6 @@ extension ArchiveScope {
     static func resolveExternalDirs(config: AppConfig, configDir: URL) -> [ExternalPath] {
         let notes = notesRoot(config: config, configDir: configDir)
         var result = [ExternalPath(role: .notes, root: notes)]
-
-        let liked = likedRoot(config: config, notesRoot: notes)
-        if !isContained(liked, in: notes) {
-            result.append(ExternalPath(role: .liked, root: liked))
-        }
 
         let rss = rssRoot(config: config, notesRoot: notes)
         if !isContained(rss, in: notes) {
@@ -139,11 +130,6 @@ extension ArchiveScope {
     private static func notesRoot(config: AppConfig, configDir: URL) -> URL {
         expand(config.mcp?.knowledgeBasePath)
             ?? configDir.appendingPathComponent("notes", isDirectory: true)
-    }
-
-    private static func likedRoot(config: AppConfig, notesRoot: URL) -> URL {
-        expand(config.knowledge.likedSaveDir)
-            ?? notesRoot.appendingPathComponent(L10n.Knowledge.savedDir, isDirectory: true)
     }
 
     private static func rssRoot(config: AppConfig, notesRoot: URL) -> URL {

@@ -35,7 +35,6 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 | PythonScriptRunner / PythonDaemon / 日志 | `.claude/docs/architecture/python-runtime.md` |
 | Token Proxy | `.claude/docs/architecture/token-proxy.md` |
 | llm_client / 提示词 / MCP 描述文案 | `.claude/docs/architecture/llm-and-prompts.md` |
-| 知识面板 | `.claude/docs/architecture/knowledge-panel.md` |
 | MCP 服务 server.py | `.claude/docs/architecture/mcp-server.md` |
 | Agent Mesh / 服务卡 / 工作区协议 | `.claude/docs/architecture/agent-mesh.md` |
 | 项目依赖图 graph.sqlite / graphIndexer | `.claude/docs/architecture/project-graph.md` |
@@ -130,16 +129,6 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 分组继承 = 近邻多数投票、阈值 0.65；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区，禁止把 naive 当 UTC
 - 冷层摘要 `importance` 取源记忆最高值（无源回退 5），禁止固定写 5 让重要事实降级
-
-### 知识面板
-- 补货**不能走 TaskScheduler**（sub-daily cron 会静默退化成每天一次），用 `KnowledgeService` 自建 Timer
-- 补货判据必须是**未读卡**（`shown_count = 0`，Python `unseen_count` / Swift `unseenCount`）；旧卡只在 `knowledge.showReviewedCards = true` 时回退，且受 `maxShownPerCard` 限制
-- 点赞只标记并停留当前卡，不禁跳下一张；`saveLikedMarkdown` 为真时同步保存 Markdown
-- `runCaptureOutput` 必须显式传 `environment:`，否则 GUI 进程没有 `AI_API_KEY`
-- 知识库 schema 唯一所有者是 `knowledge_pool.py`，Swift 只做裸 SQL、绝不建表；两侧都要 WAL + busy timeout
-- Markdown 用 WKWebView + 内嵌 `marked.umd.js`（GFM）渲染；选中/复制/链接由 WebKit 提供，资源缺失时降级纯文本
-- 自检证据必须给全文，**禁止截断**（截断会批量制造假阳性）
-- 卡片失败源几乎全是上游 LLM 超时：`disable_thinking=True`
 
 ## 设计原则
 

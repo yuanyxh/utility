@@ -405,15 +405,12 @@ enum ConfigArchive {
             throw ArchiveError.invalidManifest("cannot parse config.yaml")
         }
         if let newNotes = remaps[.notes], let oldNotes = stringValue(at: notesKey, in: root) {
-            remapNested(key: likedKey, oldParent: oldNotes, newParent: newNotes, in: &root)
             remapNested(key: rssKey, oldParent: oldNotes, newParent: newNotes, in: &root)
         }
         for (role, url) in remaps {
             switch role {
             case .notes:
                 setValue(url.path, at: notesKey, in: &root)
-            case .liked:
-                setValue(url.path, at: likedKey, in: &root)
             case .rss:
                 setValue(url.path, at: rssKey, in: &root)
             }
@@ -437,7 +434,6 @@ enum ConfigArchive {
     }
 
     private static let notesKey = ["mcp", "knowledgeBasePath"]
-    private static let likedKey = ["knowledge", "likedSaveDir"]
     private static let rssKey = ["rss", "daily", "outputDir"]
     private static let qdrantKey = ["mcp", "qdrantPath"]
 
@@ -785,7 +781,6 @@ enum ConfigArchive {
         [
             "notesDir": notesRoot,
             "knowledgeBasePath": config.mcp?.knowledgeBasePath ?? "",
-            "likedSaveDir": config.knowledge.likedSaveDir,
             "rssOutputDir": config.rss.daily.outputDir,
             "qdrantPath": config.mcp?.qdrantPath ?? "",
         ]

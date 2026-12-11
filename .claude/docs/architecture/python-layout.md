@@ -38,7 +38,7 @@ Python 能力层在**独立仓** `agent-gateway`（import 名 `agent_gateway`）
 - 首启安装用戳文件 `~/.config/utility/mcp-venv/.agent-gateway-wheel`（wheel 名 + size + mtime）判断，
   同一版本重启不重复跑 pip
 - 安装四步都有超时（venv 120s / wheel 180s / 依赖 900s / import 校验 60s）：装完才启动整个 Python 层，
-  pip 卡住会让 MCP、代理、知识面板全无
+  pip 卡住会让 MCP 与代理全无
 - 依赖先按打包快照 `constraints.txt` 装，失败回退无约束解析；**装完必须 import 通过才写戳**，
   pip 对未知 extra 只打印警告、退出码仍是 0
 - 任一步失败写 `.agent-gateway-broken`：`GatewayInstaller.isInstalled` 为假 → 定时任务不注册，

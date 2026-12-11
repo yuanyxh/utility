@@ -14,6 +14,18 @@
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
 - 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
 
+## 最近完成（2026-12-11）
+
+- 下线知识卡片（计划 `.agent/plans/2026-12-11-remove-knowledge-cards/`）：删除 `Sources/Knowledge/` 四文件、菜单/热键/设置/归档/环境注入与 `knowledge` 配置段；数据导出不再包含 `knowledge.sqlite` 与 `liked` 外部角色；生产 `config.yaml` / `agent-gateway.yaml` 的 `knowledge` 段已备份后移除；`knowledge.sqlite` 按用户 13:52 追加指令移入 `~/.Trash/knowledge.sqlite.20261211_135302`（未物理销毁）。
+- agent-gateway 同步删除 `services/knowledge/`、`knowledge_refill.py`、4 个 knowledge 提示词与 4 个测试；契约重新导出后 `entries.json` 无 `knowledgeRefill`、`env.json` 无 `KNOWLEDGE_*`。
+- 两仓文档同步：README 双语、CLAUDE/AGENTS、`portability` / `python-layout` / `panel-ui` / `llm-and-prompts` 移除知识卡片残留；gateway README 双语与 CLAUDE 入口清单同步。
+- 验证：`swift build`、`scripts/run-tests.sh` 103 tests 与 l10n/契约检查全过；gateway 1006 tests、ruff check/format 全过；契约二次导出与仓库逐字节一致。13:51 已部署 1.2.73，二进制与资源 bundle 无 knowledge 符号/提示词，MCP 与代理 Ready；菜单、`option+k`、设置三项 L3 待目检。被删文件已备入 `~/.Trash/{utility,agent-gateway}-knowledge-removal-20261211-1551/`。
+
+## 最近完成（2026-12-08）
+
+- RSS 日报输出改造（未提交）：未过滤条目改为 `## 标题` + `> 保留理由(≤50 字)` + `> 正文前 N 字`，正文压单行；过滤条目也输出标题译名。新增 `rss.daily.previewChars`（默认 800）、`rss_titles` 中英提示词补齐 prefilter 条目翻译；`rss_summary` 增 `keep_reason`，保留理由以正文为准、filter 兜底。旧归档不迁移，同日重跑旧格式按 legacy 渲染。
+- 验证：`swift build` 通过；`bash scripts/run-tests.sh` 90 tests + 全部检查通过；新增 6 个渲染用例（新格式、round-trip、过滤翻译、正文截断、50 字截断）。证据 L2（渲染行为断言）；真实日报生成待 L3。
+
 ## 最近完成（2026-12-07）
 
 - 审查遗留整改 T1-T12（计划 `.agent/plans/2026-12-07-review-followups/`，未提交）：翻译面板目标应用改为隐藏→可见时捕获；`TranslationRetryPolicy` 空输出先判可保留、代码与缩略语判据收紧；`Translator` 两条重试路径统一到可注入的 `runWithRetry`；RSS 抓取改为 `RSSFetchReport` + 单 feed 重试，全失败抛错退出 1、部分失败在日报首行标注；gateway 增加 402 余额告警（60 s 去重）、`promoted_rows`/`promoted_lead`、主题生成按实际调用扣预算、`skipped_dir` 诊断；supersede 图索引冲突记忆；seed `safety.md` 补 SEC-05/SEC-06；检查器覆盖 `.claude/rules` 行数（告警级）。

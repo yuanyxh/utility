@@ -71,26 +71,6 @@ struct SettingsView: View {
                     )
                 }
 
-                Section(L10n.Settings.groupKnowledge) {
-                    Toggle(
-                        L10n.Settings.fieldKnowledgeEnabled,
-                        isOn: $model.config.knowledge.enabled,
-                    )
-                    Toggle(
-                        L10n.Settings.fieldKnowledgeAutoShow,
-                        isOn: $model.config.knowledge.autoShowEnabled,
-                    )
-                    TextField(
-                        L10n.Settings.fieldRefillInterval,
-                        value: $model.config.knowledge.refillIntervalMinutes,
-                        format: .number,
-                    )
-                    hotkeyField(
-                        L10n.Settings.fieldKnowledgeHotkey,
-                        text: $model.config.knowledge.hotkey,
-                    )
-                }
-
                 Section(L10n.Settings.groupTerminal) {
                     Toggle(
                         L10n.Settings.fieldTerminalEnabled,

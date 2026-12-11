@@ -6,7 +6,10 @@ enum RSSDigestRender {
         var title: String
         var url: String
         var titleTranslation: String
+        /// Legacy summary; only used for pre-preview archives.
         var summary: String
+        var keepReason: String = ""
+        var preview: String = ""
         var dateKnown: Bool = true
     }
 
@@ -15,6 +18,7 @@ enum RSSDigestRender {
         var url: String
         var feed: String
         var reason: String
+        var titleTranslation: String = ""
 
         /// URL when present, otherwise the title; keeps same-day re-runs idempotent.
         var dedupeKey: String {
@@ -38,10 +42,12 @@ enum RSSDigestRender {
     /// Every URL already present in archived digests; used to skip repeat coverage.
     static func collectHistoryURLs(root: URL, exclude: URL?) -> Set<String> {
         var urls: Set<String> = []
-        guard let enumerator = FileManager.default.enumerator(
-            at: root,
-            includingPropertiesForKeys: nil
-        ) else { return urls }
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: root,
+                includingPropertiesForKeys: nil
+            )
+        else { return urls }
         let excluded = exclude?.standardizedFileURL
         for case let path as URL in enumerator where path.pathExtension == "md" {
             if let excluded, path.standardizedFileURL == excluded { continue }
@@ -58,7 +64,8 @@ enum RSSDigestRender {
             L10n.RSS.quarter1, L10n.RSS.quarter2, L10n.RSS.quarter3, L10n.RSS.quarter4,
         ]
         let quarter = quarters[min(max((month - 1) / 3, 0), 3)]
-        return root
+        return
+            root
             .appendingPathComponent(String(day.prefix(4)))
             .appendingPathComponent(quarter)
             .appendingPathComponent("\(day).md")
@@ -66,17 +73,45 @@ enum RSSDigestRender {
 
     static func decorateTitle(_ title: String, translation: String) -> String {
         let base = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let zh = translation.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !zh.isEmpty, zh != base, !containsCJK(base) else { return base }
-        return "\(base)(\(zh))"
+        let translated = translation.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !translated.isEmpty, translated != base else { return base }
+        return "\(base)(\(translated))"
     }
 
     /// Re-parse an existing digest so a re-run can merge into it instead of replacing it.
+    ///
+    /// New-format articles keep reason and preview in one blockquote split by
+    /// `---`; legacy archives have a single blockquote line and parse as summary.
     static func parseArticles(_ text: String) -> [Article] {
         var result: [Article] = []
         var current: Article?
+        var quoteLines: [String] = []
+
+        func flushQuote() {
+            guard var article = current, !quoteLines.isEmpty else {
+                quoteLines.removeAll()
+                return
+            }
+            if let separator = quoteLines.firstIndex(of: "---") {
+                article.keepReason = quoteLines[..<separator]
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                article.preview = quoteLines[(separator + 1)...]
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            } else {
+                article.summary =
+                    quoteLines
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            current = article
+            quoteLines.removeAll()
+        }
+
         for line in text.components(separatedBy: "\n") {
             if var parsed = linkParts(line) {
+                flushQuote()
                 if let current { result.append(current) }
                 let suffix = dateSuffix(in: parsed.title)
                 let known = suffix == nil
@@ -88,11 +123,15 @@ enum RSSDigestRender {
                     summary: "",
                     dateKnown: known
                 )
-            } else if var pending = current, line.hasPrefix("> ") {
-                pending.summary = String(line.dropFirst(2))
-                current = pending
+            } else if line.hasPrefix(">") {
+                var content = String(line.dropFirst())
+                if content.hasPrefix(" ") { content.removeFirst() }
+                quoteLines.append(content)
+            } else if line.trimmingCharacters(in: .whitespaces).isEmpty {
+                flushQuote()
             }
         }
+        flushQuote()
         if let current { result.append(current) }
         return result
     }
@@ -119,12 +158,13 @@ enum RSSDigestRender {
                 Range(match.range(at: index), in: line).map { String(line[$0]) } ?? ""
             }
             let title = group(1).isEmpty ? group(3) : group(1)
-            result.append(Filtered(
-                title: title,
-                url: group(2),
-                feed: group(4),
-                reason: group(5)
-            ))
+            result.append(
+                Filtered(
+                    title: title,
+                    url: group(2),
+                    feed: group(4),
+                    reason: group(5)
+                ))
         }
         return result
     }
@@ -149,14 +189,28 @@ enum RSSDigestRender {
         for item in articles {
             let decorated = decorateTitle(item.title, translation: item.titleTranslation)
             let title = item.dateKnown ? decorated : "\(decorated)\(L10n.RSS.dateUnknown)"
-            lines.append(contentsOf: [
-                "---",
-                "",
-                "## [\(title)](\(item.url))",
-                "",
-                "> \(summaryLine(item.summary))",
-                "",
-            ])
+            lines.append(contentsOf: ["---", "", "## [\(title)](\(item.url))"])
+            let reason = String(singleLine(item.keepReason).prefix(50))
+            let preview = item.preview.trimmingCharacters(in: .whitespacesAndNewlines)
+            if reason.isEmpty && preview.isEmpty {
+                let legacy = summaryLine(item.summary)
+                if !legacy.isEmpty {
+                    lines.append(contentsOf: ["", "> \(legacy)", ""])
+                }
+            } else {
+                if !reason.isEmpty {
+                    lines.append("> \(reason)")
+                }
+                lines.append(">")
+                lines.append("> ---")
+                if !preview.isEmpty {
+                    lines.append(">")
+                    for line in preview.components(separatedBy: "\n") {
+                        lines.append(line.isEmpty ? ">" : "> \(line)")
+                    }
+                }
+                lines.append("")
+            }
         }
         if !articles.isEmpty {
             lines.append(contentsOf: ["---", ""])
@@ -164,9 +218,10 @@ enum RSSDigestRender {
         if !filtered.isEmpty {
             lines.append(contentsOf: [L10n.RSS.digestFilteredHeader, ""])
             for item in filtered {
-                let title = item.title.isEmpty ? item.url : item.title
+                let base = item.title.isEmpty ? item.url : item.title
+                let title = decorateTitle(base, translation: item.titleTranslation)
                 let prefix = item.url.isEmpty ? "- \(title)" : "- [\(title)](\(item.url))"
-                lines.append("\(prefix) — [\(item.feed)] \(item.reason)")
+                lines.append("\(prefix) — [\(item.feed)] \(singleLine(item.reason))")
             }
             lines.append("")
         }
@@ -186,18 +241,113 @@ enum RSSDigestRender {
         guard line.hasPrefix("## [") else { return nil }
         let body = line.dropFirst(4)
         guard let close = body.range(of: "](", options: .backwards),
-              body.hasSuffix(")")
+            body.hasSuffix(")")
         else { return nil }
-        let title = String(body[body.startIndex ..< close.lowerBound])
+        let title = String(body[body.startIndex..<close.lowerBound])
         let url = String(body[close.upperBound...].dropLast())
         guard !url.isEmpty else { return nil }
         return (title, url)
     }
 
-    /// Keep one article per line: a multi-line summary would be dropped on re-parse.
+    /// Legacy summaries stay on one line so old archives round-trip unchanged.
     private static func summaryLine(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\n", with: " ")
+        singleLine(text)
+    }
+
+    /// Collapse line breaks for a single-line field.
+    static func singleLine(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .split(separator: "\n")
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// First `limit` characters of the body as Markdown, preserving line structure.
+    ///
+    /// Closes an open code fence so a truncated preview cannot swallow the rest
+    /// of the digest. Adds an ellipsis when text was dropped.
+    static func previewMarkdown(_ text: String, limit: Int) -> String {
+        guard limit > 0 else { return "" }
+        let normalized =
+            text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var lines: [String] = []
+        var used = 0
+        var fenceChar: Character?
+        var fenceLength = 0
+        var truncated = false
+        var started = false
+
+        for raw in normalized.components(separatedBy: "\n") {
+            let line = raw.replacingOccurrences(
+                of: "\\s+$", with: "", options: .regularExpression
+            )
+            if !started && line.trimmingCharacters(in: .whitespaces).isEmpty {
+                continue
+            }
+            started = true
+            if fenceChar == nil, line.isEmpty, lines.last?.isEmpty == true {
+                continue
+            }
+            let cost = line.count + 1
+            if used + cost > limit {
+                let remaining = max(0, limit - used)
+                if remaining > 0 {
+                    let cut = String(line.prefix(remaining))
+                    lines.append(cut)
+                    used += cut.count
+                    if fenceChar == nil, let run = fenceRun(cut) {
+                        fenceChar = run.0
+                        fenceLength = run.1
+                    }
+                }
+                truncated = true
+                break
+            }
+            lines.append(line)
+            used += cost
+            if let run = fenceRun(line) {
+                if fenceChar == nil {
+                    fenceChar = run.0
+                    fenceLength = run.1
+                } else if run.0 == fenceChar, run.1 >= fenceLength,
+                    line.trimmingCharacters(in: .whitespaces)
+                        .dropFirst(run.1)
+                        .trimmingCharacters(in: .whitespaces).isEmpty
+                {
+                    fenceChar = nil
+                    fenceLength = 0
+                }
+            }
+        }
+
+        while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
+            lines.removeLast()
+        }
+        if let fenceChar {
+            lines.append(String(repeating: fenceChar, count: fenceLength))
+            if truncated { lines.append("…") }
+        } else if truncated {
+            if lines.isEmpty {
+                lines.append("…")
+            } else {
+                lines[lines.count - 1] += "…"
+            }
+        }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+    }
+
+    private static func fenceRun(_ line: String) -> (Character, Int)? {
+        let indent = line.prefix(while: { $0 == " " }).count
+        guard indent < 4 else { return nil }
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard let first = trimmed.first, first == "`" || first == "~" else { return nil }
+        let run = trimmed.prefix(while: { $0 == first })
+        guard run.count >= 3 else { return nil }
+        return (first, run.count)
     }
 
     private static func urlsIn(_ text: String) -> [String] {
@@ -208,7 +358,7 @@ enum RSSDigestRender {
         }
     }
 
-    private static func containsCJK(_ text: String) -> Bool {
-        text.unicodeScalars.contains { (0x4E00 ... 0x9FA5).contains($0.value) }
+    static func containsCJK(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x4E00...0x9FA5).contains($0.value) }
     }
 }

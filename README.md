@@ -41,7 +41,7 @@ The AI layer also needs Python 3.12. Its runtime comes from the separate
 
 ## Migrating to another Mac
 
-On the old Mac: Settings (⌘,) → Data & Migration → Export User Data…, pick the categories and save the ZIP. The archive contains preferences, memory, knowledge, clipboard and reminders, terminal workspaces, the notes directory, knowledge cards and RSS output. API keys are stripped unless you enable “Include API keys”.
+On the old Mac: Settings (⌘,) → Data & Migration → Export User Data…, pick the categories and save the ZIP. The archive contains preferences, memory, clipboard and reminders, terminal workspaces, the notes directory and RSS output. API keys are stripped unless you enable “Include API keys”.
 
 On the new Mac: the first launch opens the setup wizard. Choose the ZIP, keep each external directory at its original path or choose a new one, and pick skip or overwrite for existing files. The wizard then checks Homebrew, Xcode Command Line Tools, Python 3.12+, tmux, the Python dependencies and the embedding model; missing items are installed after confirmation. Homebrew opens Terminal because its installer needs an administrator password.
 
@@ -237,6 +237,7 @@ With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (
 | `rss.daily.markRead` | `true` | mark processed items read after a successful write |
 | `rss.daily.maxConcurrency` | `4` | concurrent body fetches |
 | `rss.daily.articleMaxChars` | `12000` | per-article truncation |
+| `rss.daily.previewChars` | `800` | characters of the body quoted in the digest |
 | `rss.daily.filterBatch` | `40` | entries per pre-filter call |
 | `rss.daily.summaryBatch` | `4` | articles per summary call |
 | `rss.daily.maxAgeDays` | `7` | only items published within N days; `0` disables |
@@ -273,40 +274,6 @@ tasks:
     enabled: true
     mode: cron
 ```
-
-### Knowledge panel
-
-Cards are generated in the background from web sources and shown on a timer. The point is to widen what you run into, not to quiz you on what you already know. The panel follows one topic line, pushing concepts in order; it only shows cards you have never seen unless reviewed cards are enabled.
-
-Each candidate concept passes a scope gate before sources are fetched and the card is written; cards enter the pool in the background, so opening the panel is instant. Cards change on the timer only — the buttons below never advance to another card.
-
-**Actions**
-
-| Action | Effect |
-|---|---|
-| `option+k` | show or hide the panel |
-| Like | mark the card and stay on it; optionally save it as Markdown |
-| Dislike | mark the card as disliked and stay on it; the direction feeds back into future concept selection |
-| Copy | copy the card as Markdown, sources included |
-
-**Settings**
-
-| Setting | Default | Purpose |
-|---|---|---|
-| `knowledge.enabled` | `true` | master switch |
-| `knowledge.refillIntervalMinutes` | `30` | wake-up beat for refilling; one run takes minutes, so keep it larger |
-| `knowledge.autoShowEnabled` | `true` | auto-pop the panel on a timer |
-| `knowledge.autoShowIntervalMinutes` | `120` | how often it pops |
-| `knowledge.autoCloseSeconds` | `25` | auto-close after this many seconds once the panel loses focus; `0` = never |
-| `knowledge.poolTargetTopic` | `5` | refill until this many unseen cards exist |
-| `knowledge.maxShownPerCard` | `2` | review cap per card when reviewed cards are enabled |
-| `knowledge.maxFailStreak` | `3` | a topic with N dry runs in a row is marked done |
-| `knowledge.retentionDays` | `365` | prune cards older than N days on refill; liked cards are kept; `0` = keep forever |
-| `knowledge.hotkey` | `option+k` | shows or hides the panel |
-| `knowledge.saveLikedMarkdown` | `true` | save the current card when Like is clicked |
-| `knowledge.likedSaveDir` | empty | Markdown output directory; empty = `<mcp.knowledgeBasePath>/知识卡片` |
-| `knowledge.showReviewedCards` | `false` | allow old cards after unseen cards run out |
-| `knowledge.topics` | built-in list | topic lines (`kind`: `principle` or `trend`; `scope` / `exclude` are the hard boundaries of concept selection) |
 
 ### Network monitor
 

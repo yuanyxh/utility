@@ -6,7 +6,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
     private let hotkeyManager = HotkeyManager.shared
     let clipboardPanel = ClipboardPanelController()
     lazy var translationPanel = TranslationPanelController()
-    let knowledgePanel = KnowledgePanelController()
     private let stageWindow = StageWindowController()
 
     private let terminationLock = NSLock()
@@ -65,10 +64,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
             self?.onConfigReloaded()
         }
 
-        KnowledgeService.shared.panel = knowledgePanel
-        // 菜单入口走这个引用;漏赋值时 showKnowledgePanel 的 guard 会静默 return(点了没反应、无日志)
-        menuBar.knowledgePanel = knowledgePanel
-
         GatewayResources.logResolution()
         // Everything below shells out to the gateway: install the bundled wheel first
         // (no-op after the first launch of a given version).
@@ -77,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
             self.startMCPService()
             self.startTokenProxy()
             self.updateRSSDailyTask()
-            KnowledgeService.shared.start()
         }
 
         registerAllHotkeys()
@@ -206,9 +200,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
             TokenProxyManager.shared.stop()
         }
 
-        // Knowledge panel: rebuild the two timers per the new intervals / enabled flag
-        KnowledgeService.shared.rearm()
-
         // RSS daily: re-evaluate the built-in task against the new config
         updateRSSDailyTask()
 
@@ -316,12 +307,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         hotkeyManager.register(hotkey: config.translation.hotkey, id: "tran") { [weak self] in
             guard let self else { return }
             EventBus.shared.publish(PanelEvent.requestShow, payload: translationPanel)
-        }
-
-        hotkeyManager.register(hotkey: config.knowledge.hotkey, id: "know") { [weak self] in
-            guard let self else { return }
-            let event = knowledgePanel.isPanelVisible ? PanelEvent.requestClose : PanelEvent.requestShow
-            EventBus.shared.publish(event, payload: knowledgePanel)
         }
 
         if config.terminal.enabled {

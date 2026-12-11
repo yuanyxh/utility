@@ -17,9 +17,6 @@ enum AppPaths {
     /// ~/.config/utility/data.sqlite
     static let database: URL = configDir.appendingPathComponent("data.sqlite")
 
-    /// ~/.config/utility/knowledge.sqlite —— 知识面板卡片池（表由 Python 侧拥有）
-    static let knowledgeDatabase: URL = configDir.appendingPathComponent("knowledge.sqlite")
-
     /// ~/.cache/utility/clip/
     static let clipCacheDir: URL = {
         let dir = FileManager.default.homeDirectoryForCurrentUser
@@ -70,11 +67,6 @@ enum AppPaths {
 
 enum UDKey {
     static let translationPanelOrigin = "translation_panel_origin"
-    /// 上次自动弹出知识面板的时刻。存 UserDefaults 而非内存：否则 app 重启后判定归零,
-    /// 又要重新等满一个间隔,而重载配置与休眠较频繁时,等不满就永远不弹。
-    static let knowledgeLastAutoShow = "knowledge_last_auto_show"
-    /// Card currently on screen. Persisted so a restart reopens the same card instead of advancing.
-    static let knowledgeCurrentCard = "knowledge_current_card"
 }
 
 // MARK: - Python Script Names
@@ -88,7 +80,6 @@ enum GatewayEntry {
     static let tokenProxy = "agent_gateway.services.proxy.token_proxy"
     static let summarize = "agent_gateway.services.summarize.summarize"
     static let astExtractor = "agent_gateway.scanner.ast_extractor"
-    static let knowledgeRefill = "agent_gateway.services.knowledge.knowledge_refill"
     static let graphIndexer = "agent_gateway.services.graph.indexer"
 }
 
@@ -113,14 +104,6 @@ enum EnvKeys {
     /// UI/prompt language (`zh-Hans` / `en`), from `general.language` (empty = system preference).
     /// The Python side uses this to pick prompts under `prompts/<lang>/` — same source of truth as `L10n.resolvedLanguage`.
     static let gatewayLang = "GATEWAY_LANG"
-
-    /// Knowledge panel seeds (JSON arrays) and pool budgets (numbers), from `knowledge.*`.
-    /// Consumed by `knowledge_refill.py`; when the seeds are missing the Python side reads empty lists
-    /// and the pool stays empty without a single error.
-    static let knowledgeTopics = "KNOWLEDGE_TOPICS"
-    static let knowledgeTopicTarget = "KNOWLEDGE_TOPIC_TARGET"
-    static let knowledgeMaxFailStreak = "KNOWLEDGE_MAX_FAIL_STREAK"
-    static let knowledgeRetentionDays = "KNOWLEDGE_RETENTION_DAYS"
 
     /// Note scanning rules (JSON arrays), from `mcp.noteExcludeDirs` / `mcp.noteExtensions`.
     /// Both the MCP service and the scheduled summary read them, so they need two injection points.

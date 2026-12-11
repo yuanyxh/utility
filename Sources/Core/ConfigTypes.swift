@@ -35,7 +35,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
     var tasks: [TaskConfig] = []
     var prompts: PromptConfig = .init()
     var notifications: NotificationConfig = .init()
-    var knowledge: KnowledgeConfig = .init()
     var runtime: RuntimeConfig = .init()
     var mcp: MCPConfig? = nil
     var modelProxy: ModelProxyConfig? = nil
@@ -57,7 +56,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
         tasks = (try? c.decode([TaskConfig].self, forKey: .tasks)) ?? []
         prompts = (try? c.decode(PromptConfig.self, forKey: .prompts)) ?? .init()
         notifications = (try? c.decode(NotificationConfig.self, forKey: .notifications)) ?? .init()
-        knowledge = (try? c.decode(KnowledgeConfig.self, forKey: .knowledge)) ?? .init()
         runtime = (try? c.decodeIfPresent(RuntimeConfig.self, forKey: .runtime)) ?? .init()
         mcp = try? c.decodeIfPresent(MCPConfig.self, forKey: .mcp)
         modelProxy = try? c.decodeIfPresent(ModelProxyConfig.self, forKey: .modelProxy)
@@ -676,65 +674,6 @@ public struct TranslationConfig: Codable {
     }
 }
 
-// MARK: - Knowledge
-
-/// 主题种子。`kind` 取 `principle` / `trend`。
-public struct KnowledgeTopicSeed: Codable {
-    var name: String = ""
-    var kind: String = "principle"
-    /// 选题硬边界。为空时以该主题的教科书目录为准。
-    var scope: String = ""
-    /// 明确不覆盖的内容：产品、厂商方案、行业趋势等。
-    var exclude: String = ""
-
-    public init() {}
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "principle"
-        scope = try c.decodeIfPresent(String.self, forKey: .scope) ?? ""
-        exclude = try c.decodeIfPresent(String.self, forKey: .exclude) ?? ""
-    }
-}
-
-public struct KnowledgeConfig: Codable {
-    var enabled: Bool = true
-    var refillIntervalMinutes: Int = 30
-    var autoShowEnabled: Bool = true
-    var autoShowIntervalMinutes: Int = 120
-    var autoCloseSeconds: Int = 25
-    var poolTargetTopic: Int = 5
-    var maxFailStreak: Int = 3
-    var maxShownPerCard: Int = 2
-    /// Cards older than this are pruned on refill; liked cards are kept. 0 = keep forever.
-    var retentionDays: Int = 365
-    var hotkey: String = "option+k"
-    var saveLikedMarkdown: Bool = true
-    /// Empty = `<mcp.knowledgeBasePath>/知识卡片` (or the default notes dir).
-    var likedSaveDir: String = ""
-    var showReviewedCards: Bool = false
-    var topics: [KnowledgeTopicSeed] = []
-
-    public init() {}
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-        refillIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .refillIntervalMinutes) ?? 30
-        autoShowEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoShowEnabled) ?? true
-        autoShowIntervalMinutes = try c.decodeIfPresent(Int.self, forKey: .autoShowIntervalMinutes) ?? 120
-        autoCloseSeconds = try c.decodeIfPresent(Int.self, forKey: .autoCloseSeconds) ?? 25
-        poolTargetTopic = try c.decodeIfPresent(Int.self, forKey: .poolTargetTopic) ?? 5
-        maxFailStreak = try c.decodeIfPresent(Int.self, forKey: .maxFailStreak) ?? 3
-        maxShownPerCard = try c.decodeIfPresent(Int.self, forKey: .maxShownPerCard) ?? 2
-        retentionDays = try c.decodeIfPresent(Int.self, forKey: .retentionDays) ?? 365
-        hotkey = try c.decodeIfPresent(String.self, forKey: .hotkey) ?? "option+k"
-        saveLikedMarkdown = try c.decodeIfPresent(Bool.self, forKey: .saveLikedMarkdown) ?? true
-        likedSaveDir = try c.decodeIfPresent(String.self, forKey: .likedSaveDir) ?? ""
-        showReviewedCards = try c.decodeIfPresent(Bool.self, forKey: .showReviewedCards) ?? false
-        topics = try c.decodeIfPresent([KnowledgeTopicSeed].self, forKey: .topics) ?? []
-    }
-}
-
 // MARK: - Stage
 
 public struct StageConfig: Codable {
@@ -770,6 +709,8 @@ public struct RSSDailyConfig: Codable {
     var markRead: Bool = true
     var maxConcurrency: Int = 4
     var articleMaxChars: Int = 12000
+    /// Characters of the article body quoted in the digest.
+    var previewChars: Int = 800
     var filterBatch: Int = 40
     var summaryBatch: Int = 4
     /// Only items published within this window enter a digest; 0 disables the window.
@@ -788,6 +729,7 @@ public struct RSSDailyConfig: Codable {
         markRead = try c.decodeIfPresent(Bool.self, forKey: .markRead) ?? true
         maxConcurrency = try c.decodeIfPresent(Int.self, forKey: .maxConcurrency) ?? 4
         articleMaxChars = try c.decodeIfPresent(Int.self, forKey: .articleMaxChars) ?? 12000
+        previewChars = try c.decodeIfPresent(Int.self, forKey: .previewChars) ?? 800
         filterBatch = try c.decodeIfPresent(Int.self, forKey: .filterBatch) ?? 40
         summaryBatch = try c.decodeIfPresent(Int.self, forKey: .summaryBatch) ?? 4
         maxAgeDays = try c.decodeIfPresent(Int.self, forKey: .maxAgeDays) ?? 7
