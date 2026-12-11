@@ -207,6 +207,7 @@ Needs Screen Recording permission.
 | `utility rss --unread` | list unread as JSON |
 | `utility rss --mark-read <id>` | mark one read |
 | `utility rss --mark-all-read` | mark everything read |
+| `utility render --url <url>` | render a page through an offscreen WKWebView and emit HTML |
 | `utility rss --digest` | run the daily digest now (fetch → filter → summarize → archive) |
 | `utility rss --dry-run` | run filtering only, write nothing |
 | `utility rss --date YYYY-MM-DD` | digest date, defaults to today |
@@ -227,7 +228,9 @@ rss:
 
 **Built-in daily digest**
 
-With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → history dedup → LLM pre-filter → body fetch and summary → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
+With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → skip repeats → LLM pre-filter → body fetch (local → proxy → offscreen render fallback) → summary → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
+
+The digest has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL; already-archived and repeated links never appear in the output.
 
 | Setting | Default | Purpose |
 |---|---|---|

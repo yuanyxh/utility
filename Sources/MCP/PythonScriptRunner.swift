@@ -166,6 +166,7 @@ enum PythonScriptRunner {
         // Google search shells out to this binary; the provider is injected as a command.
         if let binary = Bundle.main.executableURL?.path, !binary.isEmpty {
             env["GATEWAY_SEARCH_PROVIDERS"] = gatewaySearchProviders(binary: binary)
+            env[EnvKeys.gatewayRenderProvider] = gatewayRenderProvider(binary: binary)
         }
         // Development without installing the wheel: point Python at the sibling checkout.
         if let devRoot = GatewayResources.developmentSourceRoot() {
@@ -181,7 +182,19 @@ enum PythonScriptRunner {
             "google": ["command": command, "timeout": 25]
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
-              let json = String(data: data, encoding: .utf8)
+            let json = String(data: data, encoding: .utf8)
+        else { return "" }
+        return json
+    }
+
+    /// Offscreen renderer command for the gateway read tier. Shared by both injection points.
+    private static func gatewayRenderProvider(binary: String) -> String {
+        let command = [
+            binary, "render", "--url", "{url}", "--timeout", "{timeout}",
+        ]
+        let payload: [String: Any] = ["command": command, "timeout": 30]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+            let json = String(data: data, encoding: .utf8)
         else { return "" }
         return json
     }
@@ -359,13 +372,15 @@ enum PythonScriptRunner {
         for (key, value) in languageEnvironment() {
             overrides[key] = value
         }
-        overrides["PYTHONDONTWRITEBYTECODE"] = "1" // same as baseEnvironment: do not write .pyc inside the signed bundle
+        // Same as baseEnvironment: __pycache__ breaks the signed bundle seal.
+        overrides["PYTHONDONTWRITEBYTECODE"] = "1"
         for (key, value) in gatewayPathEnvironment() {
             overrides[key] = value
         }
         overrides["MEMORY_SERVER_URL"] = memoryServerURL
         if let binary = Bundle.main.executableURL?.path, !binary.isEmpty {
             overrides["GATEWAY_SEARCH_PROVIDERS"] = gatewaySearchProviders(binary: binary)
+            overrides[EnvKeys.gatewayRenderProvider] = gatewayRenderProvider(binary: binary)
         }
         if let devRoot = GatewayResources.developmentSourceRoot() {
             overrides["PYTHONPATH"] = devRoot
@@ -515,11 +530,11 @@ enum PythonProcessError: Error, LocalizedError {
         switch self {
         case .pythonUnavailable:
             "No usable Python (both mcp-venv and system python3 are unavailable)"
-        case let .timeout(script):
+        case .timeout(let script):
             "Script \(script) execution timed out"
-        case let .cancelled(script):
+        case .cancelled(let script):
             "Script \(script) execution cancelled"
-        case let .launchFailed(msg):
+        case .launchFailed(let msg):
             "Python process failed to launch: \(msg)"
         }
     }

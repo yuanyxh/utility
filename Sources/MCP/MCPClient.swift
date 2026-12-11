@@ -26,11 +26,17 @@ final class MCPClient {
         url: String,
         maxChars: Int = 0,
         useProxy: Bool = false,
+        render: Bool = false,
         timeout: TimeInterval = 60
     ) async throws -> ReadResult {
         try await postJSON(
             "/api/read",
-            body: ["url": url, "max_chars": maxChars, "use_proxy": useProxy],
+            body: [
+                "url": url,
+                "max_chars": maxChars,
+                "use_proxy": useProxy,
+                "render": render,
+            ],
             timeout: timeout
         )
     }
@@ -110,6 +116,19 @@ final class MCPClient {
 
 // MARK: - Response types
 
+struct ReadAttempt: Decodable {
+    let tier: String?
+    let status: String?
+    let errorCode: String?
+    let reason: String?
+    let chars: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case tier, status, reason, chars
+        case errorCode = "error_code"
+    }
+}
+
 struct ReadResult: Decodable {
     let ok: Bool
     let url: String?
@@ -117,12 +136,18 @@ struct ReadResult: Decodable {
     let markdown: String?
     let chars: Int?
     let truncated: Bool?
+    let tier: String?
+    let warnings: [String]?
+    let attempts: [ReadAttempt]?
     let errorCode: String?
     let message: String?
+    let failureKind: String?
+    let hint: String?
 
     enum CodingKeys: String, CodingKey {
-        case ok, url, title, markdown, chars, truncated, message
+        case ok, url, title, markdown, chars, truncated, tier, warnings, attempts, message, hint
         case errorCode = "error_code"
+        case failureKind = "failure_kind"
     }
 }
 

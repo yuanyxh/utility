@@ -32,12 +32,21 @@
 - 判据只看「成功数为 0」，不设失败率阈值，避免把日波动固化成常量
 - 文案键 `rss.digest_fetch_failed`（`{failed:d}` / `{total:d}`）随 `gen-l10n.py` 生成，禁止手写
 
-## 输出格式（2026-12-09）
+## 抓取阶梯与失败条目（2026-12-11）
 
-- 未过滤条目：`---` + 空行 + `## [标题(译名)](url)` + `> 保留理由`（≤50 字）+ `>` + `> ---` + `>` + 多行正文预览 blockquote；预览按 `rss.daily.previewChars` 字符预算逐行截断（默认 800）
-- 正文预览保留 Markdown 结构：标题、段落、列表、代码块都按原行输出；截断落在代码围栏内时补闭合围栏，避免吞掉后续日报内容
-- 正文预览与标题、摘要、保留理由统一按 `translation.sourceLang` → `translation.firstLang` 翻译：预览逐篇走 `translate` 提示词，标题/摘要/保留理由通过 `rss_*` 提示词的 `{source_lang}` / `{target_lang}` 输出目标语言；翻译失败时预览回退原文
-- 保留理由优先取 `rss_summary` 的 `keep_reason`（基于正文，≤50 字），`rss_filter` 的 keep reason 兜底；渲染层再做 50 字截断
-- 过滤条目也输出标题翻译：候选条目的翻译来自 `rss_filter` 的 `title_translation`；未进 LLM 的 prefilter 条目（历史已收录/重复/无链接）由 `rss_titles` 批量补翻，失败保留原标题
-- `rss_summary` 仍负责正文摘要与标题翻译，保留项优先采用其翻译，`rss_filter` 的翻译兜底；摘要只用于旧格式归档的兼容渲染
-- `parseArticles` 收集多行 blockquote，按第一个 `---` 拆 reason/preview；旧归档单行 `> 摘要` 仍按 legacy 解析并原样渲染，新条目使用新格式
+- 正文抓取两轮：第一轮 `read_url(use_proxy:false, render:false)`；失败或 thin（正文 <200 字、`attempts` 含 `thin`、warnings 含 short/JavaScript）时第二轮 `read_url(use_proxy:true, render:true)`
+- `read_url` 的 tier 顺序固定为 local → defuddle/jina → 宿主渲染；代理返回 thin 时继续渲染，渲染失败再回退代理结果
+- 渲染由 `utility render` 子命令执行（隐藏 WKWebView，`Sources/Render/OffscreenPageRenderer.swift`），命令经 `GATEWAY_RENDER_PROVIDER` 注入 gateway，不接受模型直接调用
+- 第二轮仍失败写入「失败条目」，按 error_code 归类：404/410 链接失效；401/403/429/登录壳 站点拒绝；network_* 网络失败；empty/thin 需要 JavaScript；其余内容无法获取
+- 历史已收录、feed 内重复、周刊拆解出的重复链接直接跳过，不进入任何输出段落
+
+## 输出格式（2026-12-11）
+
+- 顶部 `# RSS 日报 — {day}`，块与块之间用 `---` 分隔
+- 主条目：`## [标题(译名)](url)` + `> 保留理由`（≤50 字）+ 空行 + 以 ```markdown 围栏包裹的正文预览；正文含反引号时围栏自动加长（最长连续反引号 +1，最小 3）
+- `## 已过滤条目`：`- [标题(译名)](url)` + 下一行缩进 `  > 过滤原因`；不再输出来源名
+- `## 失败条目`：格式同已过滤区，引用行写失败类型；仅在有失败时输出
+- 正文预览按 `rss.daily.previewChars` 截断（默认 800）；预览、标题、理由统一按 `translation.sourceLang` → `translation.firstLang` 翻译
+- 保留理由优先取 `rss_summary.keep_reason`，`rss_filter` 兜底；过滤与失败条目标题由 `rss_titles` 批量补翻
+- 同日重跑：`parseArticles` 支持新围栏格式与旧 blockquote 格式；`parseFiltered`/`parseFailed` 支持新旧列表格式；合并优先级 article > failed > filtered，按 URL 归一化去重
+- 旧归档不迁移；旧版程序读到新格式时正文围栏被忽略，重跑会用新版本重写当天文件

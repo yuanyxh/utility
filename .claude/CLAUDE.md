@@ -115,6 +115,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - `websearch_engine` 内置在 `server.py`，分三层：`search/engines.py`（引擎搜索）→ `fetch/http.py`（抓取）→ `markdown/html.py`（HTML→Markdown）；`web_search.py` 只是兼容 facade
 - `read_url` 内置，已取代 `read` skill：本地优先，`use_proxy=true` 才走 defuddle/jina；失败必须返回 `ok:false` + `error_code` + `attempts`，禁止把登录壳或空内容当成功
 - 页面读取不要把 `Enable JavaScript` 等字样当挑战页（只有搜索引擎请求启用 `detect_challenge`）；结构容器 `html/body/main/article` 不得被 boilerplate 规则跳过
+- `read_url` 的渲染兜底只由 `/api/read` 的 `render:true` 触发，MCP 工具不暴露；命令经 `GATEWAY_RENDER_PROVIDER` 注入（`baseEnvironment` 与 `taskEnvironmentOverrides` 两处），渲染结果必须输出 HTML 并交给 `extract_article`，Swift 侧另做 HTML→Markdown 会导致两条转换路线漂移
 
 ### Agent Mesh
 - 服务卡 `ready` 必须由主会话前台进程名匹配 `start_command` 首个 token 派生（`MeshAgentState`）；空 shell 是 `offline`，未配置启动命令的工作区始终 offline

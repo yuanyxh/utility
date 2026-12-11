@@ -27,6 +27,18 @@ enum RSSDigestRender {
         }
     }
 
+    struct Failed {
+        var title: String
+        var url: String
+        var titleTranslation: String
+        var failure: String
+
+        var dedupeKey: String {
+            let link = RSSDigestRender.normalizeURL(url)
+            return link.isEmpty ? title : link
+        }
+    }
+
     /// Dedup key: strip query/fragment and trailing slash.
     static func normalizeURL(_ url: String) -> String {
         var value = url.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -80,39 +92,83 @@ enum RSSDigestRender {
 
     /// Re-parse an existing digest so a re-run can merge into it instead of replacing it.
     ///
-    /// New-format articles keep reason and preview in one blockquote split by
-    /// `---`; legacy archives have a single blockquote line and parse as summary.
+    /// Current format keeps the reason in one blockquote and the body in a
+    /// fenced block; legacy blockquote archives still parse into summary.
     static func parseArticles(_ text: String) -> [Article] {
         var result: [Article] = []
         var current: Article?
         var quoteLines: [String] = []
+        var fence: String?
+        var previewLines: [String] = []
 
         func flushQuote() {
             guard var article = current, !quoteLines.isEmpty else {
                 quoteLines.removeAll()
                 return
             }
-            if let separator = quoteLines.firstIndex(of: "---") {
-                article.keepReason = quoteLines[..<separator]
+            if let separatorIndex = quoteLines.firstIndex(of: "---") {
+                article.keepReason = quoteLines[..<separatorIndex]
                     .joined(separator: "\n")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                article.preview = quoteLines[(separator + 1)...]
+                article.preview = quoteLines[(separatorIndex + 1)...]
                     .joined(separator: "\n")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
             } else {
-                article.summary =
+                let joined =
                     quoteLines
                     .joined(separator: "\n")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
+                if article.keepReason.isEmpty {
+                    article.keepReason = joined
+                } else if article.preview.isEmpty {
+                    article.preview = joined
+                } else {
+                    article.summary = joined
+                }
             }
             current = article
             quoteLines.removeAll()
         }
 
+        func flushPreview() {
+            fence = nil
+            guard !previewLines.isEmpty else { return }
+            guard var article = current else {
+                previewLines.removeAll()
+                return
+            }
+            article.preview =
+                previewLines
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            current = article
+            previewLines.removeAll()
+        }
+
+        func flushArticle() {
+            flushQuote()
+            flushPreview()
+            if let current { result.append(current) }
+            current = nil
+        }
+
         for line in text.components(separatedBy: "\n") {
-            if var parsed = linkParts(line) {
+            if isSectionHeader(line) { break }
+            if let marker = fence {
+                if isFenceClose(line, marker: marker) {
+                    flushPreview()
+                } else {
+                    previewLines.append(line)
+                }
+                continue
+            }
+            if current != nil, let marker = openingFence(line) {
                 flushQuote()
-                if let current { result.append(current) }
+                fence = marker
+                continue
+            }
+            if var parsed = linkParts(line) {
+                flushArticle()
                 let suffix = dateSuffix(in: parsed.title)
                 let known = suffix == nil
                 if let suffix { parsed.title.removeLast(suffix.count) }
@@ -131,104 +187,227 @@ enum RSSDigestRender {
                 flushQuote()
             }
         }
-        flushQuote()
-        if let current { result.append(current) }
+        flushArticle()
         return result
     }
 
     /// Re-parse the filtered section so a re-run keeps earlier filter reasons.
     static func parseFiltered(_ text: String) -> [Filtered] {
-        let header = L10n.RSS.digestFilteredHeader
-        let regex = try? NSRegularExpression(
-            pattern: #"^- (?:\[(.*?)\]\((\S+?)\)|(.+?)) — \[(.*?)\] ?(.*)$"#
-        )
         var inSection = false
         var result: [Filtered] = []
+        var pending: Int?
         for line in text.components(separatedBy: "\n") {
-            if line == header {
+            if line == L10n.RSS.digestFilteredHeader {
                 inSection = true
                 continue
             }
             guard inSection else { continue }
             if line.hasPrefix("## ") { break }
-            guard line.hasPrefix("- "), let regex else { continue }
-            let range = NSRange(line.startIndex..., in: line)
-            guard let match = regex.firstMatch(in: line, range: range) else { continue }
-            func group(_ index: Int) -> String {
-                Range(match.range(at: index), in: line).map { String(line[$0]) } ?? ""
+            if let note = noteLine(line), let index = pending, index < result.count {
+                result[index].reason = note
+                pending = nil
+                continue
             }
-            let title = group(1).isEmpty ? group(3) : group(1)
+            guard let entry = listEntry(line) else { continue }
             result.append(
                 Filtered(
-                    title: title,
-                    url: group(2),
-                    feed: group(4),
-                    reason: group(5)
+                    title: entry.title,
+                    url: entry.url,
+                    feed: entry.feed,
+                    reason: entry.note
                 ))
+            pending = entry.note.isEmpty ? result.count - 1 : nil
         }
         return result
+    }
+
+    /// Re-parse the failed section so a re-run keeps earlier failure reasons.
+    static func parseFailed(_ text: String) -> [Failed] {
+        var inSection = false
+        var result: [Failed] = []
+        var pending: Int?
+        for line in text.components(separatedBy: "\n") {
+            if line == L10n.RSS.digestFailedHeader {
+                inSection = true
+                continue
+            }
+            guard inSection else { continue }
+            if line.hasPrefix("## ") { break }
+            if let note = noteLine(line), let index = pending, index < result.count {
+                result[index].failure = note
+                pending = nil
+                continue
+            }
+            guard let entry = listEntry(line) else { continue }
+            result.append(
+                Failed(
+                    title: entry.title,
+                    url: entry.url,
+                    titleTranslation: "",
+                    failure: entry.note
+                ))
+            pending = entry.note.isEmpty ? result.count - 1 : nil
+        }
+        return result
+    }
+
+    private struct ListEntry {
+        let title: String
+        let url: String
+        let feed: String
+        let note: String
+    }
+
+    private static let legacyRowRegex = try? NSRegularExpression(
+        pattern: #"^- (?:\[(.*?)\]\((\S+?)\)|(.+?)) — \[(.*?)\] ?(.*)$"#
+    )
+
+    private static func listEntry(_ line: String) -> ListEntry? {
+        guard line.hasPrefix("- ") else { return nil }
+        if let regex = legacyRowRegex {
+            let range = NSRange(line.startIndex..., in: line)
+            if let match = regex.firstMatch(in: line, range: range) {
+                func group(_ index: Int) -> String {
+                    Range(match.range(at: index), in: line).map { String(line[$0]) } ?? ""
+                }
+                let title = group(1).isEmpty ? group(3) : group(1)
+                return ListEntry(title: title, url: group(2), feed: group(4), note: group(5))
+            }
+        }
+        if let close = line.range(of: "](", options: .backwards), line.hasSuffix(")") {
+            let title = String(line[line.index(line.startIndex, offsetBy: 3)..<close.lowerBound])
+            let url = String(line[close.upperBound...].dropLast())
+            return ListEntry(title: title, url: url, feed: "", note: "")
+        }
+        return ListEntry(title: String(line.dropFirst(2)), url: "", feed: "", note: "")
+    }
+
+    private static func noteLine(_ line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix(">") else { return nil }
+        let note = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
+        return note.isEmpty ? nil : note
     }
 
     static func render(
         day: String,
         articles: [Article],
         filtered: [Filtered],
+        failed: [Failed] = [],
         fetchFailure: (failed: Int, total: Int)? = nil,
     ) -> String {
-        var lines = [L10n.RSS.digestTitle(day: day), ""]
+        var blocks = [L10n.RSS.digestTitle(day: day)]
         if let fetchFailure {
-            lines.append(
-                L10n.RSS.digestFetchFailed(failed: fetchFailure.failed, total: fetchFailure.total)
-            )
-            lines.append("")
+            blocks.append(
+                L10n.RSS.digestFetchFailed(
+                    failed: fetchFailure.failed, total: fetchFailure.total
+                ))
         }
-        if articles.isEmpty {
-            lines.append(L10n.RSS.digestEmpty)
-            lines.append("")
-        }
-        for item in articles {
-            let decorated = decorateTitle(item.title, translation: item.titleTranslation)
-            let title = item.dateKnown ? decorated : "\(decorated)\(L10n.RSS.dateUnknown)"
-            lines.append(contentsOf: ["---", "", "## [\(title)](\(item.url))"])
-            let reason = String(singleLine(item.keepReason).prefix(50))
-            let preview = item.preview.trimmingCharacters(in: .whitespacesAndNewlines)
-            if reason.isEmpty && preview.isEmpty {
-                let legacy = summaryLine(item.summary)
-                if !legacy.isEmpty {
-                    lines.append(contentsOf: ["", "> \(legacy)", ""])
-                }
-            } else {
-                if !reason.isEmpty {
-                    lines.append("> \(reason)")
-                }
-                lines.append(">")
-                lines.append("> ---")
-                if !preview.isEmpty {
-                    lines.append(">")
-                    for line in preview.components(separatedBy: "\n") {
-                        lines.append(line.isEmpty ? ">" : "> \(line)")
-                    }
-                }
-                lines.append("")
+        if articles.isEmpty && filtered.isEmpty && failed.isEmpty {
+            blocks.append(L10n.RSS.digestEmpty)
+        } else {
+            if !articles.isEmpty {
+                blocks.append(articles.map(articleBlock).joined(separator: separator))
+            }
+            if !filtered.isEmpty {
+                blocks.append(
+                    section(
+                        header: L10n.RSS.digestFilteredHeader,
+                        rows: filtered.map {
+                            row(
+                                title: $0.title,
+                                url: $0.url,
+                                translation: $0.titleTranslation,
+                                note: $0.reason
+                            )
+                        }
+                    ))
+            }
+            if !failed.isEmpty {
+                blocks.append(
+                    section(
+                        header: L10n.RSS.digestFailedHeader,
+                        rows: failed.map {
+                            row(
+                                title: $0.title,
+                                url: $0.url,
+                                translation: $0.titleTranslation,
+                                note: $0.failure
+                            )
+                        }
+                    ))
             }
         }
-        if !articles.isEmpty {
-            lines.append(contentsOf: ["---", ""])
+        return blocks.joined(separator: separator) + "\n"
+    }
+
+    private static let separator = "\n\n---\n\n"
+
+    private static func articleBlock(_ item: Article) -> String {
+        let decorated = decorateTitle(item.title, translation: item.titleTranslation)
+        let title = item.dateKnown ? decorated : "\(decorated)\(L10n.RSS.dateUnknown)"
+        var lines = ["## [\(title)](\(item.url))"]
+        let reason = String(singleLine(item.keepReason).prefix(50))
+        if !reason.isEmpty { lines.append("> \(reason)") }
+        let preview = item.preview.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = preview.isEmpty ? singleLine(item.summary) : preview
+        if !body.isEmpty {
+            if !reason.isEmpty { lines.append("") }
+            let fence = fenceFor(body)
+            lines.append("\(fence)markdown")
+            lines.append(contentsOf: body.components(separatedBy: "\n"))
+            lines.append(fence)
         }
-        if !filtered.isEmpty {
-            lines.append(contentsOf: [L10n.RSS.digestFilteredHeader, ""])
-            for item in filtered {
-                let base = item.title.isEmpty ? item.url : item.title
-                let title = decorateTitle(base, translation: item.titleTranslation)
-                let prefix = item.url.isEmpty ? "- \(title)" : "- [\(title)](\(item.url))"
-                lines.append("\(prefix) — [\(item.feed)] \(singleLine(item.reason))")
-            }
-            lines.append("")
+        return lines.joined(separator: "\n")
+    }
+
+    private static func section(header: String, rows: [String]) -> String {
+        [header, rows.joined(separator: "\n\n")].joined(separator: "\n\n")
+    }
+
+    private static func row(
+        title: String,
+        url: String,
+        translation: String,
+        note: String
+    ) -> String {
+        let base = title.isEmpty ? url : title
+        let decorated = decorateTitle(base, translation: translation)
+        let line = url.isEmpty ? "- \(decorated)" : "- [\(decorated)](\(url))"
+        let reason = singleLine(note)
+        return reason.isEmpty ? line : "\(line)\n  > \(reason)"
+    }
+
+    /// One backtick longer than the longest run in the body, never below three.
+    private static func fenceFor(_ text: String) -> String {
+        var longest = 0
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            longest = max(longest, trimmed.prefix(while: { $0 == "`" }).count)
         }
-        return lines.joined(separator: "\n").trimmingCharacters(in: .newlines) + "\n"
+        return String(repeating: "`", count: max(3, longest + 1))
     }
 
     // MARK: - Internal
+
+    private static func openingFence(_ line: String) -> String? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        let run = trimmed.prefix(while: { $0 == "`" }).count
+        guard run >= 3 else { return nil }
+        return String(repeating: "`", count: run)
+    }
+
+    private static func isFenceClose(_ line: String, marker: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix(marker) else { return false }
+        return trimmed.dropFirst(marker.count).trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private static func isSectionHeader(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed == L10n.RSS.digestFilteredHeader
+            || trimmed == L10n.RSS.digestFailedHeader
+    }
 
     /// Suffixes written by any supported language; older archives may use a
     /// language other than the current one, so parsing accepts both.

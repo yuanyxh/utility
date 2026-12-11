@@ -203,6 +203,7 @@ flowchart LR
 | `utility rss --unread` | 以 JSON 列出未读 |
 | `utility rss --mark-read <id>` | 标记单条已读 |
 | `utility rss --mark-all-read` | 全部标记已读 |
+| `utility render --url <url>` | 离屏 WebView 渲染页面并输出 HTML（供 `read_url` 的渲染兜底使用） |
 
 **参数**
 
@@ -220,7 +221,9 @@ rss:
 
 **内置日报**
 
-`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → 历史去重 → LLM 初筛 → 正文抓取与总结 → 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
+`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → 重复条目直接跳过 → LLM 初筛 → 正文抓取（本地 → 代理 → 离屏渲染兜底）→ 总结 → 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
+
+日报分三段：主条目（标题、保留理由、`markdown` 代码块包裹的正文摘录）、已过滤条目、失败条目；每段条目按 URL 去重，历史已收录与重复链接不进入输出。
 
 | 配置项 | 默认 | 作用 |
 |---|---|---|

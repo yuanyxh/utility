@@ -142,6 +142,10 @@ enum EnvKeys {
     /// Cross-encoder model directory; `RECALL_RERANK=0` disables re-ranking.
     static let rerankModelDir = "RERANK_MODEL_DIR"
     static let recallRerank = "RECALL_RERANK"
+
+    /// Offscreen renderer command for the gateway `read_url` render tier (JSON).
+    /// Injected by both the service process and `.sh` tasks.
+    static let gatewayRenderProvider = "GATEWAY_RENDER_PROVIDER"
 }
 
 // MARK: - Shared Pasteboard Types

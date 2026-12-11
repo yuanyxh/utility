@@ -51,7 +51,8 @@ final class RSSDigestRenderTests: XCTestCase {
             filtered: []
         )
         XCTAssertTrue(text.contains("## [How X Works(How X 的工作原理)](https://example.com/a)"))
-        XCTAssertTrue(text.contains("> 架构清晰，有可复用的设计思路\n>\n> ---\n>\n> 正文第一段"))
+        XCTAssertTrue(text.contains("> 架构清晰，有可复用的设计思路"))
+        XCTAssertTrue(text.contains("```markdown\n正文第一段\n```"))
         XCTAssertFalse(text.contains("legacy summary"))
     }
 
@@ -96,7 +97,7 @@ final class RSSDigestRenderTests: XCTestCase {
         XCTAssertEqual(parsed.first?.preview, "")
     }
 
-    func testLegacySummaryStillRoundTrips() {
+    func testLegacySummaryRendersAsBody() {
         let text = RSSDigestRender.render(
             day: "2026-12-08",
             articles: [
@@ -112,9 +113,8 @@ final class RSSDigestRenderTests: XCTestCase {
             filtered: []
         )
         let parsed = RSSDigestRender.parseArticles(text)
-        XCTAssertEqual(parsed.first?.summary, "旧格式摘要")
+        XCTAssertEqual(parsed.first?.preview, "旧格式摘要")
         XCTAssertEqual(parsed.first?.keepReason, "")
-        XCTAssertEqual(parsed.first?.preview, "")
     }
 
     func testFilteredTitleTranslationIsRendered() {
@@ -131,7 +131,7 @@ final class RSSDigestRenderTests: XCTestCase {
                 )
             ]
         )
-        XCTAssertTrue(text.contains("- [Release Notes(发布说明)](https://example.com/r) — [Feed] 发版公告"))
+        XCTAssertTrue(text.contains("- [Release Notes(发布说明)](https://example.com/r)\n  > 发版公告"))
     }
 
     func testPreviewPreservesLinesAndTruncates() {
@@ -177,7 +177,7 @@ final class RSSDigestRenderTests: XCTestCase {
                 )
             ]
         )
-        XCTAssertTrue(text.contains("— [Feed] 第一行 第二行"))
+        XCTAssertTrue(text.contains("  > 第一行 第二行"))
     }
 
     func testRSSPromptsUseTargetLanguageVariables() {
@@ -233,7 +233,9 @@ final class RSSDigestRenderTests: XCTestCase {
             ],
             filtered: []
         )
-        XCTAssertTrue(text.contains("> ## 工作原理\n>\n> 这是翻译后的正文。\n>\n> - 第一点\n> - 第二点"))
+        XCTAssertTrue(
+            text.contains("```markdown\n## 工作原理\n\n这是翻译后的正文。\n\n- 第一点\n- 第二点\n```")
+        )
         XCTAssertEqual(RSSDigestRender.parseArticles(text).first?.preview, translated)
     }
 
@@ -275,9 +277,72 @@ final class RSSDigestRenderTests: XCTestCase {
             ],
             filtered: []
         )
-        XCTAssertTrue(text.contains("> # X 的工作原理"))
-        XCTAssertTrue(text.contains("> - 第一部分\n> - 第二部分"))
+        XCTAssertTrue(text.contains("# X 的工作原理"))
+        XCTAssertTrue(text.contains("- 第一部分\n- 第二部分"))
         XCTAssertEqual(RSSDigestRender.parseArticles(text).first?.preview, translated)
+    }
+
+    func testFailedSectionRendersAndRoundTrips() {
+        let text = RSSDigestRender.render(
+            day: "2026-12-11",
+            articles: [],
+            filtered: [],
+            failed: [
+                RSSDigestRender.Failed(
+                    title: "Dead Link",
+                    url: "https://example.com/dead",
+                    titleTranslation: "失效链接",
+                    failure: "链接失效"
+                )
+            ]
+        )
+        XCTAssertTrue(text.contains("## 失败条目"))
+        XCTAssertTrue(
+            text.contains("- [Dead Link(失效链接)](https://example.com/dead)\n  > 链接失效")
+        )
+        let parsed = RSSDigestRender.parseFailed(text)
+        XCTAssertEqual(parsed.first?.title, "Dead Link(失效链接)")
+        XCTAssertEqual(parsed.first?.url, "https://example.com/dead")
+        XCTAssertEqual(parsed.first?.failure, "链接失效")
+    }
+
+    func testFilteredSectionRoundTripsNewFormat() {
+        let text = RSSDigestRender.render(
+            day: "2026-12-11",
+            articles: [],
+            filtered: [
+                RSSDigestRender.Filtered(
+                    title: "Release Notes",
+                    url: "https://example.com/r",
+                    feed: "Feed",
+                    reason: "发版公告"
+                )
+            ]
+        )
+        let parsed = RSSDigestRender.parseFiltered(text)
+        XCTAssertEqual(parsed.first?.title, "Release Notes")
+        XCTAssertEqual(parsed.first?.url, "https://example.com/r")
+        XCTAssertEqual(parsed.first?.reason, "发版公告")
+    }
+
+    func testPreviewFenceOutgrowsEmbeddedFences() {
+        let preview = "```swift\nlet value = 1\n```"
+        let text = RSSDigestRender.render(
+            day: "2026-12-11",
+            articles: [
+                RSSDigestRender.Article(
+                    title: "T",
+                    url: "https://example.com/a",
+                    titleTranslation: "",
+                    summary: "",
+                    keepReason: "理由",
+                    preview: preview
+                )
+            ],
+            filtered: []
+        )
+        XCTAssertTrue(text.contains("````markdown\n```swift\nlet value = 1\n```\n````"))
+        XCTAssertEqual(RSSDigestRender.parseArticles(text).first?.preview, preview)
     }
 
     func testKeepReasonIsLimitedTo50Characters() {

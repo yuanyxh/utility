@@ -13,6 +13,7 @@ struct UtilityCLI: ParsableCommand {
         subcommands: [
             RSSCommand.self,
             WebSearchCommand.self,
+            RenderCommand.self,
             WorkspaceCheckCommand.self,
             WorkspaceCommand.self,
             ArchiveCheckCommand.self,

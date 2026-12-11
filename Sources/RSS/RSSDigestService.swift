@@ -108,14 +108,20 @@ final class RSSDigestService {
             filtered: &filtered,
             cfg: cfg
         )
-        let articles = await prepareArticles(expanded, cfg: cfg, filtered: &filtered)
-        await translateFilteredTitles(&filtered, cfg: cfg)
+        var failed: [RSSDigestRender.Failed] = []
+        let articles = await prepareArticles(
+            expanded, cfg: cfg, filtered: &filtered, failed: &failed
+        )
+        await translateTitles(&filtered, failed: &failed, cfg: cfg)
 
-        let merged = mergeWithExisting(articles, filtered: filtered, archive: archive)
+        let merged = mergeWithExisting(
+            articles, filtered: filtered, failed: failed, archive: archive
+        )
         let text = RSSDigestRender.render(
             day: today,
             articles: merged.articles,
             filtered: merged.filtered,
+            failed: merged.failed,
             fetchFailure: partialFailure,
         )
         try write(text, to: archive)
@@ -126,7 +132,7 @@ final class RSSDigestService {
         }
         let summary =
             "rss daily: \(archive.path) articles=\(merged.articles.count) "
-            + "filtered=\(merged.filtered.count) "
+            + "filtered=\(merged.filtered.count) failed=\(merged.failed.count) "
             + "failedFeeds=\(partialFailure?.failed ?? 0)"
         debugLog("[RSS] \(summary)")
         let reasonCounts = Dictionary(grouping: merged.filtered, by: \.reason)
@@ -153,12 +159,7 @@ final class RSSDigestService {
                 continue
             }
             let key = RSSDigestRender.normalizeURL(link)
-            if history.contains(key) {
-                filtered.append(filteredEntry(item, L10n.RSS.filterHistorical))
-                continue
-            }
-            if seen.contains(key) {
-                filtered.append(filteredEntry(item, L10n.RSS.filterDuplicate))
+            if history.contains(key) || seen.contains(key) {
                 continue
             }
             seen.insert(key)
@@ -209,7 +210,8 @@ final class RSSDigestService {
     private func prepareArticles(
         _ entries: [Entry],
         cfg: RSSDailyConfig,
-        filtered: inout [RSSDigestRender.Filtered]
+        filtered: inout [RSSDigestRender.Filtered],
+        failed: inout [RSSDigestRender.Failed]
     ) async -> [RSSDigestRender.Article] {
         let fetched = await fetchPages(
             entries.map(\.link),
@@ -218,14 +220,18 @@ final class RSSDigestService {
             width: cfg.maxConcurrency
         )
         var ready: [Entry] = []
-        for var entry in entries {
+        for entry in entries {
             guard let text = fetched.bodies[entry.link], text.count >= 50 else {
-                filtered.append(
-                    filteredEntry(
-                        entry, Self.fetchFailureText(fetched.failures[entry.link]),
+                failed.append(
+                    RSSDigestRender.Failed(
+                        title: entry.title,
+                        url: entry.link,
+                        titleTranslation: entry.titleTranslation,
+                        failure: Self.failureText(fetched.failures[entry.link])
                     ))
                 continue
             }
+            var entry = entry
             entry.text = text
             ready.append(entry)
         }
@@ -473,23 +479,39 @@ final class RSSDigestService {
         return results
     }
 
-    /// Fill missing filter-row translations; failures keep the original title.
-    private func translateFilteredTitles(
+    private enum TitleSlot {
+        case filtered(Int)
+        case failed(Int)
+    }
+
+    /// Fill missing filter/failed row translations; failures keep the original title.
+    private func translateTitles(
         _ filtered: inout [RSSDigestRender.Filtered],
+        failed: inout [RSSDigestRender.Failed],
         cfg: RSSDailyConfig
     ) async {
-        let indexes = filtered.indices.filter {
-            filtered[$0].titleTranslation.isEmpty
-                && !filtered[$0].title.isEmpty
-                && needsTranslation(filtered[$0].title)
+        var slots: [(slot: TitleSlot, title: String)] = []
+        for index in filtered.indices
+        where filtered[index].titleTranslation.isEmpty
+            && !filtered[index].title.isEmpty
+            && needsTranslation(filtered[index].title)
+        {
+            slots.append((.filtered(index), filtered[index].title))
         }
-        guard !indexes.isEmpty else { return }
+        for index in failed.indices
+        where failed[index].titleTranslation.isEmpty
+            && !failed[index].title.isEmpty
+            && needsTranslation(failed[index].title)
+        {
+            slots.append((.failed(index), failed[index].title))
+        }
+        guard !slots.isEmpty else { return }
         let batch = max(1, cfg.filterBatch)
         var start = 0
-        while start < indexes.count {
-            let chunk = Array(indexes[start..<min(start + batch, indexes.count)])
-            let lines = chunk.enumerated().map { offset, index in
-                "[\(offset)] \(filtered[index].title)"
+        while start < slots.count {
+            let chunk = Array(slots[start..<min(start + batch, slots.count)])
+            let lines = chunk.enumerated().map { offset, item in
+                "[\(offset)] \(item.title)"
             }
             let parsed = await chatJSON(
                 "rss_titles",
@@ -510,7 +532,12 @@ final class RSSDigestService {
                             .trimmingCharacters(in: .whitespaces),
                         !translation.isEmpty
                     else { continue }
-                    filtered[chunk[offset]].titleTranslation = translation
+                    switch chunk[offset].slot {
+                    case .filtered(let index):
+                        filtered[index].titleTranslation = translation
+                    case .failed(let index):
+                        failed[index].titleTranslation = translation
+                    }
                 }
             }
             start += batch
@@ -598,17 +625,7 @@ final class RSSDigestService {
             }
             for link in links {
                 let key = RSSDigestRender.normalizeURL(link.url)
-                if history.contains(key) {
-                    filtered.append(
-                        RSSDigestRender.Filtered(
-                            title: link.title,
-                            url: link.url,
-                            feed: entry.feed,
-                            reason: L10n.RSS.filterHistorical
-                        ))
-                    continue
-                }
-                if seen.contains(key) { continue }
+                if history.contains(key) || seen.contains(key) { continue }
                 seen.insert(key)
                 expanded.append(Entry(title: link.title, link: link.url, feed: entry.feed))
             }
@@ -645,14 +662,15 @@ final class RSSDigestService {
         return links
     }
 
-    private struct FetchedPages {
-        var bodies: [String: String] = [:]
-        /// HTTP status per failed URL; 0 means no response at all.
-        var failures: [String: Int] = [:]
+    private struct FetchFailure: Error {
+        let errorCode: String
+        let detail: String
     }
 
-    private static let browserUserAgent =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+    private struct FetchedPages {
+        var bodies: [String: String] = [:]
+        var failures: [String: FetchFailure] = [:]
+    }
 
     private func fetchPages(
         _ urls: [String],
@@ -666,28 +684,40 @@ final class RSSDigestService {
         var start = 0
         while start < unique.count {
             let chunk = Array(unique[start..<min(start + limit, unique.count)])
-            await withTaskGroup(of: (String, String?, Int?).self) { group in
+            await withTaskGroup(of: (String, Result<String, FetchFailure>).self) { group in
                 for url in chunk {
                     group.addTask { [client] in
-                        guard
-                            let page = try? await client.readMarkdown(
-                                url: url, maxChars: maxChars, timeout: timeout,
-                            ), page.ok, let markdown = page.markdown
-                        else {
-                            return (url, nil, await Self.probeStatus(url))
+                        let first = await Self.readPage(
+                            client: client,
+                            url: url,
+                            maxChars: maxChars,
+                            timeout: timeout,
+                            useProxy: false,
+                            render: false
+                        )
+                        if case .success(let page) = first, !Self.isThin(page.0, page: page.1) {
+                            return (url, .success(page.0))
                         }
-                        let text = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !text.isEmpty else {
-                            return (url, nil, await Self.probeStatus(url))
-                        }
-                        return (url, text, nil)
+                        let fallback = await Self.readPage(
+                            client: client,
+                            url: url,
+                            maxChars: maxChars,
+                            timeout: max(timeout, 120),
+                            useProxy: true,
+                            render: true
+                        )
+                        return (url, fallback.map { $0.0 })
                     }
                 }
-                for await (url, text, status) in group {
-                    if let text {
+                for await (url, result) in group {
+                    switch result {
+                    case .success(let text):
                         pages.bodies[url] = text
-                    } else {
-                        pages.failures[url] = status ?? 0
+                    case .failure(let failure):
+                        debugLog(
+                            "[RSS] fetch failed \(url): \(failure.errorCode) \(failure.detail)"
+                        )
+                        pages.failures[url] = failure
                     }
                 }
             }
@@ -696,25 +726,67 @@ final class RSSDigestService {
         return pages
     }
 
-    /// The reader reports no status code, so one HEAD request classifies the failure.
-    private static func probeStatus(_ url: String) async -> Int? {
-        guard let target = URL(string: url) else { return nil }
-        var request = URLRequest(url: target)
-        request.httpMethod = "HEAD"
-        request.timeoutInterval = 6
-        request.setValue(browserUserAgent, forHTTPHeaderField: "User-Agent")
-        guard let (_, response) = try? await URLSession.shared.data(for: request),
-            let http = response as? HTTPURLResponse
-        else { return nil }
-        return http.statusCode
+    private static func readPage(
+        client: MCPClient,
+        url: String,
+        maxChars: Int,
+        timeout: TimeInterval,
+        useProxy: Bool,
+        render: Bool
+    ) async -> Result<(String, ReadResult), FetchFailure> {
+        do {
+            let page = try await client.readMarkdown(
+                url: url,
+                maxChars: maxChars,
+                useProxy: useProxy,
+                render: render,
+                timeout: timeout
+            )
+            guard page.ok, let markdown = page.markdown else {
+                return .failure(
+                    FetchFailure(
+                        errorCode: page.errorCode ?? page.failureKind ?? "fetch_failed",
+                        detail: page.hint ?? page.message ?? ""
+                    ))
+            }
+            let text = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else {
+                return .failure(
+                    FetchFailure(
+                        errorCode: page.failureKind ?? "empty_content",
+                        detail: "reader returned empty markdown"
+                    ))
+            }
+            return .success((text, page))
+        } catch {
+            return .failure(
+                FetchFailure(errorCode: "network_error", detail: "\(error)")
+            )
+        }
     }
 
-    private static func fetchFailureText(_ status: Int?) -> String {
-        guard let status else { return L10n.RSS.filterNetwork }
-        switch status {
-        case 404, 410: return L10n.RSS.filterLinkGone
-        case 401, 403, 429: return L10n.RSS.filterBlocked
-        default: return L10n.RSS.filterFetchFailed
+    private static func isThin(_ text: String, page: ReadResult) -> Bool {
+        if text.count < 200 { return true }
+        if page.attempts?.contains(where: { $0.status == "thin" }) == true { return true }
+        return page.warnings?.contains {
+            let lower = $0.lowercased()
+            return lower.contains("short") || lower.contains("javascript")
+        } == true
+    }
+
+    private static func failureText(_ failure: FetchFailure?) -> String {
+        guard let failure else { return L10n.RSS.filterFetchFailed }
+        switch failure.errorCode {
+        case "http_404", "http_410", "unsupported_format":
+            return L10n.RSS.filterLinkGone
+        case "http_401", "http_403", "http_429", "login_shell", "blocked":
+            return L10n.RSS.filterBlocked
+        case "network_ssl", "network_error", "fetch_failed":
+            return L10n.RSS.filterNetwork
+        case "empty_content", "thin":
+            return L10n.RSS.failureJsRequired
+        default:
+            return L10n.RSS.filterFetchFailed
         }
     }
 
@@ -724,10 +796,15 @@ final class RSSDigestService {
     private func mergeWithExisting(
         _ articles: [RSSDigestRender.Article],
         filtered: [RSSDigestRender.Filtered],
+        failed: [RSSDigestRender.Failed],
         archive: URL
-    ) -> (articles: [RSSDigestRender.Article], filtered: [RSSDigestRender.Filtered]) {
+    ) -> (
+        articles: [RSSDigestRender.Article],
+        filtered: [RSSDigestRender.Filtered],
+        failed: [RSSDigestRender.Failed]
+    ) {
         guard let existing = try? String(contentsOf: archive, encoding: .utf8) else {
-            return (articles, filtered)
+            return (articles, filtered, failed)
         }
         var mergedArticles = RSSDigestRender.parseArticles(existing)
         var seenArticles = Set(mergedArticles.map { RSSDigestRender.normalizeURL($0.url) })
@@ -737,14 +814,24 @@ final class RSSDigestService {
             seenArticles.insert(key)
             mergedArticles.append(article)
         }
+        var mergedFailed = RSSDigestRender.parseFailed(existing)
+        var seenFailed = Set(mergedFailed.map(\.dedupeKey))
+        for entry in failed {
+            if seenArticles.contains(RSSDigestRender.normalizeURL(entry.url)) { continue }
+            if seenFailed.contains(entry.dedupeKey) { continue }
+            seenFailed.insert(entry.dedupeKey)
+            mergedFailed.append(entry)
+        }
         var mergedFiltered = RSSDigestRender.parseFiltered(existing)
         var seenFiltered = Set(mergedFiltered.map(\.dedupeKey))
         for entry in filtered {
+            if seenArticles.contains(RSSDigestRender.normalizeURL(entry.url)) { continue }
+            if seenFailed.contains(entry.dedupeKey) { continue }
             if seenFiltered.contains(entry.dedupeKey) { continue }
             seenFiltered.insert(entry.dedupeKey)
             mergedFiltered.append(entry)
         }
-        return (mergedArticles, mergedFiltered)
+        return (mergedArticles, mergedFiltered, mergedFailed)
     }
 
     private func makeSwitcher(_ clash: RSSClashConfig) -> RSSClashSwitcher? {

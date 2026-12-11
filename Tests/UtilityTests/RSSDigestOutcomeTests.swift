@@ -39,4 +39,28 @@ final class RSSDigestOutcomeTests: XCTestCase {
         XCTAssertFalse(text.contains("43/43"))
         XCTAssertTrue(text.contains(L10n.RSS.digestEmpty))
     }
+
+    func testReadResultDecodesThinAttempt() throws {
+        let json = """
+            {"ok":true,"url":"https://example.com","markdown":"short","tier":"local",
+             "warnings":["content is short"],
+             "attempts":[{"tier":"local","status":"thin","chars":12}]}
+            """
+        let result = try JSONDecoder().decode(ReadResult.self, from: Data(json.utf8))
+        XCTAssertEqual(result.tier, "local")
+        XCTAssertEqual(result.warnings, ["content is short"])
+        XCTAssertEqual(result.attempts?.first?.status, "thin")
+        XCTAssertEqual(result.attempts?.first?.chars, 12)
+    }
+
+    func testReadResultDecodesFailureKind() throws {
+        let json = """
+            {"ok":false,"error_code":"all_tiers_failed","failure_kind":"render_timeout",
+             "attempts":[{"tier":"render","status":"failed","error_code":"render_timeout"}]}
+            """
+        let result = try JSONDecoder().decode(ReadResult.self, from: Data(json.utf8))
+        XCTAssertEqual(result.errorCode, "all_tiers_failed")
+        XCTAssertEqual(result.failureKind, "render_timeout")
+        XCTAssertEqual(result.attempts?.first?.errorCode, "render_timeout")
+    }
 }

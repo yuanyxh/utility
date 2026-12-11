@@ -16,6 +16,13 @@
 
 ## 最近完成（2026-12-11）
 
+- 渲染抓取与 RSS 日报改版（计划 `.agent/plans/2026-12-11-render-fetch-and-rss-digest/`，未提交）：
+  - 新增 `utility render`（`Sources/Render/OffscreenPageRenderer.swift` + `Sources/CLI/RenderCommand.swift`），离屏 WKWebView 执行 JS 后输出 HTML；宿主经 `GATEWAY_RENDER_PROVIDER` 注入 gateway（`baseEnvironment` 与 `taskEnvironmentOverrides` 两处）。
+  - gateway `read_url` 新增 render tier，顺序 local → defuddle/jina → render；MCP 工具不暴露 `render`，仅 `/api/read` 接受。
+  - `ReadResult` 补解 `tier/warnings/attempts/failure_kind/hint`；RSS 两阶段抓取（thin/失败后 `use_proxy+render`），失败条目独立输出；历史与重复链接完全不输出。
+  - 日报新格式：主条目理由 + `markdown` 围栏正文，`## 已过滤条目` 与 `## 失败条目` 使用缩进引用；围栏按正文反引号自动加长，同日重跑兼容旧格式。
+  - 清理：删除 `html_to_text`、`probeStatus`/`browserUserAgent`、`rss.filter_historical` 及无引用的渲染配置回退。
+  - 验证：utility `swift build`、`scripts/run-tests.sh` 108 tests 与 l10n 双检查通过；`scripts/e2e-render-fetch.sh` 通过；gateway 1013 tests、ruff check/format 通过；端到端真实进程验证 `read_url(render=True)` 返回 `tier=render` 且正文含 JS 注入标记。证据 L2；真实 App 定时日报与 MCP 服务内调用待 L3。
 - 下线知识卡片（计划 `.agent/plans/2026-12-11-remove-knowledge-cards/`）：删除 `Sources/Knowledge/` 四文件、菜单/热键/设置/归档/环境注入与 `knowledge` 配置段；数据导出不再包含 `knowledge.sqlite` 与 `liked` 外部角色；生产 `config.yaml` / `agent-gateway.yaml` 的 `knowledge` 段已备份后移除；`knowledge.sqlite` 按用户 13:52 追加指令移入 `~/.Trash/knowledge.sqlite.20261211_135302`（未物理销毁）。
 - agent-gateway 同步删除 `services/knowledge/`、`knowledge_refill.py`、4 个 knowledge 提示词与 4 个测试；契约重新导出后 `entries.json` 无 `knowledgeRefill`、`env.json` 无 `KNOWLEDGE_*`。
 - 两仓文档同步：README 双语、CLAUDE/AGENTS、`portability` / `python-layout` / `panel-ui` / `llm-and-prompts` 移除知识卡片残留；gateway README 双语与 CLAUDE 入口清单同步。
