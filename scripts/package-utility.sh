@@ -131,6 +131,8 @@ cat > "$APP/Contents/Info.plist" << EOF
     <string>${VERSION}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSAppSleepDisabled</key>
+    <true/>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
 </dict>
