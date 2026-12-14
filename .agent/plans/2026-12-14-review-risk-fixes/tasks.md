@@ -7,8 +7,8 @@
 - [x] T5 memory_expand 解析 point id（gateway）
 - [x] T6 自检脚本 knowledge/日志根（Skill）
 - [x] T7 假设清单更新（Skill）
-- [ ] T8 记忆图治理脚本与执行（数据）——脚本与隔离验证完成，生产 apply 被权限拦截待批准
-- [x] T9 知识库残留移废纸篓（运行残留）——侧车/日志/Qdrant 目录已移；MCP 旧句柄待重启释放
-- [ ] T10 全量验证、隔离端到端、code_review、提交——测试/格式/e2e/review 完成，两仓 commit 被权限拦截待批准
+- [ ] T8 记忆图治理脚本与执行（数据）——脚本、默认路径修复与隔离验证完成；生产 apply 仍被权限拦截，待用户执行
+- [x] T9 知识库残留移废纸篓（运行残留）——侧车/日志/Qdrant 旧集合已移；meta.json 已移除该集合，重启后不再重建
+- [x] T10 全量验证、隔离端到端、code_review、部署与提交——1027 tests、ruff、swift build、e2e 通过；MCP 已重启并加载新代码；两仓已提交
 
 检查点：C1 = T1-T5；C2 = T6-T9；C3 = T10。
