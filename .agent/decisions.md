@@ -155,3 +155,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 
 **影响**：数据导出不再包含 `knowledge.sqlite` 与 `liked` 外部角色；`knowledge` 配置段、`option+k` 热键、知识面板与补货链路全部下线。回滚按 git 历史恢复；被删代码已备入 `~/.Trash/{utility,agent-gateway}-knowledge-removal-20261211-1551/`，数据库在 `~/.Trash/knowledge.sqlite.20261211_135302`。
 
+
+## 2026-12-14 审查风险项修复
+
+**决策**：按 2026-12-13 审查清单修复 fact 边端点、importance/title 溯源、RENDER_PROVIDER 契约、自检漂移与知识库残留；gateway 写入侧加回归测试，存量数据用 `repair_memory_graph.py` 治理。
+
+**理由**：这些问题跨期重复出现，根因在写入路径无守卫、报告口径未区分默认值；修复必须可复测。
+
+**影响**：`env.json` 增 `GATEWAY_RENDER_PROVIDER`（81 键）；知识库 WAL/SHM/旧日志与 Qdrant 旧集合移入 `~/.Trash/knowledge-residue-20261214/`；VERSION 1.2.75 提交。回滚按废纸篓备份与 git 历史。
