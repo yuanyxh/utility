@@ -236,10 +236,18 @@ rss:
 | `rss.daily.previewChars` | `800` | 日报中每篇正文摘录的字符数 |
 | `rss.daily.filterBatch` | `40` | 初筛每批条数 |
 | `rss.daily.summaryBatch` | `4` | 总结每批条数 |
-| `rss.daily.maxAgeDays` | `7` | 只处理最近 N 天发布的条目，`0` 表示不限 |
+| `rss.daily.maxAgeDays` | `7` | 只处理最近 N 天发布的条目，抓取到的更早条目入库即标已读，`0` 表示不限 |
 | `rss.daily.maxDigestLinks` | `10` | 周刊最多拆解外链数 |
 | `rss.daily.fetchTimeout` | `20` | 单页抓取超时（秒） |
 | `rss.daily.llmTimeout` | `120` | 单次 LLM 调用超时（秒） |
+| `rss.daily.quality.mode` | `off` | `off` 走 `rss_filter`；`replace` 通过 gateway `/api/quality/score_batch` 为抓取正文评分 |
+| `rss.daily.quality.profile` | `default` | gateway 质量 profile 名称 |
+| `rss.daily.quality.threshold` | `60` | `replace` 模式保留条目的最低分（0-100） |
+| `rss.daily.quality.maxChars` | `12000` | 送评分正文的截断字符数 |
+| `rss.daily.quality.timeout` | `180` | 单次日报评分总预算（秒） |
+| `rss.daily.quality.batchSize` | `20` | 每次评分请求的条目数 |
+| `rss.daily.quality.maxItems` | `100` | 单次日报最多评分条数；`0` 表示不限 |
+| `rss.daily.quality.onError` | `keep` | 评分缺失/失败策略：`keep` 或 `filter` |
 | `rss.daily.clash.enabled` | `false` | 抓取期间切换 Clash 代理组，结束后恢复 |
 | `rss.daily.clash.group` / `target` | `""` / `""` | 你自己的 Clash 组与目标节点；两者都填才切换，留空跳过 |
 

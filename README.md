@@ -243,10 +243,18 @@ The digest has three sections: articles (title, keep reason, body preview in a `
 | `rss.daily.previewChars` | `800` | characters of the body quoted in the digest |
 | `rss.daily.filterBatch` | `40` | entries per pre-filter call |
 | `rss.daily.summaryBatch` | `4` | articles per summary call |
-| `rss.daily.maxAgeDays` | `7` | only items published within N days; `0` disables |
+| `rss.daily.maxAgeDays` | `7` | only items published within N days; older newly fetched items are stored read; `0` disables |
 | `rss.daily.maxDigestLinks` | `10` | max external links expanded from a weekly digest |
 | `rss.daily.fetchTimeout` | `20` | per-page fetch timeout (seconds) |
 | `rss.daily.llmTimeout` | `120` | per LLM call timeout (seconds) |
+| `rss.daily.quality.mode` | `off` | `off` uses `rss_filter`; `replace` scores fetched bodies through gateway `/api/quality/score_batch` |
+| `rss.daily.quality.profile` | `default` | gateway quality profile name |
+| `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item in `replace` mode |
+| `rss.daily.quality.maxChars` | `12000` | characters of body sent for scoring |
+| `rss.daily.quality.timeout` | `180` | total scoring budget per digest (seconds) |
+| `rss.daily.quality.batchSize` | `20` | items per scoring request |
+| `rss.daily.quality.maxItems` | `100` | max items scored per digest; `0` = unlimited |
+| `rss.daily.quality.onError` | `keep` | missing/failed score policy: `keep` or `filter` |
 | `rss.daily.clash.enabled` | `false` | switch a Clash proxy group during fetching, then restore |
 | `rss.daily.clash.group` / `target` | `""` / `""` | your own Clash group and target node; both must be set or the switch is skipped |
 

@@ -136,6 +136,7 @@
     "rss.filter_no_long_term_value": "无长期价值",
     "rss.filter_fetch_failed": "内容无法获取",
     "rss.filter_summary_failed": "总结失败",
+    "rss.filter_score_failed": "质量评分失败",
     "rss.filter_release": "发版公告",
     "rss.filter_ad": "广告/赞助/招聘",
     "rss.filter_news": "新闻/速递/汇总",

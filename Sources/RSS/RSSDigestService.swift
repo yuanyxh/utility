@@ -3,11 +3,14 @@ import Foundation
 /// Failures that must surface as a failed task instead of an empty digest.
 enum RSSDigestError: LocalizedError {
     case fetchFailed(failed: Int, total: Int)
+    case qualityUnavailable
 
     var errorDescription: String? {
         switch self {
         case .fetchFailed(let failed, let total):
             "all \(total) feeds failed to fetch (\(failed) failed)"
+        case .qualityUnavailable:
+            "quality scoring unavailable; digest aborted"
         }
     }
 }
@@ -79,38 +82,94 @@ final class RSSDigestService {
         let (candidates, seen) = prefilter(items, history: history, filtered: &filtered)
         debugLog("[RSS] unread=\(items.count) candidates=\(candidates.count) prefiltered=\(filtered.count)")
 
-        let (selected, llmResponded) = await select(candidates, cfg: cfg, filtered: &filtered)
-
-        // A dead LLM must not archive an empty digest and mark everything read.
-        guard llmResponded || dryRun || candidates.isEmpty else {
-            throw NSError(
-                domain: "RSSDigest",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "LLM unavailable; digest aborted"]
-            )
-        }
-
-        if dryRun {
-            let digests = selected.filter { $0.kind == "digest" }.count
-            return "dry-run: unread=\(items.count) candidates=\(candidates.count) "
-                + "keep=\(selected.count) digest=\(digests) filtered=\(filtered.count)"
-        }
-
-        let switcher = makeSwitcher(cfg.clash)
-        switcher?.recover()
-        switcher?.apply()
+        var failed: [RSSDigestRender.Failed] = []
+        var expanded: [Entry] = []
+        var prefetchedPages: FetchedPages?
+        var switcher: RSSClashSwitcher?
         defer { switcher?.restore() }
 
-        let expanded = await expandDigests(
-            selected,
-            history: history,
-            seen: seen,
-            filtered: &filtered,
-            cfg: cfg
-        )
-        var failed: [RSSDigestRender.Failed] = []
+        if cfg.quality.mode == "replace" {
+            if dryRun {
+                return "dry-run: unread=\(items.count) candidates=\(candidates.count) mode=replace"
+            }
+            let entries = await classifyEntries(candidates, cfg: cfg)
+            switcher = makeSwitcher(cfg.clash)
+            switcher?.recover()
+            switcher?.apply()
+            expanded = await expandDigests(
+                entries,
+                history: history,
+                seen: seen,
+                filtered: &filtered,
+                cfg: cfg
+            )
+            let pages = await fetchPages(
+                expanded.map(\.link),
+                maxChars: cfg.articleMaxChars,
+                timeout: TimeInterval(cfg.fetchTimeout),
+                width: cfg.maxConcurrency
+            )
+            var ready: [(entry: Entry, text: String)] = []
+            for entry in expanded {
+                guard let text = pages.bodies[entry.link], text.count >= 50 else {
+                    failed.append(
+                        RSSDigestRender.Failed(
+                            title: entry.title,
+                            url: entry.link,
+                            titleTranslation: entry.titleTranslation,
+                            failure: Self.failureText(pages.failures[entry.link])
+                        ))
+                    continue
+                }
+                var copy = entry
+                copy.text = text
+                ready.append((copy, text))
+            }
+            let scored = await scoreEntries(ready, cfg: cfg)
+            guard scored.responded || ready.isEmpty else {
+                throw RSSDigestError.qualityUnavailable
+            }
+            let kept = selectByQuality(
+                ready.map(\.entry), results: scored.results, cfg: cfg, filtered: &filtered
+            )
+            debugLog(
+                "[RSS] quality done scored=\(ready.count) keep=\(kept.count) "
+                    + "filtered=\(filtered.count) trace=\(scored.traceId)"
+            )
+            expanded = kept
+            prefetchedPages = pages
+        } else {
+            let (selected, llmResponded) = await select(candidates, cfg: cfg, filtered: &filtered)
+            // A dead LLM must not archive an empty digest and mark everything read.
+            guard llmResponded || dryRun || candidates.isEmpty else {
+                throw NSError(
+                    domain: "RSSDigest",
+                    code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "LLM unavailable; digest aborted"]
+                )
+            }
+            if dryRun {
+                let digests = selected.filter { $0.kind == "digest" }.count
+                return "dry-run: unread=\(items.count) candidates=\(candidates.count) "
+                    + "keep=\(selected.count) digest=\(digests) filtered=\(filtered.count)"
+            }
+            switcher = makeSwitcher(cfg.clash)
+            switcher?.recover()
+            switcher?.apply()
+            expanded = await expandDigests(
+                selected,
+                history: history,
+                seen: seen,
+                filtered: &filtered,
+                cfg: cfg
+            )
+        }
         let articles = await prepareArticles(
-            expanded, cfg: cfg, filtered: &filtered, failed: &failed
+            expanded,
+            prefetched: prefetchedPages,
+            cfg: cfg,
+            filtered: &filtered,
+            failed: &failed
         )
         await translateTitles(&filtered, failed: &failed, cfg: cfg)
 
@@ -209,16 +268,22 @@ final class RSSDigestService {
     /// Fetch bodies, summarize them, and keep only entries with a usable summary.
     private func prepareArticles(
         _ entries: [Entry],
+        prefetched: FetchedPages? = nil,
         cfg: RSSDailyConfig,
         filtered: inout [RSSDigestRender.Filtered],
         failed: inout [RSSDigestRender.Failed]
     ) async -> [RSSDigestRender.Article] {
-        let fetched = await fetchPages(
-            entries.map(\.link),
-            maxChars: cfg.articleMaxChars,
-            timeout: TimeInterval(cfg.fetchTimeout),
-            width: cfg.maxConcurrency
-        )
+        let fetched: FetchedPages
+        if let prefetched {
+            fetched = prefetched
+        } else {
+            fetched = await fetchPages(
+                entries.map(\.link),
+                maxChars: cfg.articleMaxChars,
+                timeout: TimeInterval(cfg.fetchTimeout),
+                width: cfg.maxConcurrency
+            )
+        }
         var ready: [Entry] = []
         for entry in entries {
             guard let text = fetched.bodies[entry.link], text.count >= 50 else {
@@ -358,6 +423,170 @@ final class RSSDigestService {
     }
 
     // MARK: - LLM steps
+
+    private func classifyEntries(
+        _ items: [RSSItem],
+        cfg: RSSDailyConfig
+    ) async -> [Entry] {
+        var kinds: [Int: String] = [:]
+        var translations: [Int: String] = [:]
+        let batch = max(1, cfg.filterBatch)
+        var start = 0
+        while start < items.count {
+            let chunk = Array(items[start..<min(start + batch, items.count)])
+            let lines = chunk.enumerated().map { index, item in
+                let description = Self.plainText(item.itemDescription, limit: 300)
+                return "[\(index)] \(item.title) | \(item.feedName) | \(description)"
+            }
+            let parsed = await chatJSON(
+                "rss_meta",
+                [
+                    "items_text": lines.joined(separator: "\n"),
+                    "source_lang": translationSource,
+                    "target_lang": translationTarget,
+                ],
+                label: "rss_meta",
+                maxTokens: min(4000, max(800, chunk.count * 120)),
+                cfg: cfg
+            )
+            if let entries = parsed?["items"] as? [[String: Any]] {
+                for entry in entries {
+                    guard let index = Self.intValue(entry["index"]),
+                        index >= 0, index < chunk.count
+                    else { continue }
+                    kinds[start + index] =
+                        (entry["kind"] as? String) == "digest"
+                        ? "digest" : "article"
+                    translations[start + index] =
+                        ((entry["title_translation"] as? String) ?? "")
+                        .trimmingCharacters(in: .whitespaces)
+                }
+            } else {
+                debugLog("[RSS] rss_meta batch \(start) failed, default article")
+            }
+            start += batch
+        }
+        var fallbackCount = 0
+        let entries = items.enumerated().map { index, item -> Entry in
+            let kind: String
+            if let known = kinds[index] {
+                kind = known
+            } else {
+                fallbackCount += 1
+                kind =
+                    RSSQualitySelection.digestHint(title: item.title, feed: item.feedName)
+                    ? "digest" : "article"
+            }
+            return Entry(
+                title: item.title,
+                link: item.link,
+                feed: item.feedName,
+                kind: kind,
+                dateKnown: item.dateKnown,
+                titleTranslation: translations[index] ?? ""
+            )
+        }
+        if fallbackCount > 0 {
+            debugLog("[RSS] rss_meta missing for \(fallbackCount) entries, used digest hints")
+        }
+        return entries
+    }
+
+    private func scoreEntries(
+        _ entries: [(entry: Entry, text: String)],
+        cfg: RSSDailyConfig
+    ) async -> (
+        results: [Int: QualityScoreResult], responded: Bool, traceId: String
+    ) {
+        var results: [Int: QualityScoreResult] = [:]
+        var responded = false
+        var traceId = ""
+        guard !entries.isEmpty else { return (results, responded, traceId) }
+        let timeout = RSSQualitySelection.clampedTimeout(cfg.quality.timeout)
+        let deadline = Date().addingTimeInterval(TimeInterval(timeout))
+        let rawLimit = RSSQualitySelection.clampedMaxItems(cfg.quality.maxItems)
+        let limit = rawLimit == 0 ? entries.count : min(entries.count, rawLimit)
+        if limit < entries.count {
+            debugLog("[RSS] quality cap \(limit)/\(entries.count)")
+        }
+        let batchSize = RSSQualitySelection.clampedBatchSize(cfg.quality.batchSize)
+        let maxChars = RSSQualitySelection.clampedMaxChars(cfg.quality.maxChars)
+        for range in RSSQualitySelection.chunkRanges(count: limit, size: batchSize) {
+            let remaining = deadline.timeIntervalSinceNow
+            if remaining <= 0 {
+                debugLog("[RSS] quality deadline reached at \(range.lowerBound)")
+                break
+            }
+            let chunk = Array(entries[range])
+            let items = chunk.enumerated().map { offset, item in
+                QualityScoreItem(
+                    id: String(range.lowerBound + offset),
+                    text: item.text,
+                    title: item.entry.title,
+                    source: item.entry.feed
+                )
+            }
+            do {
+                let response = try await client.qualityScoreBatch(
+                    items,
+                    profile: cfg.quality.profile,
+                    maxChars: maxChars,
+                    reasonLanguage: translationTarget,
+                    timeout: min(remaining, TimeInterval(timeout))
+                )
+                if let id = response.traceId, !id.isEmpty { traceId = id }
+                if response.ok, let list = response.results {
+                    for item in list {
+                        guard let index = Int(item.id), index >= 0, index < entries.count
+                        else { continue }
+                        results[index] = item
+                        if item.ok { responded = true }
+                    }
+                    let okCount = list.filter(\.ok).count
+                    debugLog(
+                        "[RSS] quality batch \(range.lowerBound)..<\(range.upperBound) "
+                            + "ok=\(okCount)/\(list.count) trace=\(response.traceId ?? "")"
+                    )
+                } else {
+                    debugLog("[RSS] quality batch rejected: \(response.errorCode ?? "unknown")")
+                }
+            } catch {
+                debugLog("[RSS] quality batch failed \(range): \(error)")
+            }
+        }
+        return (results, responded, traceId)
+    }
+
+    private func selectByQuality(
+        _ entries: [Entry],
+        results: [Int: QualityScoreResult],
+        cfg: RSSDailyConfig,
+        filtered: inout [RSSDigestRender.Filtered]
+    ) -> [Entry] {
+        var kept: [Entry] = []
+        let fallback = L10n.RSS.filterNoLongTermValue
+        let threshold = RSSQualitySelection.clampedThreshold(cfg.quality.threshold)
+        for (index, entry) in entries.enumerated() {
+            let outcome = RSSQualitySelection.outcome(
+                result: results[index],
+                threshold: threshold,
+                onError: cfg.quality.onError,
+                fallbackReason: fallback
+            )
+            switch outcome {
+            case .keep:
+                kept.append(entry)
+            case .filter(let reason):
+                let isScoreFailure = results[index]?.ok != true
+                let text =
+                    isScoreFailure
+                    ? L10n.RSS.filterScoreFailed
+                    : (reason.isEmpty ? fallback : reason)
+                filtered.append(filteredEntry(entry, text))
+            }
+        }
+        return kept
+    }
 
     private func decide(
         _ items: [RSSItem],

@@ -270,3 +270,14 @@
 - 复审后修：CJK bigram 被当词数导致 ≤2 词中文救援失效 → 门限改按空白分词、覆盖率允许缺 1 个词（75% 在 N=3 不可达）；补有效负例（停用词、词边界、CJK 跨词 bigram、boost 混排）与 `rerank_rescued` 契约/trace 断言。912 单测、ruff 全过。
 - 清理：19001/19002 已停、宿主 SSH 隧道已关闭；VM 保持运行，`~/recall-ab/eval/report-tight.json`、`tight.log` 与真实副本保留待复查。
 - 部署（2026-11-21 23:20/23:27）：`/Applications/Utility.app` 的 wheel 含救援代码，venv 的 `pipeline.py` 与源仓逐字一致，MCP PID 30916 已重启。
+
+## 2026-12-15 质量评分 RSS 隔离模拟
+
+- Level: process。临时 HOME（`HOME` + `CFFIXED_USER_HOME`）+ 临时配置/输出/data.sqlite；生产 `~/.config/utility` 只取 mtime/size 快照。
+- Gateway：以源码起局部 REST 桩（仅 `server_rest.REST_ROUTES`），端口 19015，LLM 为确定性 fake；不注入生产 key，不复制生产配置。
+- 订阅：Simon Willison、Julia Evans、Cloudflare Blog、React Status（4 个公开源）；网络仅访问公开 feed/文章与 loopback（`NO_PROXY=127.0.0.1,localhost`）。
+- 运行：`HOME=<tmp> .build/debug/utility rss --digest --fetch --date 2026-12-15`，exit 0；fetch 74 条新增（4/4 成功），unread 窗口 45，candidates 45；2 条周刊展开 3 条外链后待评分 48，按 `maxItems=30` 截断；输出 articles=33 filtered=15 failed=1。
+- 校验：质量事件 30 条全部 ok（`/api/quality/stats` avg 69.1）；`--dry-run` 返回计数且 0 次评分；同日重跑 cached=30、归档不重复（articles=33）；临时 DB 的 74 条均保持未读（`markRead=false`）；生产 data.sqlite/config.yaml mtime/size 未变。
+- 发现并修复：gateway `extract_article` 调 trafilatura 未传 `include_links=True`，周刊页 Markdown 丢失全部外链导致 `rss_digest` 无外链；已修复并补单测，gateway 1064 tests + ruff 通过。
+- 清理：临时目录移入 `~/.Trash/utility-quality-e2e-20261215-112858`；19015 无监听、无 harness 进程残留。
+- 限制：LLM 为 fake，只验证链路与阈值/失败分流，不代表真实模型评分效果；1 条外链因 TLS 证书失败进入失败条目；未开启生产 replace 与 UI L3 验证。

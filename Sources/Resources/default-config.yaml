@@ -379,6 +379,15 @@ rss:
     maxDigestLinks: 10
     fetchTimeout: 20
     llmTimeout: 120
+    quality:
+      mode: "off"          # off | replace
+      profile: default
+      threshold: 60
+      maxChars: 12000
+      timeout: 180
+      batchSize: 20
+      maxItems: 100
+      onError: keep        # keep | filter
     # Optional: switch a Clash proxy group while fetching, then restore it.
     # group/target are your own Clash group names; leave empty to disable the switch.
     clash:

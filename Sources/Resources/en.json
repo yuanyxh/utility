@@ -136,6 +136,7 @@
     "rss.filter_no_long_term_value": "No long-term value",
     "rss.filter_fetch_failed": "Content unavailable",
     "rss.filter_summary_failed": "Summary failed",
+    "rss.filter_score_failed": "Quality score failed",
     "rss.filter_release": "Release announcement",
     "rss.filter_ad": "Ad / sponsor / hiring",
     "rss.filter_news": "News / roundup",

@@ -1,0 +1,84 @@
+import XCTest
+
+@testable import utility
+
+final class RSSQualityTests: XCTestCase {
+    func testQualityConfigDefaultsWhenBlockMissing() throws {
+        let json = """
+            {"enabled":true,"cron":"0 10 * * *"}
+            """
+        let cfg = try JSONDecoder().decode(RSSDailyConfig.self, from: Data(json.utf8))
+        XCTAssertEqual(cfg.quality.mode, "off")
+        XCTAssertEqual(cfg.quality.profile, "default")
+        XCTAssertEqual(cfg.quality.threshold, 60)
+        XCTAssertEqual(cfg.quality.maxChars, 12000)
+        XCTAssertEqual(cfg.quality.timeout, 180)
+        XCTAssertEqual(cfg.quality.batchSize, 20)
+        XCTAssertEqual(cfg.quality.maxItems, 100)
+        XCTAssertEqual(cfg.quality.onError, "keep")
+    }
+
+    func testQualityConfigExplicitAndPartialDecode() throws {
+        let json = """
+            {"quality":{"mode":"replace","threshold":72,"onError":"filter"}}
+            """
+        let cfg = try JSONDecoder().decode(RSSDailyConfig.self, from: Data(json.utf8))
+        XCTAssertEqual(cfg.quality.mode, "replace")
+        XCTAssertEqual(cfg.quality.threshold, 72)
+        XCTAssertEqual(cfg.quality.onError, "filter")
+        XCTAssertEqual(cfg.quality.batchSize, 20)
+    }
+
+    func testQualityBatchBodyShape() {
+        let items = [
+            QualityScoreItem(
+                id: "0", text: "body", title: "title", source: "feed"
+            )
+        ]
+        let body = MCPClient.qualityBatchBody(
+            items: items,
+            profile: "default",
+            maxChars: 9000,
+            reasonLanguage: "zh",
+            timeout: 90
+        )
+        XCTAssertEqual(body["profile"] as? String, "default")
+        XCTAssertEqual(body["max_chars"] as? Int, 9000)
+        XCTAssertEqual(body["reason_language"] as? String, "zh")
+        XCTAssertEqual(body["timeout"] as? TimeInterval, 90)
+        let encodedItems = body["items"] as? [[String: Any]]
+        XCTAssertEqual(encodedItems?.first?["id"] as? String, "0")
+        XCTAssertEqual(encodedItems?.first?["text"] as? String, "body")
+    }
+
+    func testQualityResponseDecodesPartialFailures() throws {
+        let json = """
+            {"ok":true,"trace_id":"rt_1","results":[
+              {"id":"0","ok":true,"score":82.5,"reasons":["deep"],
+               "dimensions":[{"name":"depth","score":82.5,"weight":0.25}],
+               "engine":"llm","degraded":false,"truncated":false,"cached":false},
+              {"id":"1","ok":false,"error_code":"llm_timeout","degraded":true}
+            ],"stats":{"total":2,"ok":1,"failed":1},"error_code":""}
+            """
+        let response = try JSONDecoder().decode(
+            QualityBatchResponse.self, from: Data(json.utf8)
+        )
+        XCTAssertTrue(response.ok)
+        XCTAssertEqual(response.traceId, "rt_1")
+        XCTAssertEqual(response.results?.count, 2)
+        XCTAssertEqual(response.results?.first?.score, 82.5)
+        XCTAssertEqual(response.results?.last?.errorCode, "llm_timeout")
+    }
+
+    func testQualityResponseDecodesTopLevelError() throws {
+        let json = """
+            {"ok":false,"error_code":"too_many_items"}
+            """
+        let response = try JSONDecoder().decode(
+            QualityBatchResponse.self, from: Data(json.utf8)
+        )
+        XCTAssertFalse(response.ok)
+        XCTAssertEqual(response.errorCode, "too_many_items")
+        XCTAssertNil(response.results)
+    }
+}

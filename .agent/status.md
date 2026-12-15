@@ -14,6 +14,14 @@
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
 - 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
 
+## 最近完成（2026-12-15）
+
+- 通用内容质量评分器与 RSS 接入（计划 `.agent/plans/2026-12-15-content-quality-scorer/`，未提交）：gateway 新增 `services/quality`、REST 三端点与 15 个 `QUALITY_*` 契约；utility 新增 `rss.daily.quality.*`、`replace` 流程、`rss_meta` 周刊分类与 `RSSQualitySelection`。
+- 隔离模拟（process 级，fake LLM + 4 个公开 RSS）：articles=33 / filtered=15 / failed=1；dry-run 0 评分；同日重跑 cached=30；生产数据未变。发现并修复 gateway `extract_article` 未传 `include_links=True` 导致周刊拆解无外链。
+- 未读窗口修复：`RSSManager.addIfNew` 将窗口外已解析日期新条目按已读入库并记日志；新增 `RSSWindowTests`；utility 123 tests、gateway 1064 tests、ruff 与 l10n 双检查通过。
+- 文档与生产配置同步：utility README 双语补齐 quality 配置与窗口说明；gateway README 双语补齐质量评分配置/环境变量/配置段并更新 CLAUDE；`default-config.yaml` 的 `mode` 加引号避免 YAML 1.1 `off→false`；生产 `config.yaml` 已 migrate 补 8 个 quality 键且现有值零变化，dry-run missing=0。
+- 待办：生产替换评估开启 `rss.daily.quality.mode: replace` 与真实模型 L3；提示词副本 `Sources/Gateway/prompts/` 打包时同步；两仓未提交，存量 6 条旧日期未读需单独标读。
+
 ## 最近完成（2026-12-11）
 
 - 渲染抓取与 RSS 日报改版（计划 `.agent/plans/2026-12-11-render-fetch-and-rss-digest/`，未提交）：

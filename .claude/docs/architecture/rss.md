@@ -50,3 +50,19 @@
 - 保留理由优先取 `rss_summary.keep_reason`，`rss_filter` 兜底；过滤与失败条目标题由 `rss_titles` 批量补翻
 - 同日重跑：`parseArticles` 支持新围栏格式与旧 blockquote 格式；`parseFiltered`/`parseFailed` 支持新旧列表格式；合并优先级 article > failed > filtered，按 URL 归一化去重
 - 旧归档不迁移；旧版程序读到新格式时正文围栏被忽略，重跑会用新版本重写当天文件
+
+## 质量评分接入（2026-12-15）
+
+- `rss.daily.quality.mode`：`off`（默认，走原 `rss_filter`）/ `replace`（由 gateway `/api/quality/score_batch` 评分决定保留/过滤）
+- replace 流程：`rss_meta` 批量识别 `kind` 与标题译名 → `expandDigests` 拆周刊外链 → 统一抓正文 → 按 `batchSize` 分批评分（总预算 `timeout`、最多 `maxItems` 条）→ `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
+- 周刊/汇总条目本身不评分，拆出的外链生成独立条目逐条评分；周刊页抓取失败或拆不出外链沿用现有已过滤原因
+- `rss_meta` 整批缺失时按标题/来源关键词（weekly、newsletter、digest、roundup、status、周刊等）兜底识别周刊，避免把周刊索引页当作普通文章评分
+- 全量评分失败且存在可评分正文时抛 `RSSDigestError.qualityUnavailable` 中止日报；replace 模式 `dryRun` 只做预筛计数，不抓正文不评分
+- 过滤理由来自评分器 `reasons`（`reason_language` 跟随 `translation.firstLang`）；replace 模式不调用 `rss_filter`
+- 回滚开关：`rss.daily.quality.mode: off`
+
+## 窗口外新条目（2026-12-15）
+
+- 抓取入库时，`date_known = 1` 且 `pub_date < now - maxAgeDays` 的新条目直接以已读状态入库并记日志（`maxAgeDays = 0` 或未知日期不处理）
+- 目的：避免「今天新抓到但发布时间早于窗口」的条目永远不进日报、也不被 `markAsRead(items)` 消化而在未读计数中长期残留
+- 判据统一由 `RSSManager.isOutsideDigestWindow(_:maxAgeDays:now:)` 提供，与 `unread(maxAgeDays:)` 的下界保持一致

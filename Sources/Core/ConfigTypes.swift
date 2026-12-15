@@ -718,6 +718,7 @@ public struct RSSDailyConfig: Codable {
     var maxDigestLinks: Int = 10
     var fetchTimeout: Int = 20
     var llmTimeout: Int = 120
+    var quality: RSSQualityConfig = .init()
     var clash: RSSClashConfig = .init()
 
     public init() {}
@@ -736,7 +737,32 @@ public struct RSSDailyConfig: Codable {
         maxDigestLinks = try c.decodeIfPresent(Int.self, forKey: .maxDigestLinks) ?? 10
         fetchTimeout = try c.decodeIfPresent(Int.self, forKey: .fetchTimeout) ?? 20
         llmTimeout = try c.decodeIfPresent(Int.self, forKey: .llmTimeout) ?? 120
+        quality = try c.decodeIfPresent(RSSQualityConfig.self, forKey: .quality) ?? .init()
         clash = try c.decodeIfPresent(RSSClashConfig.self, forKey: .clash) ?? .init()
+    }
+}
+
+public struct RSSQualityConfig: Codable {
+    var mode: String = "off"
+    var profile: String = "default"
+    var threshold: Int = 60
+    var maxChars: Int = 12000
+    var timeout: Int = 180
+    var batchSize: Int = 20
+    var maxItems: Int = 100
+    var onError: String = "keep"
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "off"
+        profile = try c.decodeIfPresent(String.self, forKey: .profile) ?? "default"
+        threshold = try c.decodeIfPresent(Int.self, forKey: .threshold) ?? 60
+        maxChars = try c.decodeIfPresent(Int.self, forKey: .maxChars) ?? 12000
+        timeout = try c.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
+        batchSize = try c.decodeIfPresent(Int.self, forKey: .batchSize) ?? 20
+        maxItems = try c.decodeIfPresent(Int.self, forKey: .maxItems) ?? 100
+        onError = try c.decodeIfPresent(String.self, forKey: .onError) ?? "keep"
     }
 }
 

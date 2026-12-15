@@ -72,6 +72,49 @@ final class MCPClient {
 
     // MARK: - Internal
 
+    func qualityScoreBatch(
+        _ items: [QualityScoreItem],
+        profile: String = "default",
+        maxChars: Int = 12000,
+        reasonLanguage: String = "",
+        timeout: TimeInterval = 180
+    ) async throws -> QualityBatchResponse {
+        try await postJSON(
+            "/api/quality/score_batch",
+            body: Self.qualityBatchBody(
+                items: items,
+                profile: profile,
+                maxChars: maxChars,
+                reasonLanguage: reasonLanguage,
+                timeout: timeout
+            ),
+            timeout: timeout + 30
+        )
+    }
+
+    static func qualityBatchBody(
+        items: [QualityScoreItem],
+        profile: String,
+        maxChars: Int,
+        reasonLanguage: String,
+        timeout: TimeInterval
+    ) -> [String: Any] {
+        [
+            "items": items.map {
+                [
+                    "id": $0.id,
+                    "text": $0.text,
+                    "title": $0.title,
+                    "source": $0.source,
+                ]
+            },
+            "profile": profile,
+            "max_chars": maxChars,
+            "reason_language": reasonLanguage,
+            "timeout": timeout,
+        ]
+    }
+
     private func postJSON<T: Decodable>(
         _ endpoint: String,
         body: [String: Any],
@@ -155,6 +198,58 @@ private struct ChatResult: Decodable {
     let ok: Bool
     let text: String?
     let error: String?
+}
+
+// MARK: - Quality scoring
+
+struct QualityScoreItem: Encodable {
+    let id: String
+    let text: String
+    let title: String
+    let source: String
+}
+
+struct QualityDimensionScore: Decodable {
+    let name: String
+    let score: Double
+    let weight: Double?
+}
+
+struct QualityScoreResult: Decodable {
+    let id: String
+    let ok: Bool
+    let score: Double?
+    let dimensions: [QualityDimensionScore]?
+    let reasons: [String]?
+    let signals: [String]?
+    let engine: String?
+    let degraded: Bool?
+    let truncated: Bool?
+    let cached: Bool?
+    let errorCode: String?
+    let chars: Int?
+    let elapsedMs: Int?
+    let traceId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, ok, score, dimensions, reasons, signals, engine, degraded, truncated, cached, chars
+        case errorCode = "error_code"
+        case elapsedMs = "elapsed_ms"
+        case traceId = "trace_id"
+    }
+}
+
+struct QualityBatchResponse: Decodable {
+    let ok: Bool
+    let results: [QualityScoreResult]?
+    let traceId: String?
+    let errorCode: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, results
+        case traceId = "trace_id"
+        case errorCode = "error_code"
+    }
 }
 
 // MARK: - Errors

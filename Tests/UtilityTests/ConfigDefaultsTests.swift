@@ -10,6 +10,16 @@ final class ConfigDefaultsTests: XCTestCase {
         XCTAssertEqual(config.mcp?.neuron.orphanLlmPairs, 40)
     }
 
+    func testBundledTemplateQualityConfigDecodes() {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("config-quality-\(UUID().uuidString)", isDirectory: true)
+        let config = ConfigManager.readConfigOrDefault(in: directory)
+        XCTAssertEqual(config.rss.daily.quality.mode, "off")
+        XCTAssertEqual(config.rss.daily.quality.profile, "default")
+        XCTAssertEqual(config.rss.daily.quality.threshold, 60)
+        XCTAssertEqual(config.rss.daily.quality.onError, "keep")
+    }
+
     func testBrainConfigDefaultsAndOverrides() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("config-brain-\(UUID().uuidString)", isDirectory: true)
