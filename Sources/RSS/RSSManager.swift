@@ -113,6 +113,9 @@ public final class RSSManager {
 
     /// Deduplicated insert of new items
     private func addIfNew(_ items: [RSSItem]) throws -> [RSSItem] {
+        let maxAgeDays = ConfigManager.shared.config.rss.daily.maxAgeDays
+        let now = Date()
+        var markedRead = 0
         var inserted: [RSSItem] = []
         try db.write { db in
             for item in items {
@@ -123,12 +126,30 @@ public final class RSSManager {
                         arguments: [item.id, item.link, item.link],
                     ) ?? 0
                 if exists == 0 {
+                    var item = item
+                    if Self.isOutsideDigestWindow(item, maxAgeDays: maxAgeDays, now: now) {
+                        item.isRead = true
+                        markedRead += 1
+                    }
                     try item.insert(db)
                     inserted.append(item)
                 }
             }
         }
+        if markedRead > 0 {
+            debugLog(
+                "[RSS] marked \(markedRead) fetched items read (outside \(maxAgeDays)-day window)"
+            )
+        }
         return inserted
+    }
+
+    /// Newly fetched items published before the digest window never enter a digest; mark them read.
+    static func isOutsideDigestWindow(_ item: RSSItem, maxAgeDays: Int, now: Date = Date()) -> Bool {
+        guard maxAgeDays > 0, item.dateKnown else { return false }
+        guard let cutoff = Calendar.current.date(byAdding: .day, value: -maxAgeDays, to: now)
+        else { return false }
+        return item.pubDate < cutoff
     }
 
     // MARK: - Query
