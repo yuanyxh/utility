@@ -9,10 +9,10 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v4 schema，`PRAGMA user_version=4`）。
+- 图存储：`memory_graph.sqlite`（v5 schema，`PRAGMA user_version=5`）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
-  `replay_runs`（重放审计）、`activation_buffer`。
+  `anchors`/`entity_aliases`（记忆锚点与别名）、`replay_runs`（重放审计）、`activation_buffer`。
 - 图索引：`GraphIndex` 是内存 CSR，30 秒 TTL 重建；扩展开销亚毫秒级，禁止在检索路径回到 SQL。
 
 ## 分组
@@ -31,6 +31,29 @@
 - 旧代码读到 v4 库不会重建表，但事实边查询为空；回滚用备份覆盖原库后重启 MCP。
 - `graph.store.stats()` 的 `unresolved` 已排除 `external`，新增 `unresolved_external`；
   审查脚本换口径时以本版本为分界，前后期数据不可直接比较。
+
+## v5 记忆锚点
+
+- v4→v5 在 `store.connect` 内自动迁移：先按日 `VACUUM INTO` 备份为 `<db>.pre-v5-<时间戳>.sqlite`，
+  建 `anchors`/`entity_aliases` 表并从 `entities.name`/`entities.aliases` 回填别名（`scope=''`）。
+- 单一隐式自我锚点：规范名 `用户`，别名 `我`/`用户`/`自己`/`me`/`i`/`user`，`protected=1`、`implicit=1`、
+  `priority=10`、`status='active'`，永不降级；写入与解析经 `canonical_entity_id` 把 `我` 与 `用户`
+  归并到同一实体，历史分叉实体由回填脚本 `merge_anchors` 合并（移动提及/别名、合并重复事实边）。
+- 锚点事实复用 `memory_edges(type='fact')`，证据记忆经 `metadata.evidence` 关联 `memory_nodes`；
+  画像 facts/memories 不设数量上限，只在 recall 注入时按字符预算裁剪，`anchor_get` 返回全量。
+- 自动晋升：活跃记忆 mention ≥ `minMentions`（3）且（活跃事实 degree ≥ `minFactDegree`（2）或
+  最高 importance ≥ `minImportance`（7））；活跃非隐式锚点上限 `autoMax`（200），超出按评分降级。
+- 解析顺序：别名精确优先（中文子串、ASCII 词边界、单字白名单仅「我」），不足名额时向量模糊补足；
+  模糊向量必须 `embedding_model == EMBEDDER_MODEL`、维度一致且余弦 ≥ `fuzzyFloor`（0.55），
+  模型不匹配不自动重算，交回填脚本处理。
+- recall 注入预算：`min(recall.maxChars, max_chars/4)`（默认上限 2000，`<64` 跳过），先占锚点预算
+  再裁剪普通结果；锚点异常只 warning 降级，不打断 recall。
+- 回填脚本：`scripts/backfill_memory_anchors.py --db <path> [--dry-run] [--limit N] [--user-id <id>]
+  [--embeddings-only] [--force]`；真实运行先 `VACUUM INTO` 备份为
+  `<stem>.pre-anchor-backfill-<stamp>.sqlite`，`--dry-run` 只读且不写库。
+- `memory.anchors.*` 11 个键（`enabled`/`autoPromote`/`minMentions`/`minFactDegree`/`minImportance`/
+  `autoMax`/`fuzzyMatch`/`fuzzyFloor`/`recall.maxAnchors`/`recall.maxRelated`/`recall.maxChars`）为
+  gateway 原生配置，经 `MEMORY_ANCHORS_*` 覆盖；**不新增** `default-config.yaml` 或 Swift 配置键。
 
 ## v3 建边
 
@@ -78,6 +101,7 @@
 | `memory_network_rollback.py` | 从备份整库恢复（先 DELETE 再导入） |
 | `memory_centroids.py` | 用现役嵌入模型重算质心（`VACUUM INTO` 备份，`--dry-run`） |
 | `memory_brain_eval.py` | 拓扑评估（孤立率、分量、直径、检索延迟） |
+| `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、历史 `我`/`用户` 合并、晋升与向量回填（自动备份，`--dry-run`） |
 
 跑脚本必须显式注入 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`；否则会回退到
 MiniLM 384，产生新的混维数据。

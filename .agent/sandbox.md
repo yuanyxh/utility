@@ -281,3 +281,11 @@
 - 发现并修复：gateway `extract_article` 调 trafilatura 未传 `include_links=True`，周刊页 Markdown 丢失全部外链导致 `rss_digest` 无外链；已修复并补单测，gateway 1064 tests + ruff 通过。
 - 清理：临时目录移入 `~/.Trash/utility-quality-e2e-20261215-112858`；19015 无监听、无 harness 进程残留。
 - 限制：LLM 为 fake，只验证链路与阈值/失败分流，不代表真实模型评分效果；1 条外链因 TLS 证书失败进入失败条目；未开启生产 replace 与 UI L3 验证。
+
+## 2026-12-16 记忆锚点 VM 隔离端到端
+
+- Level: virtual-machine（L3）。Lume `utility-env`，复制生产 `memory_graph.sqlite`（SQLite 只读 backup，v4）与 `qdrant_data` 到 VM `~/anchors-e2e`；未复制生产配置/凭据，使用隔离 `GATEWAY_HOME`/`GATEWAY_CACHE`、`MCP_PORT=19021`、`AI_API_KEY=sk-dummy`。
+- 回填：dry-run 与真实运行摘要完全一致（aliases_added 39966、promoted 200、demoted 0、embeddings_updated 201、merged_self_entities 1）；第二次运行幂等；备份 `pre-anchor-backfill-*.sqlite` 为 v4，迁移后 `user_version=5`。
+- MCP：真实服务调用 `anchor_list`、`anchor_get("我")`（用户锚点 356 facts / 129 memories / 3 related）、`recall("我在龙华")`（status ok、3 results、anchors 含 用户/我 alias）；服务日志 0 ERROR/Traceback。
+- 清理：VM 临时目录移入 `~/.Trash`，服务停止，VM 已 `lume stop`；宿主生产库 mtime/大小未变，未生成新备份文件。
+- 证据：`agent-gateway/.agent/plans/2026-12-16-memory-anchors/evidence/vm-e2e.md` 与 `vm-mcp-server.log`。

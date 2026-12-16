@@ -134,6 +134,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 分组继承 = 近邻多数投票、阈值 0.65；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区，禁止把 naive 当 UTC
 - 冷层摘要 `importance` 取源记忆最高值（无源回退 5），禁止固定写 5 让重要事实降级
+- 记忆锚点：v5 schema 的 `anchors`/`entity_aliases` 存锚点与别名，事实复用 `memory_edges(type='fact')`；单一隐式自我锚点规范名 `用户`，`我` 与 `用户` 必须归一到同一实体；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥0.55；画像不设数量上限，只在 recall 按字符预算裁剪，`anchor_get` 返回全量；`memory.anchors.*` 为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键
 
 ## 设计原则
 
