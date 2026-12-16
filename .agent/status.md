@@ -203,3 +203,9 @@
 
 - seed_version 1.6.0 → 1.6.1：新增 `UIX-05` 表单三态与 `UIX-06` 文案排版；更新 `DOC-13` 英文标点空格；`build`/`hunt`/`review` 补 1.6.0 回路要求；修复 pre-commit 未覆盖 `verify.format`/`verify.lint` 的既有校验失败。
 - 验证：`verify-instantiation.sh` 0 errors / 0 warnings。
+
+## 基座升级（2026-12-16）
+
+- seed_version 1.6.1 → 1.7.1：新增规则 `.agent/rules/documentation-audience.md`（`DOC-15` 人类文档与 Agent 文档分工、`DOC-16` 共享事实单一权威源）；`documentation` 规则保持 113 行，避免 1.7.0 合并版 129 行超出 120 行预算。
+- 验证：`verify-instantiation.sh` 0 errors / 0 warnings。
+- 回退：按 git 历史回退本次文件并恢复 `seed_version: 1.6.1`。
