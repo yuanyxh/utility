@@ -14,6 +14,11 @@
 - 换机迁移与首启引导：实现与隔离验证已完成（计划 `.agent/plans/2026-11-06-env-migration/`，T1–T11）。待用户 L3 仅剩「真实依赖安装与 Homebrew 拉起」；设置导出（2026-11-09 本机导出）、向导导入与外部路径改选（2026-11-10 VM 导入）已通过。
 - 基座：`agent-vibe` 版本对齐 1.6.1；yjzt 各仓启动契约与规则 frontmatter 已按 seed 约定整改（见检查器 `check_agent_vibe.py`）。
 
+## 最近完成（2026-12-16）
+
+- 全部配置项接入可视化设置（计划 `.agent/plans/2026-12-16-settings-all-config.md`，未提交）：设置窗口改为侧边栏 14 分类 + 分组表单，覆盖 `default-config.yaml` 136 个叶子键；新增 `search` 配置模型、`SettingsCatalog`、可复用控件/列表/映射编辑器；`SettingsModel` 保存前清理空项并统一校验（端口/范围/热键/cron/必填/任务名唯一）；`ConfigManager.mergeUnknownKeys` 深合并未知键并排除可编辑映射；`settings-check --coverage --roundtrip --render` 与 `scripts/e2e-settings.sh` 隔离验证。审查 8 项发现全部修复；`swift build`、`run-tests.sh` 156 tests、l10n/契约检查、swift-format lint、e2e（136/136、roundtrip ok、14 渲染 PNG、生产配置 SHA-256 不变）通过。证据 L2；真实窗口交互与保存生效待用户 L3。
+- 视觉整改（用户 7 条反馈）：排除应用改为 `SettingsAppList` 经 `NSOpenPanel` 选 `.app` 且无左列提示；`SettingsStringList` 占位符不再占左侧 label；文本域加内边距；项目图内置语言固定勾选展示不可删除；行/卡片/列表统一间距。`swift build`、158 tests、l10n、lint、e2e（136/136、roundtrip ok、14 渲染）通过；未提交。
+
 ## 最近完成（2026-12-15）
 
 - 通用内容质量评分器与 RSS 接入（计划 `.agent/plans/2026-12-15-content-quality-scorer/`，未提交）：gateway 新增 `services/quality`、REST 三端点与 15 个 `QUALITY_*` 契约；utility 新增 `rss.daily.quality.*`、`replace` 流程、`rss_meta` 周刊分类与 `RSSQualitySelection`。

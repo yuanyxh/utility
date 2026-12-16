@@ -42,6 +42,7 @@ public struct AppConfig: Codable, @unchecked Sendable {
     var workspace: WorkspaceConfig = .init()
     var graph: GraphConfig = .init()
     var app: AppBehaviorConfig = .init()
+    var search: SearchConfig = .init()
 
     public init() {}
 
@@ -63,6 +64,36 @@ public struct AppConfig: Codable, @unchecked Sendable {
         workspace = (try? c.decodeIfPresent(WorkspaceConfig.self, forKey: .workspace)) ?? .init()
         graph = (try? c.decodeIfPresent(GraphConfig.self, forKey: .graph)) ?? .init()
         app = (try? c.decodeIfPresent(AppBehaviorConfig.self, forKey: .app)) ?? .init()
+        search = (try? c.decodeIfPresent(SearchConfig.self, forKey: .search)) ?? .init()
+    }
+}
+
+// MARK: - Web search
+
+public struct SearchConfig: Codable {
+    var runtime: SearchRuntimeConfig = .init()
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        runtime = (try? c.decodeIfPresent(SearchRuntimeConfig.self, forKey: .runtime)) ?? .init()
+    }
+}
+
+public struct SearchRuntimeConfig: Codable {
+    var timeoutSeconds: Double = 25
+    var parallel: Bool = false
+    var concurrency: Int = 4
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        timeoutSeconds =
+            (try? c.decodeIfPresent(Double.self, forKey: .timeoutSeconds)) ?? 25
+        parallel = (try? c.decodeIfPresent(Bool.self, forKey: .parallel)) ?? false
+        concurrency = (try? c.decodeIfPresent(Int.self, forKey: .concurrency)) ?? 4
     }
 }
 
@@ -165,7 +196,7 @@ public struct MCPConfig: Codable {
     /// Empty string = use the built-in default model
     var embedderModel: String = ""
     /// Release the embedding model after this many idle seconds (0 = keep resident)
-    var embedderIdleUnloadSeconds: Int = 0
+    var embedderIdleUnloadSeconds: Int = 600
 
     // Memory lifecycle
     var hotRetentionDays: Int = 180
@@ -195,7 +226,7 @@ public struct MCPConfig: Codable {
     var summaryHour: Int = 17
 
     /// Tags to exclude from summaries (skip memories containing these tags)
-    var excludeTags: [String] = []
+    var excludeTags: [String] = ["consolidated"]
 
     /// Retrieval synonym extension table (**incremental**: same name overrides built-in, new name appends).
     /// The built-in table lives in the agent-gateway repo's `core/synonyms.py`; only the user-customized part goes here —
@@ -215,36 +246,33 @@ public struct MCPConfig: Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-        port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 0
-        qdrantPath = try c.decodeIfPresent(String.self, forKey: .qdrantPath) ?? ""
-        knowledgeBasePath = try c.decodeIfPresent(String.self, forKey: .knowledgeBasePath) ?? ""
-        noteExcludeDirs = try c.decodeIfPresent([String].self, forKey: .noteExcludeDirs) ?? []
-        noteExtensions = try c.decodeIfPresent([String].self, forKey: .noteExtensions) ?? []
-        fastembedCacheDir = try c.decodeIfPresent(String.self, forKey: .fastembedCacheDir) ?? ""
-        embedderModel = try c.decodeIfPresent(String.self, forKey: .embedderModel) ?? ""
-        embedderIdleUnloadSeconds =
-            try c.decodeIfPresent(Int.self, forKey: .embedderIdleUnloadSeconds) ?? 0
-        hotRetentionDays = try c.decodeIfPresent(Int.self, forKey: .hotRetentionDays) ?? 180
-        archiveDays = try c.decodeIfPresent(Int.self, forKey: .archiveDays) ?? 90
-        memoryProtectImportance =
-            try c.decodeIfPresent(Int.self, forKey: .memoryProtectImportance) ?? 0
-        memoryMaxContentChars =
-            try c.decodeIfPresent(Int.self, forKey: .memoryMaxContentChars) ?? 0
-        memoryMaxSummaries = try c.decodeIfPresent(Int.self, forKey: .memoryMaxSummaries) ?? 0
-        memoryMaxSummariesPerEpisode =
-            try c.decodeIfPresent(Int.self, forKey: .memoryMaxSummariesPerEpisode) ?? 0
-        rankSignalRecency = try c.decodeIfPresent(Double.self, forKey: .rankSignalRecency) ?? 0
-        rankSignalAccess = try c.decodeIfPresent(Double.self, forKey: .rankSignalAccess) ?? 0
-        rankSignalQuality = try c.decodeIfPresent(Double.self, forKey: .rankSignalQuality) ?? 0
-        neuron = try c.decodeIfPresent(NeuronConfig.self, forKey: .neuron) ?? NeuronConfig()
-        brain = try c.decodeIfPresent(BrainConfig.self, forKey: .brain) ?? BrainConfig()
-        summaryEnabled = try c.decodeIfPresent(Bool.self, forKey: .summaryEnabled) ?? true
-        summaryHour = try c.decodeIfPresent(Int.self, forKey: .summaryHour) ?? 17
-        synonyms = try c.decodeIfPresent([String: String].self, forKey: .synonyms) ?? [:]
-        toolDefaults = try c.decodeIfPresent([String: [String: Int]].self, forKey: .toolDefaults) ?? [:]
-        maxRestarts = try c.decodeIfPresent(Int.self, forKey: .maxRestarts) ?? 3
-        restartDelayMs = try c.decodeIfPresent(Int.self, forKey: .restartDelayMs) ?? 2000
+        enabled = decodeOr(c, .enabled, true)
+        port = decodeOr(c, .port, 0)
+        qdrantPath = decodeOr(c, .qdrantPath, "")
+        knowledgeBasePath = decodeOr(c, .knowledgeBasePath, "")
+        noteExcludeDirs = decodeOr(c, .noteExcludeDirs, [String]())
+        noteExtensions = decodeOr(c, .noteExtensions, [String]())
+        fastembedCacheDir = decodeOr(c, .fastembedCacheDir, "")
+        embedderModel = decodeOr(c, .embedderModel, "")
+        embedderIdleUnloadSeconds = decodeOr(c, .embedderIdleUnloadSeconds, 600)
+        hotRetentionDays = decodeOr(c, .hotRetentionDays, 180)
+        archiveDays = decodeOr(c, .archiveDays, 90)
+        memoryProtectImportance = decodeOr(c, .memoryProtectImportance, 0)
+        memoryMaxContentChars = decodeOr(c, .memoryMaxContentChars, 0)
+        memoryMaxSummaries = decodeOr(c, .memoryMaxSummaries, 0)
+        memoryMaxSummariesPerEpisode = decodeOr(c, .memoryMaxSummariesPerEpisode, 0)
+        rankSignalRecency = decodeOr(c, .rankSignalRecency, 0)
+        rankSignalAccess = decodeOr(c, .rankSignalAccess, 0)
+        rankSignalQuality = decodeOr(c, .rankSignalQuality, 0)
+        neuron = decodeOr(c, .neuron, NeuronConfig())
+        brain = decodeOr(c, .brain, BrainConfig())
+        summaryEnabled = decodeOr(c, .summaryEnabled, true)
+        summaryHour = decodeOr(c, .summaryHour, 17)
+        excludeTags = decodeOr(c, .excludeTags, ["consolidated"])
+        synonyms = decodeOr(c, .synonyms, [String: String]())
+        toolDefaults = decodeOr(c, .toolDefaults, [String: [String: Int]]())
+        maxRestarts = decodeOr(c, .maxRestarts, 3)
+        restartDelayMs = decodeOr(c, .restartDelayMs, 2000)
     }
 }
 
@@ -262,13 +290,13 @@ public struct BrainConfig: Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        pairMode = try c.decodeIfPresent(String.self, forKey: .pairMode) ?? "v3"
-        sparseFloor = try c.decodeIfPresent(Double.self, forKey: .sparseFloor) ?? 0
-        attractor = try c.decodeIfPresent(Bool.self, forKey: .attractor) ?? true
-        forgetting = try c.decodeIfPresent(Bool.self, forKey: .forgetting) ?? true
-        buffer = try c.decodeIfPresent(Bool.self, forKey: .buffer) ?? true
-        replay = try c.decodeIfPresent(Bool.self, forKey: .replay) ?? true
-        semantic = try c.decodeIfPresent(Bool.self, forKey: .semantic) ?? true
+        pairMode = decodeOr(c, .pairMode, "v3")
+        sparseFloor = decodeOr(c, .sparseFloor, 0)
+        attractor = decodeOr(c, .attractor, true)
+        forgetting = decodeOr(c, .forgetting, true)
+        buffer = decodeOr(c, .buffer, true)
+        replay = decodeOr(c, .replay, true)
+        semantic = decodeOr(c, .semantic, true)
     }
 }
 
@@ -291,18 +319,18 @@ public struct NeuronConfig: Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
-        build = try c.decodeIfPresent(Bool.self, forKey: .build) ?? true
-        maintenance = try c.decodeIfPresent(Bool.self, forKey: .maintenance) ?? true
-        maxDepth = try c.decodeIfPresent(Int.self, forKey: .maxDepth) ?? 3
-        beam = try c.decodeIfPresent(Int.self, forKey: .beam) ?? 5
-        activationFloor = try c.decodeIfPresent(Double.self, forKey: .activationFloor) ?? 0.15
-        archiveDays = try c.decodeIfPresent(Int.self, forKey: .archiveDays) ?? 180
-        trashDays = try c.decodeIfPresent(Int.self, forKey: .trashDays) ?? 30
-        llmPairs = try c.decodeIfPresent(Int.self, forKey: .llmPairs) ?? 100
-        reviewConcurrency = try c.decodeIfPresent(Int.self, forKey: .reviewConcurrency) ?? 1
-        orphanSweep = try c.decodeIfPresent(Int.self, forKey: .orphanSweep) ?? 200
-        orphanLlmPairs = try c.decodeIfPresent(Int.self, forKey: .orphanLlmPairs) ?? 40
+        enabled = decodeOr(c, .enabled, true)
+        build = decodeOr(c, .build, true)
+        maintenance = decodeOr(c, .maintenance, true)
+        maxDepth = decodeOr(c, .maxDepth, 3)
+        beam = decodeOr(c, .beam, 5)
+        activationFloor = decodeOr(c, .activationFloor, 0.15)
+        archiveDays = decodeOr(c, .archiveDays, 180)
+        trashDays = decodeOr(c, .trashDays, 30)
+        llmPairs = decodeOr(c, .llmPairs, 100)
+        reviewConcurrency = decodeOr(c, .reviewConcurrency, 1)
+        orphanSweep = decodeOr(c, .orphanSweep, 200)
+        orphanLlmPairs = decodeOr(c, .orphanLlmPairs, 40)
     }
 }
 
@@ -374,19 +402,19 @@ public enum ProxyAPIFormat: String, Codable {
 /// offers (an exact match on body.model routes to this provider).
 public struct ProviderConfig: Codable {
     var name: String = ""
-    var url: String = "" // Upstream API address (the provider's own format endpoint)
-    var apiFormat: ProxyAPIFormat = .anthropic // anthropic | openai
-    var apiKey: String = "" // Provider key substituted when forwarding; if empty, pass through the client key
+    var url: String = ""  // Upstream API address (the provider's own format endpoint)
+    var apiFormat: ProxyAPIFormat = .anthropic  // anthropic | openai
+    var apiKey: String = ""  // Provider key substituted when forwarding; if empty, pass through the client key
     var models: [String] = []
 
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
-        apiFormat = (try? c.decode(ProxyAPIFormat.self, forKey: .apiFormat)) ?? .anthropic
-        apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
-        models = try c.decodeIfPresent([String].self, forKey: .models) ?? []
+        name = decodeOr(c, .name, "")
+        url = decodeOr(c, .url, "")
+        apiFormat = decodeOr(c, .apiFormat, ProxyAPIFormat.anthropic)
+        apiKey = decodeOr(c, .apiKey, "")
+        models = decodeOr(c, .models, [String]())
     }
 }
 
@@ -413,24 +441,22 @@ public struct ModelProxyConfig: Codable {
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
-        url = try c.decodeIfPresent(String.self, forKey: .url) ?? ""
-        port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 0
-        providers = try c.decodeIfPresent([ProviderConfig].self, forKey: .providers) ?? []
-        maxRestarts = try c.decodeIfPresent(Int.self, forKey: .maxRestarts) ?? 3
-        restartDelayMs = try c.decodeIfPresent(Int.self, forKey: .restartDelayMs) ?? 2000
-        toolOutputDedup = decodeAny(
-            decoder, Bool.self, keys: ["toolOutputDedup", "skillDedupEnabled"],
-        ) ?? true
-        responseAnnotationEnabled = try c.decodeIfPresent(
-            Bool.self, forKey: .responseAnnotationEnabled,
-        ) ?? true
-        contextWarnTokens = try c.decodeIfPresent(
-            Int.self, forKey: .contextWarnTokens,
-        ) ?? 300_000
-        outputFilter = decodeAny(
-            decoder, OutputFilterConfig.self, keys: ["outputFilter", "output_filter"],
-        ) ?? OutputFilterConfig()
+        enabled = decodeOr(c, .enabled, false)
+        url = decodeOr(c, .url, "")
+        port = decodeOr(c, .port, 0)
+        providers = decodeOr(c, .providers, [ProviderConfig]())
+        maxRestarts = decodeOr(c, .maxRestarts, 3)
+        restartDelayMs = decodeOr(c, .restartDelayMs, 2000)
+        toolOutputDedup =
+            decodeAny(
+                decoder, Bool.self, keys: ["toolOutputDedup", "skillDedupEnabled"],
+            ) ?? true
+        responseAnnotationEnabled = decodeOr(c, .responseAnnotationEnabled, true)
+        contextWarnTokens = decodeOr(c, .contextWarnTokens, 300_000)
+        outputFilter =
+            decodeAny(
+                decoder, OutputFilterConfig.self, keys: ["outputFilter", "output_filter"],
+            ) ?? OutputFilterConfig()
         clientAccel = decodeAny(
             decoder, ClientAccelConfig.self, keys: ["clientAccel", "client_accel"],
         )
@@ -531,7 +557,7 @@ public struct ClientTextConfig: Codable {
 /// with no templatable noise to rule-ify; hardcoding rules would only manufacture deletion risk out of thin air.
 public struct OutputFilterConfig: Codable {
     var enabled: Bool = true
-    var maxBytes: Int = 8000
+    var maxBytes: Int = 12000
     var formatCompress: Bool = true
     /// Fold consecutive repeated lines. **Not lossless** (the line count changes), hence off by default.
     var foldRepeatedLines: Bool = false
@@ -543,7 +569,7 @@ public struct OutputFilterConfig: Codable {
     public init() {}
     public init(from decoder: Decoder) throws {
         enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
-        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 8000
+        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 12000
         formatCompress = decodeAny(
             decoder, Bool.self, keys: ["formatCompress", "format_compress"],
         ) ?? true
@@ -618,6 +644,12 @@ private struct AnyKey: CodingKey {
     }
 }
 
+private func decodeOr<T: Decodable, K: CodingKey>(
+    _ container: KeyedDecodingContainer<K>, _ key: K, _ fallback: T,
+) -> T {
+    (try? container.decodeIfPresent(T.self, forKey: key)) ?? fallback
+}
+
 private func decodeAny<T: Decodable>(
     _ decoder: Decoder, _: T.Type, keys: [String],
 ) -> T? {
@@ -677,12 +709,12 @@ public struct TranslationConfig: Codable {
 // MARK: - Stage
 
 public struct StageConfig: Codable {
-    var moveOnDragOut: Bool = false
+    var moveOnDragOut: Bool = true
 
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        moveOnDragOut = try c.decodeIfPresent(Bool.self, forKey: .moveOnDragOut) ?? false
+        moveOnDragOut = decodeOr(c, .moveOnDragOut, true)
     }
 }
 
@@ -718,8 +750,8 @@ public struct RSSDailyConfig: Codable {
     var maxDigestLinks: Int = 10
     var fetchTimeout: Int = 20
     var llmTimeout: Int = 120
+    var filterTypes: [String] = []
     var quality: RSSQualityConfig = .init()
-    var clash: RSSClashConfig = .init()
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -737,13 +769,12 @@ public struct RSSDailyConfig: Codable {
         maxDigestLinks = try c.decodeIfPresent(Int.self, forKey: .maxDigestLinks) ?? 10
         fetchTimeout = try c.decodeIfPresent(Int.self, forKey: .fetchTimeout) ?? 20
         llmTimeout = try c.decodeIfPresent(Int.self, forKey: .llmTimeout) ?? 120
+        filterTypes = try c.decodeIfPresent([String].self, forKey: .filterTypes) ?? []
         quality = try c.decodeIfPresent(RSSQualityConfig.self, forKey: .quality) ?? .init()
-        clash = try c.decodeIfPresent(RSSClashConfig.self, forKey: .clash) ?? .init()
     }
 }
 
 public struct RSSQualityConfig: Codable {
-    var mode: String = "off"
     var profile: String = "default"
     var threshold: Int = 60
     var maxChars: Int = 12000
@@ -755,7 +786,6 @@ public struct RSSQualityConfig: Codable {
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "off"
         profile = try c.decodeIfPresent(String.self, forKey: .profile) ?? "default"
         threshold = try c.decodeIfPresent(Int.self, forKey: .threshold) ?? 60
         maxChars = try c.decodeIfPresent(Int.self, forKey: .maxChars) ?? 12000
@@ -763,21 +793,6 @@ public struct RSSQualityConfig: Codable {
         batchSize = try c.decodeIfPresent(Int.self, forKey: .batchSize) ?? 20
         maxItems = try c.decodeIfPresent(Int.self, forKey: .maxItems) ?? 100
         onError = try c.decodeIfPresent(String.self, forKey: .onError) ?? "keep"
-    }
-}
-
-/// 可选：日报期间切换 Clash 代理组，结束后恢复原选择。
-public struct RSSClashConfig: Codable {
-    var enabled: Bool = false
-    var group: String = ""
-    var target: String = ""
-
-    public init() {}
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
-        group = try c.decodeIfPresent(String.self, forKey: .group) ?? ""
-        target = try c.decodeIfPresent(String.self, forKey: .target) ?? ""
     }
 }
 
@@ -940,6 +955,30 @@ public enum TaskExecConfig: Codable {
         }
 
         return ProcessConfig(task: task, outputPipe: outPipe, errorPipe: errPipe)
+    }
+
+    var typeName: String {
+        switch self {
+        case .sh: "sh"
+        case .js: "js"
+        case .shortcuts: "shortcuts"
+        case .py: "py"
+        }
+    }
+
+    var commandText: String {
+        switch self {
+        case .sh(let v), .js(let v), .shortcuts(let v), .py(let v): v
+        }
+    }
+
+    static func make(type: String, command: String) -> TaskExecConfig {
+        switch type {
+        case "js": .js(command)
+        case "shortcuts": .shortcuts(command)
+        case "py": .py(command)
+        default: .sh(command)
+        }
     }
 
     /// Auto-infer the execution type from a string

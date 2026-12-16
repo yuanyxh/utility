@@ -78,17 +78,38 @@ public final class ConfigManager {
         try content.write(to: file, atomically: true, encoding: .utf8)
     }
 
-    /// Keys such as `search` have no Swift model but still belong to the host config.
-    /// Top-level only: nested drift is out of scope for the settings window.
+    /// Keys not modeled by Swift stay in the file, at any nesting depth.
+    /// Editable maps are excluded so removing an entry there is persisted.
+    private static let dynamicMapPaths: Set<String> = [
+        "mcp.synonyms", "mcp.toolDefaults", "prompts.templates",
+    ]
+
+    static func mergeUnknownKeys(
+        _ updated: [String: Any], original: [String: Any], path: String,
+    ) -> [String: Any] {
+        if dynamicMapPaths.contains(path) { return updated }
+        var result = updated
+        for (key, value) in original where result[key] == nil {
+            result[key] = value
+        }
+        for (key, value) in updated {
+            let childPath = path.isEmpty ? key : "\(path).\(key)"
+            if dynamicMapPaths.contains(childPath) { continue }
+            guard let updatedMap = value as? [String: Any],
+                let originalMap = original[key] as? [String: Any]
+            else { continue }
+            result[key] = mergeUnknownKeys(updatedMap, original: originalMap, path: childPath)
+        }
+        return result
+    }
+
     private func mergedWithUnknownKeys(_ encoded: String) throws -> String {
         guard let originalText = try? String(contentsOf: configFile, encoding: .utf8),
             let original = (try? Yams.load(yaml: originalText)) as? [String: Any],
-            var updated = (try? Yams.load(yaml: encoded)) as? [String: Any]
+            let updated = (try? Yams.load(yaml: encoded)) as? [String: Any]
         else { return encoded }
-        for (key, value) in original where updated[key] == nil {
-            updated[key] = value
-        }
-        return try Yams.dump(object: updated, allowUnicode: true, sortKeys: true)
+        let merged = Self.mergeUnknownKeys(updated, original: original, path: "")
+        return try Yams.dump(object: merged, allowUnicode: true, sortKeys: true)
     }
 
     /// Fills keys present in the template but missing from `original`.

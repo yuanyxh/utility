@@ -51,13 +51,15 @@ final class SettingsModel: ObservableObject {
     }
 
     func save() {
-        let errors = validate()
+        var candidate = config
+        Self.clean(&candidate)
+        let errors = validate(candidate)
         guard errors.isEmpty else {
             status = .failed(errors.joined(separator: "\n"))
             return
         }
         do {
-            try ConfigManager.shared.apply(config)
+            try ConfigManager.shared.apply(candidate)
             config = ConfigManager.shared.config
             status = .saved
         } catch let error as ConfigApplyError {
@@ -67,7 +69,67 @@ final class SettingsModel: ObservableObject {
         }
     }
 
+    /// Binding into the optional `mcp` section; editing materializes defaults only then.
+    func mcpBinding<T>(_ keyPath: WritableKeyPath<MCPConfig, T>) -> Binding<T> {
+        Binding(
+            get: { (self.config.mcp ?? MCPConfig())[keyPath: keyPath] },
+            set: { value in
+                var mcp = self.config.mcp ?? MCPConfig()
+                mcp[keyPath: keyPath] = value
+                self.config.mcp = mcp
+            },
+        )
+    }
+
+    /// Binding into the optional `modelProxy` section.
+    func proxyBinding<T>(_ keyPath: WritableKeyPath<ModelProxyConfig, T>) -> Binding<T> {
+        Binding(
+            get: { (self.config.modelProxy ?? ModelProxyConfig())[keyPath: keyPath] },
+            set: { value in
+                var proxy = self.config.modelProxy ?? ModelProxyConfig()
+                proxy[keyPath: keyPath] = value
+                self.config.modelProxy = proxy
+            },
+        )
+    }
+
+    /// Binding into the optional `modelProxy.clientAccel` section.
+    func proxyClientAccelBinding<T>(
+        _ keyPath: WritableKeyPath<ClientAccelConfig, T>,
+    ) -> Binding<T> {
+        Binding(
+            get: { (self.config.modelProxy?.clientAccel ?? ClientAccelConfig())[keyPath: keyPath] },
+            set: { value in
+                var proxy = self.config.modelProxy ?? ModelProxyConfig()
+                var accel = proxy.clientAccel ?? ClientAccelConfig()
+                accel[keyPath: keyPath] = value
+                proxy.clientAccel = accel
+                self.config.modelProxy = proxy
+            },
+        )
+    }
+
+    /// Binding into the optional `modelProxy.clientText` section.
+    func proxyClientTextBinding<T>(
+        _ keyPath: WritableKeyPath<ClientTextConfig, T>,
+    ) -> Binding<T> {
+        Binding(
+            get: { (self.config.modelProxy?.clientText ?? ClientTextConfig())[keyPath: keyPath] },
+            set: { value in
+                var proxy = self.config.modelProxy ?? ModelProxyConfig()
+                var text = proxy.clientText ?? ClientTextConfig()
+                text[keyPath: keyPath] = value
+                proxy.clientText = text
+                self.config.modelProxy = proxy
+            },
+        )
+    }
+
     func validate() -> [String] {
+        validate(config)
+    }
+
+    func validate(_ config: AppConfig) -> [String] {
         var errors: [String] = []
 
         func range(_ field: String, _ value: Double, _ low: Double, _ high: Double) {
@@ -82,9 +144,35 @@ final class SettingsModel: ObservableObject {
                 errors.append(L10n.Settings.errorNegative(field: field))
             }
         }
+        func nonNegative(_ field: String, _ value: Int) {
+            nonNegative(field, Double(value))
+        }
+        func positive(_ field: String, _ value: Double) {
+            if value <= 0 {
+                errors.append(L10n.Settings.errorPositive(field: field))
+            }
+        }
+        func port(_ field: String, _ value: Int) {
+            if value < 0 || value > 65535 {
+                errors.append(
+                    L10n.Settings.errorOutOfRange(field: field, min: "0", max: "65535"))
+            }
+        }
+        func required(_ field: String, _ value: String) {
+            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                errors.append(L10n.Settings.errorEmpty(field: field))
+            }
+        }
         func hotkey(_ field: String, _ value: String) {
             if !HotkeyManager.isValid(value) {
                 errors.append(L10n.Settings.errorHotkeyInvalid(field: field))
+            }
+        }
+        func cron(_ field: String, _ value: String) {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            if !TaskScheduler.isValidCron(trimmed) {
+                errors.append(L10n.Settings.errorCronInvalid(field: field))
             }
         }
 
@@ -97,8 +185,192 @@ final class SettingsModel: ObservableObject {
         hotkey(L10n.Settings.fieldClipboardHotkey, config.clipboard.hotkey)
         hotkey(L10n.Settings.fieldTranslationHotkey, config.translation.hotkey)
         hotkey(L10n.Settings.fieldTranslationHotkeyOcr, config.translation.hotkeyOCR)
+        hotkey(L10n.Settings.fieldTerminalHotkey, config.terminal.hotkey)
+
+        nonNegative(L10n.Settings.fieldLogMaxSize, config.general.logMaxSize)
+        nonNegative(L10n.Settings.fieldLogBackupCount, config.general.logBackupCount)
+        nonNegative(L10n.Settings.fieldHttpRetryCount, config.general.httpRetryCount)
+        cron(L10n.Settings.fieldRssDailyCron, config.rss.daily.cron)
+        nonNegative(L10n.Settings.fieldTerminalMaxSessions, config.terminal.maxSessions)
+
+        positive(L10n.Settings.fieldSearchTimeout, config.search.runtime.timeoutSeconds)
+        range(
+            L10n.Settings.fieldSearchConcurrency,
+            Double(config.search.runtime.concurrency), 1, 8,
+        )
+
+        nonNegative(L10n.Settings.fieldRssMaxConcurrency, config.rss.daily.maxConcurrency)
+        nonNegative(L10n.Settings.fieldRssArticleMaxChars, config.rss.daily.articleMaxChars)
+        nonNegative(L10n.Settings.fieldRssPreviewChars, config.rss.daily.previewChars)
+        nonNegative(L10n.Settings.fieldRssFilterBatch, config.rss.daily.filterBatch)
+        nonNegative(L10n.Settings.fieldRssSummaryBatch, config.rss.daily.summaryBatch)
+        nonNegative(L10n.Settings.fieldRssMaxDigestLinks, config.rss.daily.maxDigestLinks)
+        nonNegative(L10n.Settings.fieldRssFetchTimeout, config.rss.daily.fetchTimeout)
+        nonNegative(L10n.Settings.fieldRssLlmTimeout, config.rss.daily.llmTimeout)
+        range(
+            L10n.Settings.fieldRssQualityThreshold,
+            Double(config.rss.daily.quality.threshold), 0, 100,
+        )
+        nonNegative(L10n.Settings.fieldRssQualityMaxChars, config.rss.daily.quality.maxChars)
+        nonNegative(L10n.Settings.fieldRssQualityTimeout, config.rss.daily.quality.timeout)
+        nonNegative(L10n.Settings.fieldRssQualityBatchSize, config.rss.daily.quality.batchSize)
+        nonNegative(L10n.Settings.fieldRssQualityMaxItems, config.rss.daily.quality.maxItems)
+
+        for (index, feed) in config.rss.feeds.enumerated() {
+            required(
+                L10n.Settings.errorItemField(
+                    field: L10n.Settings.fieldFeedName, index: index + 1,
+                ), feed.name)
+            required(
+                L10n.Settings.errorItemField(
+                    field: L10n.Settings.fieldFeedURL, index: index + 1,
+                ), feed.url)
+        }
+
+        var taskNames = Set<String>()
+        for (index, task) in config.tasks.enumerated() {
+            let item = { (field: String) in
+                L10n.Settings.errorItemField(field: field, index: index + 1)
+            }
+            let name = task.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.isEmpty {
+                errors.append(L10n.Settings.errorEmpty(field: item(L10n.Settings.fieldTaskName)))
+            } else if !taskNames.insert(name).inserted {
+                errors.append(
+                    L10n.Settings.errorDuplicate(
+                        field: L10n.Settings.fieldTaskName, value: name,
+                    ))
+            }
+            if task.mode == .cron {
+                let trigger = task.trigger.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trigger.isEmpty {
+                    errors.append(
+                        L10n.Settings.errorEmpty(field: item(L10n.Settings.fieldTaskTrigger)))
+                } else if !TaskScheduler.isValidCron(trigger) {
+                    errors.append(
+                        L10n.Settings.errorCronInvalid(
+                            field: item(L10n.Settings.fieldTaskTrigger)))
+                }
+            }
+            required(
+                item(L10n.Settings.fieldTaskExecCommand),
+                task.exec.commandText,
+            )
+        }
+
+        if let mcp = config.mcp {
+            port(L10n.Settings.fieldMcpPort, mcp.port)
+            nonNegative(L10n.Settings.fieldMcpEmbedderIdleUnload, mcp.embedderIdleUnloadSeconds)
+            nonNegative(L10n.Settings.fieldMcpHotRetentionDays, mcp.hotRetentionDays)
+            nonNegative(L10n.Settings.fieldMcpArchiveDays, mcp.archiveDays)
+            range(
+                L10n.Settings.fieldMcpProtectImportance,
+                Double(mcp.memoryProtectImportance), 0, 10,
+            )
+            nonNegative(L10n.Settings.fieldMcpMaxContentChars, mcp.memoryMaxContentChars)
+            nonNegative(L10n.Settings.fieldMcpMaxSummaries, mcp.memoryMaxSummaries)
+            nonNegative(
+                L10n.Settings.fieldMcpMaxSummariesPerEpisode,
+                mcp.memoryMaxSummariesPerEpisode,
+            )
+            range(L10n.Settings.fieldMcpRankRecency, mcp.rankSignalRecency, 0, 1)
+            range(L10n.Settings.fieldMcpRankAccess, mcp.rankSignalAccess, 0, 1)
+            range(L10n.Settings.fieldMcpRankQuality, mcp.rankSignalQuality, 0, 1)
+            range(L10n.Settings.fieldNeuronMaxDepth, Double(mcp.neuron.maxDepth), 1, 5)
+            range(L10n.Settings.fieldNeuronBeam, Double(mcp.neuron.beam), 1, 20)
+            range(L10n.Settings.fieldNeuronActivationFloor, mcp.neuron.activationFloor, 0, 1)
+            nonNegative(L10n.Settings.fieldNeuronArchiveDays, mcp.neuron.archiveDays)
+            nonNegative(L10n.Settings.fieldNeuronTrashDays, mcp.neuron.trashDays)
+            nonNegative(L10n.Settings.fieldNeuronLlmPairs, mcp.neuron.llmPairs)
+            range(
+                L10n.Settings.fieldNeuronReviewConcurrency,
+                Double(mcp.neuron.reviewConcurrency), 1, 32,
+            )
+            nonNegative(L10n.Settings.fieldNeuronOrphanSweep, mcp.neuron.orphanSweep)
+            nonNegative(L10n.Settings.fieldNeuronOrphanLlmPairs, mcp.neuron.orphanLlmPairs)
+            range(L10n.Settings.fieldBrainSparseFloor, mcp.brain.sparseFloor, 0, 1)
+            range(L10n.Settings.fieldMcpSummaryHour, Double(mcp.summaryHour), 0, 23)
+            nonNegative(L10n.Settings.fieldMcpMaxRestarts, mcp.maxRestarts)
+            nonNegative(L10n.Settings.fieldMcpRestartDelay, mcp.restartDelayMs)
+        }
+
+        if let proxy = config.modelProxy {
+            port(L10n.Settings.fieldModelProxyPort, proxy.port)
+            nonNegative(L10n.Settings.fieldProxyMaxRestarts, proxy.maxRestarts)
+            nonNegative(L10n.Settings.fieldProxyRestartDelay, proxy.restartDelayMs)
+            nonNegative(L10n.Settings.fieldProxyContextWarnTokens, proxy.contextWarnTokens)
+            nonNegative(L10n.Settings.fieldOutputFilterMaxBytes, proxy.outputFilter.maxBytes)
+            for (index, rule) in proxy.outputFilter.rules.enumerated() {
+                let item = { (field: String) in
+                    L10n.Settings.errorItemField(field: field, index: index + 1)
+                }
+                required(item(L10n.Settings.fieldRuleCommand), rule.command)
+                nonNegative(item(L10n.Settings.fieldRuleMaxBytes), rule.maxBytes)
+            }
+            for (index, provider) in proxy.providers.enumerated() {
+                required(
+                    L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldProviderName, index: index + 1,
+                    ), provider.name)
+                required(
+                    L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldProviderURL, index: index + 1,
+                    ), provider.url)
+            }
+            for (index, client) in (proxy.clientAccel?.clients ?? []).enumerated() {
+                required(
+                    L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldClientName, index: index + 1,
+                    ), client.name)
+            }
+        }
 
         return errors
+    }
+
+    /// Drops blank rows added by list editors before validating and saving.
+    static func clean(_ config: inout AppConfig) {
+        config.clipboard.excludeApps.removeAll(where: Self.isBlank)
+        config.graph.languages.removeAll(where: Self.isBlank)
+        config.rss.daily.filterTypes.removeAll(where: Self.isBlank)
+        for index in config.rss.feeds.indices {
+            config.rss.feeds[index].tags.removeAll(where: Self.isBlank)
+        }
+        if var mcp = config.mcp {
+            mcp.noteExcludeDirs.removeAll(where: Self.isBlank)
+            mcp.noteExtensions.removeAll(where: Self.isBlank)
+            mcp.excludeTags.removeAll(where: Self.isBlank)
+            config.mcp = mcp
+        }
+        if var proxy = config.modelProxy {
+            proxy.outputFilter.bypassTools.removeAll(where: Self.isBlank)
+            proxy.outputFilter.shellTools.removeAll(where: Self.isBlank)
+            for index in proxy.outputFilter.rules.indices {
+                proxy.outputFilter.rules[index].dropLines.removeAll(where: Self.isBlank)
+                proxy.outputFilter.rules[index].keepLines.removeAll(where: Self.isBlank)
+            }
+            for index in proxy.providers.indices {
+                proxy.providers[index].models.removeAll(where: Self.isBlank)
+            }
+            if var accel = proxy.clientAccel {
+                for index in accel.clients.indices {
+                    accel.clients[index].userAgentContains.removeAll(where: Self.isBlank)
+                    accel.clients[index].headerPresent.removeAll(where: Self.isBlank)
+                }
+                proxy.clientAccel = accel
+            }
+            if var text = proxy.clientText {
+                text.continuationPrefixes.removeAll(where: Self.isBlank)
+                text.summaryPrefixes.removeAll(where: Self.isBlank)
+                text.injectedTags.removeAll(where: Self.isBlank)
+                proxy.clientText = text
+            }
+            config.modelProxy = proxy
+        }
+    }
+
+    private static func isBlank(_ value: String) -> Bool {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private static func number(_ value: Double) -> String {

@@ -14,10 +14,10 @@ final class ConfigDefaultsTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("config-quality-\(UUID().uuidString)", isDirectory: true)
         let config = ConfigManager.readConfigOrDefault(in: directory)
-        XCTAssertEqual(config.rss.daily.quality.mode, "off")
         XCTAssertEqual(config.rss.daily.quality.profile, "default")
         XCTAssertEqual(config.rss.daily.quality.threshold, 60)
         XCTAssertEqual(config.rss.daily.quality.onError, "keep")
+        XCTAssertTrue(config.rss.daily.filterTypes.isEmpty)
     }
 
     func testBrainConfigDefaultsAndOverrides() throws {

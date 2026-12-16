@@ -222,6 +222,8 @@ struct QualityScoreResult: Decodable {
     let dimensions: [QualityDimensionScore]?
     let reasons: [String]?
     let signals: [String]?
+    let category: String?
+    let types: [String]?
     let engine: String?
     let degraded: Bool?
     let truncated: Bool?
@@ -232,7 +234,8 @@ struct QualityScoreResult: Decodable {
     let traceId: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, ok, score, dimensions, reasons, signals, engine, degraded, truncated, cached, chars
+        case id, ok, score, dimensions, reasons, signals, category, types, engine, degraded, truncated,
+            cached, chars
         case errorCode = "error_code"
         case elapsedMs = "elapsed_ms"
         case traceId = "trace_id"

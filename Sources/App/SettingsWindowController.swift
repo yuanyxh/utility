@@ -10,13 +10,13 @@ final class SettingsWindowController: NSWindowController {
 
     private init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 1040, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false,
         )
         window.title = L10n.Settings.title
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 620, height: 460)
+        window.minSize = NSSize(width: 860, height: 560)
         window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
 
         super.init(window: window)

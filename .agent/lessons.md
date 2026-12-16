@@ -114,3 +114,11 @@ GUI 冒烟必须用 `CFFIXED_USER_HOME`，并用 `TMUX_TMPDIR` 隔离 socket；�
 temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样本 3/3 原样）。
 开启 `thinking: enabled` + `reasoning_effort: low` 后同一批样本 0/3 原样；提示词负责方向判据，兜底只重试一次。
 
+
+## 设置界面覆盖配置要防静默丢数据（2026-12-16）
+
+配置模型新增字段或保存整份 YAML 时，先核对三类丢失路径：未建模但模板存在的键（`search.runtime`、
+`excludeTags` 曾未解码/未建模）、可选段解码失败回退默认值覆盖原文件、未知嵌套键被顶层合并丢弃。
+解决：设置路径清单与 `default-config.yaml` 叶子键做覆盖断言；可选段用容错 `decodeOr` 且默认值与模板对齐；
+未知键深合并时排除可在 UI 删除的动态映射（`synonyms`/`toolDefaults`/`prompts.templates`）；
+隔离验证落在临时 `HOME` + `CFFIXED_USER_HOME`，并先断言与账户 HOME 不同。

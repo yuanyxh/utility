@@ -37,6 +37,7 @@
 11. **用户修正优先**：记忆内容不得覆盖用户后续修正；冲突时立即停止并确认。
 12. **阶段自检**：阶段完成不重复执行；阶段失败先排查原因再重试，禁止无排查直接重试。
 <!-- core:end -->
+- **配置同步**：新增或修改配置键必须同步可视化设置（`SettingsCatalog` + 对应视图 + i18n）与文档契约（默认模板、`README` 双语、`.claude/CLAUDE.md`、`AGENTS.md`、`config.md`），并跑 `scripts/run-tests.sh` 与 `scripts/e2e-settings.sh`。
 
 ## 加载策略
 
@@ -114,6 +115,7 @@
 | 示例一致性 | `python3 scripts/check-examples-parity.py` |
 | 入口契约 | `python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json` |
 | 隔离 E2E | `bash scripts/e2e-isolated.sh`（临时 HOME，不碰真实配置与运行中实例） |
+| 设置隔离 E2E | `bash scripts/e2e-settings.sh`（临时 HOME 跑 `settings-check` 覆盖与保存往返） |
 | 打包 | `SIGNING_IDENTITY=<sha1> bash scripts/package-utility.sh` |
 | 基座校验 | `bash ../agent-vibe/scripts/verify-instantiation.sh .` |
 

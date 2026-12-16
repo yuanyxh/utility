@@ -64,6 +64,10 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - Python 侧语言包由 agent-gateway 自持（`src/agent_gateway/locales/*.json`），本仓不生成、不校验
 - MCP 服务必须 `json_response=False`（SSE）；JSON 单响应没有 sink，会静默丢弃 `notifications/progress`，详见 `mcp-server.md`
 
+### 配置与设置
+- 新增或修改配置键必须在同一次改动中同步：`default-config.yaml` → `ConfigTypes` 模型与解码 → `SettingsCatalog` + `Sources/App/Settings/` 表单与 i18n → `README.md`/`README.zh.md` 配置表 → `AGENTS.md`、`.claude/CLAUDE.md`、`.claude/docs/architecture/config.md` 契约；漏同步会触发 `SettingsModelTests` 与 `settings-check --coverage` 失败，详见 `.claude/rules/config-settings-sync.md`
+- 验证配置改动必须跑 `bash scripts/run-tests.sh` 与 `bash scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）
+
 ### 符号提取（Scanner）
 - 旧的 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，**禁止重新引入**；项目索引只有 `graph.sqlite`，见 `project-graph.md`
 

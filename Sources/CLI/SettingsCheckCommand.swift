@@ -1,0 +1,462 @@
+import AppKit
+import ArgumentParser
+import Foundation
+import SwiftUI
+import Yams
+
+/// `utility settings-check [--coverage] [--roundtrip]`
+struct SettingsCheckCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "settings-check",
+        abstract: L10n.CLI.settingsCheckAbstract,
+    )
+
+    @Flag(
+        name: .customLong("coverage"),
+        help: ArgumentHelp(L10n.CLI.settingsCheckCoverageHelp),
+    )
+    var coverage = false
+
+    @Flag(
+        name: .customLong("roundtrip"),
+        help: ArgumentHelp(L10n.CLI.settingsCheckRoundtripHelp),
+    )
+    var roundtrip = false
+
+    @Option(
+        name: .customLong("render"),
+        help: ArgumentHelp(L10n.CLI.settingsCheckRenderHelp),
+    )
+    var renderDir: String?
+
+    func run() throws {
+        guard coverage || roundtrip || renderDir != nil else { throw CleanExit.helpRequest() }
+        try MainActor.assumeIsolated {
+            if coverage { try runCoverage() }
+            if roundtrip { try runRoundtrip() }
+            if let renderDir { try runRender(to: URL(fileURLWithPath: renderDir)) }
+        }
+    }
+
+    @MainActor
+    private func runRender(to directory: URL) throws {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let model = SettingsModel(config: ConfigManager.shared.config)
+        var rendered = 0
+        for category in SettingsCategory.allCases {
+            let hosting = NSHostingView(
+                rootView: SettingsView(model: model, initialCategory: category)
+            )
+            let frame = NSRect(x: 0, y: 0, width: 1040, height: 720)
+            hosting.frame = frame
+            let window = NSWindow(
+                contentRect: frame,
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false,
+            )
+            window.contentView = hosting
+            window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+                throw ValidationError("cannot allocate bitmap for \(category.rawValue)")
+            }
+            hosting.cacheDisplay(in: hosting.bounds, to: rep)
+            guard let png = rep.representation(using: .png, properties: [:]) else {
+                throw ValidationError("cannot encode PNG for \(category.rawValue)")
+            }
+            let file = directory.appendingPathComponent("\(category.rawValue).png")
+            try png.write(to: file)
+            window.orderOut(nil)
+            rendered += 1
+        }
+        print("render: \(rendered) categories -> \(directory.path)")
+    }
+
+    @MainActor
+    private func runCoverage() throws {
+        guard let template = SettingsCatalog.bundledTemplate() else {
+            throw ValidationError("bundled default-config.yaml is missing")
+        }
+        let leaves = SettingsCatalog.leafPaths(of: template)
+        let missing = SettingsCatalog.missingPaths(leaves)
+        for path in missing { print("missing \(path)") }
+        print("coverage: \(leaves.count - missing.count)/\(leaves.count)")
+        guard missing.isEmpty else { throw ExitCode.failure }
+    }
+
+    static func isIsolatedHome(current: String, real: String) -> Bool {
+        URL(fileURLWithPath: current).standardizedFileURL.path
+            != URL(fileURLWithPath: real).standardizedFileURL.path
+    }
+
+    private static func assertIsolatedHome() throws {
+        guard let passwd = getpwuid(getuid()), let dir = passwd.pointee.pw_dir else {
+            throw ValidationError("cannot resolve the real home directory")
+        }
+        guard isIsolatedHome(current: NSHomeDirectory(), real: String(cString: dir)) else {
+            throw ValidationError(
+                "roundtrip requires an isolated HOME/CFFIXED_USER_HOME; refusing to touch the real config"
+            )
+        }
+    }
+
+    @MainActor
+    private func runRoundtrip() throws {
+        try Self.assertIsolatedHome()
+        let file = AppPaths.configFile
+        var root = try unwrapMap(
+            Yams.load(yaml: try String(contentsOf: file, encoding: .utf8))
+        )
+        var search = root["search"] as? [String: Any] ?? [:]
+        var runtime = search["runtime"] as? [String: Any] ?? [:]
+        runtime["legacyExtra"] = "keep"
+        search["runtime"] = runtime
+        root["search"] = search
+        var rss = root["rss"] as? [String: Any] ?? [:]
+        var daily = rss["daily"] as? [String: Any] ?? [:]
+        var quality = daily["quality"] as? [String: Any] ?? [:]
+        quality["mode"] = "replace"
+        quality["legacyExtra"] = "keep"
+        daily["quality"] = quality
+        rss["daily"] = daily
+        root["rss"] = rss
+        var mcp = root["mcp"] as? [String: Any] ?? [:]
+        mcp["synonyms"] = ["old": "gone"]
+        root["mcp"] = mcp
+        root["settingsCheckUnknown"] = ["keep": true]
+        let original = ConfigManager.decimalized(
+            try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
+        )
+        try original.write(to: file, atomically: true, encoding: .utf8)
+        try ConfigManager.shared.load()
+
+        let model = SettingsModel(config: ConfigManager.shared.config)
+        let expected = SettingsCheckSample.apply(to: model)
+        SettingsCheckSample.cleanRows(on: model)
+
+        let errors = model.validate()
+        guard errors.isEmpty else {
+            throw ValidationError("unexpected validation errors: \(errors.joined(separator: "; "))")
+        }
+        let expectedConfig = model.config
+        model.save()
+        guard model.status == .saved else {
+            throw ValidationError("save failed: \(model.status)")
+        }
+
+        let savedText = try String(contentsOf: file, encoding: .utf8)
+        let savedRoot = try unwrapMap(Yams.load(yaml: savedText))
+        let backup = file.appendingPathExtension("bak")
+        guard FileManager.default.fileExists(atPath: backup.path),
+            try String(contentsOf: backup, encoding: .utf8) == original
+        else {
+            throw ValidationError("backup file missing or does not match previous config")
+        }
+        guard
+            let savedUnknown = savedRoot["settingsCheckUnknown"] as? [String: Any],
+            savedUnknown["keep"] as? Bool == true,
+            let savedSearch = savedRoot["search"] as? [String: Any],
+            let savedRuntime = savedSearch["runtime"] as? [String: Any],
+            savedRuntime["legacyExtra"] as? String == "keep",
+            let savedRss = savedRoot["rss"] as? [String: Any],
+            let savedDaily = savedRss["daily"] as? [String: Any],
+            let savedQuality = savedDaily["quality"] as? [String: Any],
+            savedQuality["mode"] as? String == "replace",
+            savedQuality["legacyExtra"] as? String == "keep",
+            let savedMcp = savedRoot["mcp"] as? [String: Any],
+            let savedSynonyms = savedMcp["synonyms"] as? [String: Any],
+            savedSynonyms["old"] == nil,
+            savedSynonyms["部署"] as? String == "deploy"
+        else {
+            throw ValidationError("unknown keys were not preserved or map deletion was lost")
+        }
+        for path in SettingsCatalog.configPaths
+        where !SettingsCheckSample.hasPath(path, in: savedRoot) {
+            throw ValidationError("saved config lost key: \(path)")
+        }
+
+        let decoded = try YAMLDecoder().decode(AppConfig.self, from: Data(savedText.utf8))
+        try SettingsCheckSample.verify(decoded, expected: expected)
+        let expectedYAML = try YAMLEncoder().encode(expectedConfig)
+        let decodedYAML = try YAMLEncoder().encode(decoded)
+        guard expectedYAML == decodedYAML else {
+            throw ValidationError("persisted config differs from settings edits")
+        }
+
+        let gatewayFile = GatewayConfigWriter.fileURL
+        let gatewayText = try String(contentsOf: gatewayFile, encoding: .utf8)
+        let gateway = try unwrapMap(Yams.load(yaml: gatewayText))
+        guard let search = gateway["search"] as? [String: Any],
+            let runtime = search["runtime"] as? [String: Any],
+            (runtime["timeoutSeconds"] as? Double) == 9.5,
+            (runtime["parallel"] as? Bool) == true,
+            (runtime["concurrency"] as? Int) == 2,
+            runtime["legacyExtra"] as? String == "keep"
+        else {
+            throw ValidationError("search settings missing in agent-gateway.yaml")
+        }
+        guard let llm = gateway["llm"] as? [String: Any],
+            (llm["model"] as? String) == "test-model",
+            let server = gateway["server"] as? [String: Any],
+            let proxy = server["proxy"] as? [String: Any],
+            (proxy["enabled"] as? Bool) == true,
+            let memory = gateway["memory"] as? [String: Any],
+            let neuron = memory["neuron"] as? [String: Any],
+            (neuron["maxDepth"] as? Int) == 4
+        else {
+            throw ValidationError("mutated values missing in agent-gateway.yaml")
+        }
+
+        let beforeInvalid = savedText
+        model.config.clipboard.pollInterval = 99
+        model.save()
+        guard case .failed = model.status else {
+            throw ValidationError("invalid value was accepted")
+        }
+        guard try String(contentsOf: file, encoding: .utf8) == beforeInvalid else {
+            throw ValidationError("invalid save modified the config file")
+        }
+        print("roundtrip: ok")
+    }
+}
+
+/// Mutations across every config section used by the round-trip check.
+enum SettingsCheckSample {
+    struct Expected {
+        var appHideDock = true
+        var clipboardHotkey = "cmd+shift+v"
+        var searchTimeout = 9.5
+        var feedName = "check-feed"
+        var taskName = "settings-check"
+        var neuronDepth = 4
+        var providerName = "p1"
+        var qualityThreshold = 70
+    }
+
+    @MainActor
+    static func apply(to model: SettingsModel) -> Expected {
+        let expected = Expected()
+        model.config.app.hideDockIcon = expected.appHideDock
+        model.config.app.showTerminalOnLaunch = false
+        model.config.notifications.enabled = false
+        model.config.runtime.selfManaged = true
+        model.config.general.language = "zh"
+        model.config.general.proxyEnabled = true
+        model.config.general.logMaxSize = 2048
+        model.config.general.logBackupCount = 1
+        model.config.general.httpTimeout = 12.5
+        model.config.general.httpRetryCount = 2
+        model.config.ai.baseURL = "https://example.invalid/v1"
+        model.config.ai.apiKey = "test-key"
+        model.config.ai.model = "test-model"
+        model.config.ai.llmTimeout = 42
+        model.config.clipboard.maxDays = 4
+        model.config.clipboard.pollInterval = 0.5
+        model.config.clipboard.hotkey = expected.clipboardHotkey
+        model.config.clipboard.excludeApps = ["TestApp", ""]
+        model.config.translation.hotkey = "option+t"
+        model.config.translation.hotkeyOCR = "option+o"
+        model.config.translation.sourceLang = "zh"
+        model.config.translation.targetLang = "en"
+        model.config.translation.firstLang = "zh"
+        model.config.translation.secondLang = "en"
+        model.config.translation.prompt = "translate prompt"
+        model.config.stage.moveOnDragOut = true
+        model.config.terminal.enabled = true
+        model.config.terminal.hotkey = "option+space"
+        model.config.terminal.shell = "/bin/zsh"
+        model.config.terminal.workingDirectory = "/tmp"
+        model.config.terminal.fontSize = 14
+        model.config.terminal.maxSessions = 5
+        model.config.terminal.restoreSessions = false
+        model.config.terminal.alwaysOnTop = true
+        model.config.workspace.agentCli = "/bin/echo hi"
+        model.config.graph.enabled = false
+        model.config.graph.languages = ["swift", "python"]
+        model.config.search.runtime.timeoutSeconds = expected.searchTimeout
+        model.config.search.runtime.parallel = true
+        model.config.search.runtime.concurrency = 2
+
+        model.mcpBinding(\.enabled).wrappedValue = true
+        model.mcpBinding(\.port).wrappedValue = 19123
+        model.mcpBinding(\.qdrantPath).wrappedValue = "/tmp/qdrant"
+        model.mcpBinding(\.knowledgeBasePath).wrappedValue = "/tmp/notes"
+        model.mcpBinding(\.noteExcludeDirs).wrappedValue = ["Private", ""]
+        model.mcpBinding(\.noteExtensions).wrappedValue = ["md"]
+        model.mcpBinding(\.fastembedCacheDir).wrappedValue = "/tmp/fastembed"
+        model.mcpBinding(\.embedderModel).wrappedValue = "embed-model"
+        model.mcpBinding(\.embedderIdleUnloadSeconds).wrappedValue = 30
+        model.mcpBinding(\.hotRetentionDays).wrappedValue = 10
+        model.mcpBinding(\.archiveDays).wrappedValue = 5
+        model.mcpBinding(\.memoryProtectImportance).wrappedValue = 8
+        model.mcpBinding(\.memoryMaxContentChars).wrappedValue = 500
+        model.mcpBinding(\.memoryMaxSummaries).wrappedValue = 20
+        model.mcpBinding(\.memoryMaxSummariesPerEpisode).wrappedValue = 5
+        model.mcpBinding(\.rankSignalRecency).wrappedValue = 0.1
+        model.mcpBinding(\.rankSignalAccess).wrappedValue = 0.2
+        model.mcpBinding(\.rankSignalQuality).wrappedValue = 0.3
+        model.mcpBinding(\.neuron.enabled).wrappedValue = true
+        model.mcpBinding(\.neuron.build).wrappedValue = false
+        model.mcpBinding(\.neuron.maintenance).wrappedValue = false
+        model.mcpBinding(\.neuron.maxDepth).wrappedValue = expected.neuronDepth
+        model.mcpBinding(\.neuron.beam).wrappedValue = 8
+        model.mcpBinding(\.neuron.activationFloor).wrappedValue = 0.25
+        model.mcpBinding(\.neuron.archiveDays).wrappedValue = 30
+        model.mcpBinding(\.neuron.trashDays).wrappedValue = 10
+        model.mcpBinding(\.neuron.llmPairs).wrappedValue = 20
+        model.mcpBinding(\.neuron.reviewConcurrency).wrappedValue = 4
+        model.mcpBinding(\.neuron.orphanSweep).wrappedValue = 50
+        model.mcpBinding(\.neuron.orphanLlmPairs).wrappedValue = 10
+        model.mcpBinding(\.brain.pairMode).wrappedValue = "v2"
+        model.mcpBinding(\.brain.sparseFloor).wrappedValue = 0.2
+        model.mcpBinding(\.brain.attractor).wrappedValue = false
+        model.mcpBinding(\.brain.forgetting).wrappedValue = false
+        model.mcpBinding(\.brain.buffer).wrappedValue = false
+        model.mcpBinding(\.brain.replay).wrappedValue = false
+        model.mcpBinding(\.brain.semantic).wrappedValue = false
+        model.mcpBinding(\.summaryEnabled).wrappedValue = false
+        model.mcpBinding(\.summaryHour).wrappedValue = 6
+        model.mcpBinding(\.excludeTags).wrappedValue = ["consolidated", ""]
+        model.mcpBinding(\.synonyms).wrappedValue = ["部署": "deploy"]
+        model.mcpBinding(\.toolDefaults).wrappedValue = ["recall": ["limit": 3]]
+        model.mcpBinding(\.maxRestarts).wrappedValue = 2
+        model.mcpBinding(\.restartDelayMs).wrappedValue = 1000
+
+        model.proxyBinding(\.enabled).wrappedValue = true
+        model.proxyBinding(\.url).wrappedValue = "https://proxy.invalid"
+        model.proxyBinding(\.port).wrappedValue = 8614
+        model.proxyBinding(\.maxRestarts).wrappedValue = 2
+        model.proxyBinding(\.restartDelayMs).wrappedValue = 1500
+        model.proxyBinding(\.toolOutputDedup).wrappedValue = false
+        model.proxyBinding(\.responseAnnotationEnabled).wrappedValue = false
+        model.proxyBinding(\.contextWarnTokens).wrappedValue = 12345
+        model.proxyBinding(\.outputFilter.enabled).wrappedValue = false
+        model.proxyBinding(\.outputFilter.maxBytes).wrappedValue = 4096
+        model.proxyBinding(\.outputFilter.formatCompress).wrappedValue = false
+        model.proxyBinding(\.outputFilter.foldRepeatedLines).wrappedValue = true
+        model.proxyBinding(\.outputFilter.bypassTools).wrappedValue = ["Read", ""]
+        model.proxyBinding(\.outputFilter.shellTools).wrappedValue = ["Bash"]
+        var rule = OutputFilterRule()
+        rule.command = "npm"
+        rule.subcommand = "install"
+        rule.maxBytes = 2048
+        rule.dropLines = ["^npm warn", ""]
+        rule.keepLines = ["^ERR"]
+        model.proxyBinding(\.outputFilter.rules).wrappedValue = [rule]
+        var provider = ProviderConfig()
+        provider.name = expected.providerName
+        provider.url = "https://provider.invalid"
+        provider.apiFormat = .openai
+        provider.apiKey = "provider-key"
+        provider.models = ["m1", "m2", ""]
+        model.proxyBinding(\.providers).wrappedValue = [provider]
+        model.proxyClientAccelBinding(\.enabled).wrappedValue = false
+        var client = ClientMatcherConfig()
+        client.name = "test-client"
+        client.userAgentContains = ["test-agent"]
+        client.headerPresent = ["x-test-header"]
+        model.proxyClientAccelBinding(\.clients).wrappedValue = [client]
+        model.proxyClientTextBinding(\.continuationPrefixes).wrappedValue = ["Continue:", ""]
+        model.proxyClientTextBinding(\.summaryPrefixes).wrappedValue = ["Summary:"]
+        model.proxyClientTextBinding(\.injectedTags).wrappedValue = ["<tag>", ""]
+
+        model.config.rss.feeds = [
+            RSSFeedConfig(name: expected.feedName, url: "https://feed.invalid/rss", tags: ["tech", ""])
+        ]
+        model.config.rss.daily.enabled = true
+        model.config.rss.daily.cron = "0 11 * * *"
+        model.config.rss.daily.outputDir = "/tmp/rss"
+        model.config.rss.daily.markRead = false
+        model.config.rss.daily.maxConcurrency = 3
+        model.config.rss.daily.articleMaxChars = 5000
+        model.config.rss.daily.previewChars = 300
+        model.config.rss.daily.filterBatch = 10
+        model.config.rss.daily.summaryBatch = 2
+        model.config.rss.daily.maxAgeDays = 3
+        model.config.rss.daily.maxDigestLinks = 5
+        model.config.rss.daily.fetchTimeout = 10
+        model.config.rss.daily.llmTimeout = 60
+        model.config.rss.daily.filterTypes = ["news", ""]
+        model.config.rss.daily.quality.profile = "custom"
+        model.config.rss.daily.quality.threshold = expected.qualityThreshold
+        model.config.rss.daily.quality.maxChars = 8000
+        model.config.rss.daily.quality.timeout = 90
+        model.config.rss.daily.quality.batchSize = 10
+        model.config.rss.daily.quality.maxItems = 50
+        model.config.rss.daily.quality.onError = "filter"
+        model.config.tasks = [
+            TaskConfig(
+                name: expected.taskName,
+                trigger: "0 2 * * *",
+                exec: .sh("echo check"),
+                enabled: false,
+                mode: .cron,
+            )
+        ]
+        model.config.prompts.templates = ["translate": "translate {source}"]
+        return expected
+    }
+
+    @MainActor
+    static func cleanRows(on model: SettingsModel) {
+        SettingsModel.clean(&model.config)
+    }
+
+    static func hasPath(_ path: String, in root: Any) -> Bool {
+        containsPath(path.split(separator: ".").map(String.init), in: root)
+    }
+
+    private static func containsPath(_ parts: [String], in value: Any) -> Bool {
+        guard let first = parts.first else { return true }
+        if let map = value as? [String: Any] {
+            guard let next = map[first] else { return false }
+            return containsPath(Array(parts.dropFirst()), in: next)
+        }
+        if let list = value as? [Any] {
+            return !list.isEmpty && list.allSatisfy { containsPath(parts, in: $0) }
+        }
+        return false
+    }
+
+    static func verify(_ config: AppConfig, expected: Expected) throws {
+        guard config.app.hideDockIcon == expected.appHideDock,
+            config.clipboard.hotkey == expected.clipboardHotkey,
+            config.search.runtime.timeoutSeconds == expected.searchTimeout,
+            config.search.runtime.parallel == true,
+            config.search.runtime.concurrency == 2,
+            config.rss.feeds.count == 1,
+            config.rss.feeds.first?.name == expected.feedName,
+            config.rss.feeds.first?.tags == ["tech"],
+            config.tasks.count == 1,
+            config.tasks.first?.name == expected.taskName,
+            config.tasks.first?.exec.typeName == "sh",
+            config.mcp?.neuron.maxDepth == expected.neuronDepth,
+            config.mcp?.excludeTags == ["consolidated"],
+            config.mcp?.synonyms == ["部署": "deploy"],
+            config.mcp?.toolDefaults == ["recall": ["limit": 3]],
+            config.mcp?.noteExcludeDirs == ["Private"],
+            config.modelProxy?.providers.first?.name == expected.providerName,
+            config.modelProxy?.providers.first?.models == ["m1", "m2"],
+            config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],
+            config.modelProxy?.clientText?.injectedTags == ["<tag>"],
+            config.rss.daily.quality.threshold == expected.qualityThreshold,
+            config.rss.daily.quality.onError == "filter",
+            config.prompts.templates["translate"] == "translate {source}"
+        else {
+            throw ValidationError("persisted values do not match settings edits")
+        }
+    }
+}
+
+private func unwrapMap(_ value: Any?) throws -> [String: Any] {
+    guard let map = value as? [String: Any] else {
+        throw ValidationError("expected a YAML mapping")
+    }
+    return map
+}

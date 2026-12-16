@@ -179,6 +179,13 @@ public final class TaskScheduler {
 
     // MARK: - Cron logic
 
+    /// Shared with settings validation so unschedulable expressions are rejected.
+    static func isValidCron(_ expression: String) -> Bool {
+        let trimmed = expression.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return CronExpression(trimmed) != nil
+    }
+
     private struct CronExpression {
         let minutes: Set<Int>
         let hours: Set<Int>

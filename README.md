@@ -228,9 +228,9 @@ rss:
 
 **Built-in daily digest**
 
-With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → skip repeats → LLM pre-filter → body fetch (local → proxy → offscreen render fallback) → summary → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
+With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
 
-The digest has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL; already-archived and repeated links never appear in the output.
+The digest pipeline is: fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/quarter/YYYY-MM-DD.md`. It has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL only; already-archived and repeated links never appear in the output.
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -239,24 +239,22 @@ The digest has three sections: articles (title, keep reason, body preview in a `
 | `rss.daily.outputDir` | `""` | output root; empty = `$NOTES_DIR/RSS` |
 | `rss.daily.markRead` | `true` | mark processed items read after a successful write |
 | `rss.daily.maxConcurrency` | `4` | concurrent body fetches |
-| `rss.daily.articleMaxChars` | `12000` | per-article truncation |
+| `rss.daily.articleMaxChars` | `12000` | per-article body budget with staged degradation |
 | `rss.daily.previewChars` | `800` | characters of the body quoted in the digest |
-| `rss.daily.filterBatch` | `40` | entries per pre-filter call |
+| `rss.daily.filterBatch` | `40` | title translation batch size |
 | `rss.daily.summaryBatch` | `4` | articles per summary call |
 | `rss.daily.maxAgeDays` | `7` | only items published within N days; older newly fetched items are stored read; `0` disables |
 | `rss.daily.maxDigestLinks` | `10` | max external links expanded from a weekly digest |
 | `rss.daily.fetchTimeout` | `20` | per-page fetch timeout (seconds) |
 | `rss.daily.llmTimeout` | `120` | per LLM call timeout (seconds) |
-| `rss.daily.quality.mode` | `off` | `off` uses `rss_filter`; `replace` scores fetched bodies through gateway `/api/quality/score_batch` |
+| `rss.daily.filterTypes` | `[]` | content types to drop (keys or localized labels) |
 | `rss.daily.quality.profile` | `default` | gateway quality profile name |
-| `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item in `replace` mode |
+| `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item |
 | `rss.daily.quality.maxChars` | `12000` | characters of body sent for scoring |
 | `rss.daily.quality.timeout` | `180` | total scoring budget per digest (seconds) |
 | `rss.daily.quality.batchSize` | `20` | items per scoring request |
 | `rss.daily.quality.maxItems` | `100` | max items scored per digest; `0` = unlimited |
 | `rss.daily.quality.onError` | `keep` | missing/failed score policy: `keep` or `filter` |
-| `rss.daily.clash.enabled` | `false` | switch a Clash proxy group during fetching, then restore |
-| `rss.daily.clash.group` / `target` | `""` / `""` | your own Clash group and target node; both must be set or the switch is skipped |
 
 ### Scheduled tasks
 
@@ -677,7 +675,7 @@ Config lives in `~/.config/utility/config.yaml`, written with defaults on first 
 
 `utility config --migrate [--dry-run]` merges keys added by newer versions into the existing file, rewrites scientific-notation scalars (e.g. `3e-1`) as plain decimals, and keeps a `.bak` copy of the previous file before saving.
 
-**Settings → Open Config** edits it in place; `⌘↩` validates and saves (nothing is written when validation fails). **Reload** in the settings window rereads the file from disk and applies it at runtime. Changes to `mcp.*` or `modelProxy.*` need the matching service restarted from the menu bar.
+The settings window (`⌘,`) lists every config section in a sidebar — app, general, clipboard, translation, stage, terminal, project graph, web search, model proxy, MCP, RSS, scheduled tasks, prompt templates, and data/migration — covering all keys in `default-config.yaml`, with editable lists and maps for repeated or keyed entries. **Settings → Open Config** edits it in place; `⌘↩` validates and saves (nothing is written when validation fails). **Save** in the settings window validates, drops blank list rows, and writes `config.yaml.bak` before replacing the file. **Reload** rereads the file from disk and applies it at runtime. Changes to `mcp.*` or `modelProxy.*` need the matching service restarted from the menu bar.
 
 ### Global
 

@@ -221,7 +221,7 @@ rss:
 
 **内置日报**
 
-`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → 重复条目直接跳过 → LLM 初筛 → 正文抓取（本地 → 代理 → 离屏渲染兜底）→ 总结 → 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
+`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → URL 去重 → 确定性预分类与过滤类型筛选 → 正文抓取与预算降级（本地 → 代理 → 离屏渲染兜底）→ 质量评分 → 总结（失败保留正文预览）→ 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
 
 日报分三段：主条目（标题、保留理由、`markdown` 代码块包裹的正文摘录）、已过滤条目、失败条目；每段条目按 URL 去重，历史已收录与重复链接不进入输出。
 
@@ -232,24 +232,22 @@ rss:
 | `rss.daily.outputDir` | `""` | 输出根目录；空 = `$NOTES_DIR/RSS` |
 | `rss.daily.markRead` | `true` | 生成成功后把本次处理的条目标记已读 |
 | `rss.daily.maxConcurrency` | `4` | 正文并发抓取数 |
-| `rss.daily.articleMaxChars` | `12000` | 单篇正文截断长度 |
+| `rss.daily.articleMaxChars` | `12000` | 单篇正文预算，超出时按阶段降级 |
 | `rss.daily.previewChars` | `800` | 日报中每篇正文摘录的字符数 |
-| `rss.daily.filterBatch` | `40` | 初筛每批条数 |
+| `rss.daily.filterBatch` | `40` | 标题翻译每批条数 |
 | `rss.daily.summaryBatch` | `4` | 总结每批条数 |
 | `rss.daily.maxAgeDays` | `7` | 只处理最近 N 天发布的条目，抓取到的更早条目入库即标已读，`0` 表示不限 |
 | `rss.daily.maxDigestLinks` | `10` | 周刊最多拆解外链数 |
 | `rss.daily.fetchTimeout` | `20` | 单页抓取超时（秒） |
 | `rss.daily.llmTimeout` | `120` | 单次 LLM 调用超时（秒） |
-| `rss.daily.quality.mode` | `off` | `off` 走 `rss_filter`；`replace` 通过 gateway `/api/quality/score_batch` 为抓取正文评分 |
+| `rss.daily.filterTypes` | `[]` | 要过滤的内容类型（键名或中文标签） |
 | `rss.daily.quality.profile` | `default` | gateway 质量 profile 名称 |
-| `rss.daily.quality.threshold` | `60` | `replace` 模式保留条目的最低分（0-100） |
+| `rss.daily.quality.threshold` | `60` | 保留条目的最低分（0-100） |
 | `rss.daily.quality.maxChars` | `12000` | 送评分正文的截断字符数 |
 | `rss.daily.quality.timeout` | `180` | 单次日报评分总预算（秒） |
 | `rss.daily.quality.batchSize` | `20` | 每次评分请求的条目数 |
 | `rss.daily.quality.maxItems` | `100` | 单次日报最多评分条数；`0` 表示不限 |
 | `rss.daily.quality.onError` | `keep` | 评分缺失/失败策略：`keep` 或 `filter` |
-| `rss.daily.clash.enabled` | `false` | 抓取期间切换 Clash 代理组，结束后恢复 |
-| `rss.daily.clash.group` / `target` | `""` / `""` | 你自己的 Clash 组与目标节点；两者都填才切换，留空跳过 |
 
 ### 定时任务
 
@@ -658,7 +656,7 @@ utility --dir ~/myapp -a claude
 
 ## 配置
 
-配置文件在 `~/.config/utility/config.yaml`，首次启动写入默认值。**设置 → 打开配置文件**可直接编辑，`⌘↩` 校验并保存（校验失败不写入）。设置窗口的**重新加载**会从磁盘重读并立即生效。改动 `mcp.*` 或 `modelProxy.*` 后需从菜单栏重启对应服务。
+配置文件在 `~/.config/utility/config.yaml`，首次启动写入默认值。设置窗口（`⌘,`）左侧按分类列出全部配置项，涵盖 `default-config.yaml` 里所有段（应用、通用、剪贴板、翻译、暂存、终端、项目图、联网搜索、模型代理、MCP、RSS、定时任务、提示词、数据与迁移），列表与映射类配置可逐条增删改；**设置 → 打开配置文件**可直接编辑，`⌘↩` 校验并保存（校验失败不写入）。设置窗口的**保存**先校验并清理空列表项，写入前备份为 `config.yaml.bak`；**重新加载**会从磁盘重读并立即生效。改动 `mcp.*` 或 `modelProxy.*` 后需从菜单栏重启对应服务。
 
 ### 全局
 

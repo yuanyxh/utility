@@ -20,6 +20,7 @@ struct UtilityCLI: ParsableCommand {
             SetupCheckCommand.self,
             ConfigCommand.self,
             GraphCommand.self,
+            SettingsCheckCommand.self,
         ],
         defaultSubcommand: nil,
     )

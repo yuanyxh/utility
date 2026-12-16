@@ -1,129 +1,90 @@
 import AppKit
 import SwiftUI
 
+enum SettingsCategory: String, CaseIterable, Identifiable {
+    case app
+    case general
+    case clipboard
+    case translation
+    case stage
+    case terminal
+    case graph
+    case search
+    case proxy
+    case mcp
+    case rss
+    case tasks
+    case prompts
+    case data
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .app: L10n.Settings.groupApp
+        case .general: L10n.Settings.groupGeneral
+        case .clipboard: L10n.Settings.groupClipboard
+        case .translation: L10n.Settings.groupTranslation
+        case .stage: L10n.Settings.groupStage
+        case .terminal: L10n.Settings.groupTerminal
+        case .graph: L10n.Settings.groupGraph
+        case .search: L10n.Settings.groupSearch
+        case .proxy: L10n.Settings.groupProxy
+        case .mcp: L10n.Settings.groupMcp
+        case .rss: L10n.Settings.groupRss
+        case .tasks: L10n.Settings.groupTasks
+        case .prompts: L10n.Settings.groupPrompts
+        case .data: L10n.Settings.groupData
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .app: "gearshape.2"
+        case .general: "slider.horizontal.3"
+        case .clipboard: "doc.on.clipboard"
+        case .translation: "character.bubble"
+        case .stage: "tray"
+        case .terminal: "terminal"
+        case .graph: "square.stack.3d.up"
+        case .search: "magnifyingglass"
+        case .proxy: "network"
+        case .mcp: "brain"
+        case .rss: "dot.radiowaves.left.and.right"
+        case .tasks: "clock"
+        case .prompts: "text.quote"
+        case .data: "externaldrive"
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    @State private var category: SettingsCategory
     @State private var showExportSheet = false
 
+    init(model: SettingsModel, initialCategory: SettingsCategory = .app) {
+        _model = ObservedObject(wrappedValue: model)
+        _category = State(initialValue: initialCategory)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Form {
-                Section(L10n.Settings.groupApp) {
-                    Toggle(
-                        L10n.Settings.fieldHideDockIcon,
-                        isOn: $model.config.app.hideDockIcon,
-                    )
-                    Toggle(
-                        L10n.Settings.fieldShowTerminalOnLaunch,
-                        isOn: $model.config.app.showTerminalOnLaunch,
-                    )
-                }
-
-                Section(L10n.Settings.groupGeneral) {
-                    Picker(
-                        L10n.Settings.fieldLanguage,
-                        selection: $model.config.general.language,
-                    ) {
-                        Text(L10n.Settings.languageSystem).tag("")
-                        Text(L10n.Settings.languageZh).tag("zh")
-                        Text(L10n.Settings.languageEn).tag("en")
-                    }
-                    TextField(
-                        L10n.Settings.fieldHttpTimeout,
-                        value: $model.config.general.httpTimeout,
-                        format: .number,
-                    )
-                }
-
-                Section(L10n.Settings.groupClipboard) {
-                    TextField(
-                        L10n.Settings.fieldClipboardMaxDays,
-                        value: $model.config.clipboard.maxDays,
-                        format: .number,
-                    )
-                    TextField(
-                        L10n.Settings.fieldClipboardPollInterval,
-                        value: $model.config.clipboard.pollInterval,
-                        format: .number,
-                    )
-                    hotkeyField(
-                        L10n.Settings.fieldClipboardHotkey,
-                        text: $model.config.clipboard.hotkey,
-                    )
-                }
-
-                Section(L10n.Settings.groupTranslation) {
-                    hotkeyField(
-                        L10n.Settings.fieldTranslationHotkey,
-                        text: $model.config.translation.hotkey,
-                    )
-                    hotkeyField(
-                        L10n.Settings.fieldTranslationHotkeyOcr,
-                        text: $model.config.translation.hotkeyOCR,
-                    )
-                    languagePicker(
-                        L10n.Settings.fieldSourceLang,
-                        selection: $model.config.translation.sourceLang,
-                    )
-                    languagePicker(
-                        L10n.Settings.fieldTargetLang,
-                        selection: $model.config.translation.targetLang,
-                    )
-                }
-
-                Section(L10n.Settings.groupTerminal) {
-                    Toggle(
-                        L10n.Settings.fieldTerminalEnabled,
-                        isOn: $model.config.terminal.enabled,
-                    )
-                    TextField(
-                        L10n.Settings.fieldFontSize,
-                        value: $model.config.terminal.fontSize,
-                        format: .number,
-                    )
-                    Toggle(
-                        L10n.Settings.fieldAlwaysOnTop,
-                        isOn: $model.config.terminal.alwaysOnTop,
-                    )
-                    pathField(
-                        L10n.Settings.fieldShell,
-                        text: $model.config.terminal.shell,
-                        choose: chooseFile,
-                    )
-                    pathField(
-                        L10n.Settings.fieldWorkingDirectory,
-                        text: $model.config.terminal.workingDirectory,
-                        choose: chooseDirectory,
-                    )
-                }
-
-                Section(L10n.Settings.groupRss) {
-                    Toggle(
-                        L10n.Settings.fieldRssDailyEnabled,
-                        isOn: $model.config.rss.daily.enabled,
-                    )
-                    TextField(
-                        L10n.Settings.fieldRssDailyCron,
-                        text: $model.config.rss.daily.cron,
-                    )
-                    TextField(
-                        L10n.Settings.fieldMaxAgeDays,
-                        value: $model.config.rss.daily.maxAgeDays,
-                        format: .number,
-                    )
-                }
-
-                Section(L10n.Settings.groupData) {
-                    HStack(spacing: 12) {
-                        Text(L10n.Export.sectionHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(L10n.Export.openButton) { showExportSheet = true }
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                List(selection: $category) {
+                    ForEach(SettingsCategory.allCases) { item in
+                        Label(item.title, systemImage: item.icon)
+                            .tag(item)
                     }
                 }
+                .listStyle(.sidebar)
+                .frame(width: 180)
+
+                Divider()
+
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .formStyle(.grouped)
 
             Divider()
 
@@ -148,80 +109,59 @@ struct SettingsView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 8)
         }
-        .frame(minWidth: 620, minHeight: 460)
+        .frame(minWidth: 860, minHeight: 560)
         .sheet(isPresented: $showExportSheet) {
             ExportSheet(model: ExportModel())
         }
     }
 
-    /// Keeps a hand-edited value selectable even when it is outside the offered list.
-    private func languagePicker(_ title: String, selection: Binding<String>) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(TranslationLanguages.all) { language in
-                Text(language.name).tag(language.code)
+    @ViewBuilder
+    private var detail: some View {
+        switch category {
+        case .app:
+            AppSettingsView(model: model)
+        case .general:
+            GeneralSettingsView(model: model)
+        case .clipboard:
+            ClipboardSettingsView(model: model)
+        case .translation:
+            TranslationSettingsView(model: model)
+        case .stage:
+            StageSettingsView(model: model)
+        case .terminal:
+            TerminalSettingsView(model: model)
+        case .graph:
+            GraphSettingsView(model: model)
+        case .search:
+            SearchSettingsView(model: model)
+        case .proxy:
+            ProxySettingsView(model: model)
+        case .mcp:
+            MCPSettingsView(model: model)
+        case .rss:
+            RSSSettingsView(model: model)
+        case .tasks:
+            TasksSettingsView(model: model)
+        case .prompts:
+            PromptsSettingsView(model: model)
+        case .data:
+            dataDetail
+        }
+    }
+
+    private var dataDetail: some View {
+        Form {
+            Section(L10n.Settings.groupData) {
+                HStack(spacing: 12) {
+                    Text(L10n.Export.sectionHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L10n.Export.openButton) { showExportSheet = true }
+                }
             }
-            let known = TranslationLanguages.all.contains { $0.code == selection.wrappedValue }
-            if !known, !selection.wrappedValue.isEmpty {
-                Text(selection.wrappedValue).tag(selection.wrappedValue)
-            }
         }
-    }
-
-    private func hotkeyField(_ title: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            TextField(title, text: text)
-            Text(L10n.Settings.fieldRestartHint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func pathField(
-        _ title: String,
-        text: Binding<String>,
-        choose: @escaping (Binding<String>) -> Void,
-    ) -> some View {
-        HStack(spacing: 8) {
-            TextField(title, text: text)
-            Button(L10n.Settings.choose) { choose(text) }
-        }
-    }
-
-    private func chooseDirectory(_ binding: Binding<String>) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = initialDirectory(binding.wrappedValue)
-        if panel.runModal() == .OK, let url = panel.url {
-            binding.wrappedValue = url.path
-        }
-    }
-
-    private func chooseFile(_ binding: Binding<String>) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL =
-            initialDirectory((binding.wrappedValue as NSString).deletingLastPathComponent)
-            ?? URL(fileURLWithPath: "/bin")
-        if panel.runModal() == .OK, let url = panel.url {
-            binding.wrappedValue = url.path
-        }
-    }
-
-    /// Start browsing from an existing path; nil means the panel picks its default.
-    private func initialDirectory(_ raw: String) -> URL? {
-        let expanded = (raw as NSString).expandingTildeInPath
-        guard !expanded.isEmpty else { return nil }
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir) else {
-            return nil
-        }
-        let directory =
-            isDir.boolValue ? expanded : (expanded as NSString).deletingLastPathComponent
-        return URL(fileURLWithPath: directory)
+        .formStyle(.grouped)
     }
 
     @ViewBuilder

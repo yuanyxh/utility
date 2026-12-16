@@ -6,6 +6,16 @@ enum RSSQualityOutcome: Equatable {
 }
 
 enum RSSQualitySelection {
+    private static let excludedCategories: Set<String> = ["media", "document"]
+
+    static func excludedCategory(_ result: QualityScoreResult?) -> String? {
+        guard let result, result.ok else { return nil }
+        let value = (result.category ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return excludedCategories.contains(value) ? value : nil
+    }
+
     static func outcome(
         result: QualityScoreResult?,
         threshold: Int,
@@ -25,15 +35,6 @@ enum RSSQualitySelection {
             return .keep
         }
         return .filter(reason: fallbackReason)
-    }
-
-    static func digestHint(title: String, feed: String) -> Bool {
-        let text = "\(title) \(feed)".lowercased()
-        let hints = [
-            "weekly", "newsletter", "digest", "roundup", "status",
-            "周刊", "周报", "早报", "汇总", "速递",
-        ]
-        return hints.contains { text.contains($0) }
     }
 
     static func clampedThreshold(_ value: Int) -> Int {
