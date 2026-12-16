@@ -195,7 +195,7 @@ Needs Screen Recording permission.
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `stage.moveOnDragOut` | `true` | whether dragging out may move the source file: `true` offers copy+move, `false` copy only |
+| `stage.moveOnDragOut` | `true` | whether dragging out may move the source file: `true` offers copy+move, `false` copy only; the item is removed from the stage list after any successful drag-out |
 
 ### RSS
 
@@ -247,8 +247,8 @@ The digest pipeline is: fetch → URL dedupe → deterministic pre-classificatio
 | `rss.daily.maxDigestLinks` | `10` | max external links expanded from a weekly digest |
 | `rss.daily.fetchTimeout` | `20` | per-page fetch timeout (seconds) |
 | `rss.daily.llmTimeout` | `120` | per LLM call timeout (seconds) |
-| `rss.daily.filterTypes` | `[]` | content types to drop (keys or localized labels) |
-| `rss.daily.quality.profile` | `default` | gateway quality profile name |
+| `rss.daily.filterTypes` | `[]` | content types to drop (chosen from the built-in list in Settings) |
+| `rss.daily.quality.profile` | `default` | gateway quality profile defined under `quality.profiles`; only existing profiles are selectable |
 | `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item |
 | `rss.daily.quality.maxChars` | `12000` | characters of body sent for scoring |
 | `rss.daily.quality.timeout` | `180` | total scoring budget per digest (seconds) |

@@ -6,110 +6,140 @@ struct RSSSettingsView: View {
     var body: some View {
         Form {
             Section(L10n.Settings.groupRssFeeds) {
+                SettingsHint(L10n.Settings.hintRssFeeds)
                 FeedsEditor(feeds: $model.config.rss.feeds)
             }
 
             Section(L10n.Settings.groupRssDaily) {
-                Toggle(
-                    L10n.Settings.fieldRssDailyEnabled,
+                SettingsHint(L10n.Settings.hintRssDaily)
+                SettingsToggle(
+                    title: L10n.Settings.fieldRssDailyEnabled,
                     isOn: $model.config.rss.daily.enabled,
                 )
-                .settingsRow()
                 SettingsTextField(
                     title: L10n.Settings.fieldRssDailyCron,
                     text: $model.config.rss.daily.cron,
                     prompt: "0 10 * * *",
+                    help: L10n.Settings.helpRssDailyCron,
                 )
                 SettingsPathField(
                     title: L10n.Settings.fieldRssOutputDir,
                     text: $model.config.rss.daily.outputDir,
                     chooseDirectory: true,
+                    help: L10n.Settings.helpRssOutputDir,
                 )
-                SettingsHint(L10n.Settings.hintRssOutputDir)
-                Toggle(
-                    L10n.Settings.fieldRssMarkRead,
+                SettingsToggle(
+                    title: L10n.Settings.fieldRssMarkRead,
                     isOn: $model.config.rss.daily.markRead,
+                    help: L10n.Settings.helpRssMarkRead,
                 )
-                .settingsRow()
                 SettingsIntField(
                     title: L10n.Settings.fieldRssMaxConcurrency,
                     value: $model.config.rss.daily.maxConcurrency,
+                    help: L10n.Settings.helpRssMaxConcurrency,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssArticleMaxChars,
                     value: $model.config.rss.daily.articleMaxChars,
+                    help: L10n.Settings.helpRssArticleMaxChars,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssPreviewChars,
                     value: $model.config.rss.daily.previewChars,
+                    help: L10n.Settings.helpRssPreviewChars,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssFilterBatch,
                     value: $model.config.rss.daily.filterBatch,
+                    help: L10n.Settings.helpRssFilterBatch,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssSummaryBatch,
                     value: $model.config.rss.daily.summaryBatch,
+                    help: L10n.Settings.helpRssSummaryBatch,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldMaxAgeDays,
                     value: $model.config.rss.daily.maxAgeDays,
+                    help: L10n.Settings.helpRssMaxAgeDays,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssMaxDigestLinks,
                     value: $model.config.rss.daily.maxDigestLinks,
+                    help: L10n.Settings.helpRssMaxDigestLinks,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssFetchTimeout,
                     value: $model.config.rss.daily.fetchTimeout,
+                    help: L10n.Settings.helpRssFetchTimeout,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssLlmTimeout,
                     value: $model.config.rss.daily.llmTimeout,
+                    help: L10n.Settings.helpRssLlmTimeout,
                 )
-                SettingsStringList(
+                SettingsFilterTypeList(
                     title: L10n.Settings.fieldRssFilterTypes,
-                    items: $model.config.rss.daily.filterTypes,
+                    selection: $model.config.rss.daily.filterTypes,
+                    help: L10n.Settings.helpRssFilterTypes,
                 )
             }
 
             Section(L10n.Settings.groupRssQuality) {
-                SettingsTextField(
+                SettingsHint(L10n.Settings.hintRssQuality)
+                SettingsPicker(
                     title: L10n.Settings.fieldRssQualityProfile,
-                    text: $model.config.rss.daily.quality.profile,
-                )
+                    selection: $model.config.rss.daily.quality.profile,
+                    help: L10n.Settings.helpRssQualityProfile,
+                ) {
+                    ForEach(model.qualityProfileOptions, id: \.self) { name in
+                        Text(
+                            name == "default"
+                                ? L10n.Settings.optionDefaultProfile : name
+                        ).tag(name)
+                    }
+                    let current = model.config.rss.daily.quality.profile
+                    if !model.qualityProfileOptions.contains(current) {
+                        Text(L10n.Settings.optionInvalid(value: current)).tag(current)
+                    }
+                }
                 SettingsIntField(
                     title: L10n.Settings.fieldRssQualityThreshold,
                     value: $model.config.rss.daily.quality.threshold,
+                    help: L10n.Settings.helpRssQualityThreshold,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssQualityMaxChars,
                     value: $model.config.rss.daily.quality.maxChars,
+                    help: L10n.Settings.helpRssQualityMaxChars,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssQualityTimeout,
                     value: $model.config.rss.daily.quality.timeout,
+                    help: L10n.Settings.helpRssQualityTimeout,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssQualityBatchSize,
                     value: $model.config.rss.daily.quality.batchSize,
+                    help: L10n.Settings.helpRssQualityBatchSize,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldRssQualityMaxItems,
                     value: $model.config.rss.daily.quality.maxItems,
+                    help: L10n.Settings.helpRssQualityMaxItems,
                 )
-                Picker(
-                    L10n.Settings.fieldRssQualityOnError,
+                SettingsPicker(
+                    title: L10n.Settings.fieldRssQualityOnError,
                     selection: $model.config.rss.daily.quality.onError,
+                    help: L10n.Settings.helpRssQualityOnError,
                 ) {
                     Text(L10n.Settings.optionKeep).tag("keep")
                     Text(L10n.Settings.optionFilter).tag("filter")
                     let current = model.config.rss.daily.quality.onError
                     if current != "keep", current != "filter" {
-                        Text(current).tag(current)
+                        Text(L10n.Settings.optionInvalid(value: current)).tag(current)
                     }
                 }
-                .settingsRow()
             }
         }
         .formStyle(.grouped)
@@ -155,13 +185,22 @@ private struct FeedCard: View {
 
     var body: some View {
         SettingsCard(title: title, onDelete: onDelete) {
-            SettingsTextField(title: L10n.Settings.fieldFeedName, text: $feed.name)
+            SettingsTextField(
+                title: L10n.Settings.fieldFeedName,
+                text: $feed.name,
+                help: L10n.Settings.helpFeedName,
+            )
             SettingsTextField(
                 title: L10n.Settings.fieldFeedURL,
                 text: $feed.url,
                 prompt: "https://example.com/feed.xml",
+                help: L10n.Settings.helpFeedURL,
             )
-            SettingsStringList(title: L10n.Settings.fieldFeedTags, items: $feed.tags)
+            SettingsStringList(
+                title: L10n.Settings.fieldFeedTags,
+                items: $feed.tags,
+                help: L10n.Settings.helpFeedTags,
+            )
         }
     }
 }

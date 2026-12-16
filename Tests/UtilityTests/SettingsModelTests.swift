@@ -138,6 +138,90 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(SettingsModel(config: config).validate(), [])
     }
 
+    func testValidateRejectsUnknownConstrainedOptions() {
+        var config = AppConfig()
+        config.rss.daily.quality.profile = "missing"
+        config.rss.daily.quality.onError = "drop"
+        config.rss.daily.filterTypes = ["advertisement", "unknown_type"]
+        config.translation.firstLang = "auto"
+        config.translation.sourceLang = "xx"
+        config.prompts.templates = ["unknown_feature": "x"]
+        var mcp = MCPConfig()
+        mcp.brain.pairMode = "v1"
+        mcp.toolDefaults = ["missing_tool": ["limit": 1], "recall": ["bad_arg": 1]]
+        config.mcp = mcp
+
+        let errors = SettingsModel(config: config).validate()
+
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldRssQualityProfile, value: "missing",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldRssQualityOnError, value: "drop",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldRssFilterTypes, value: "unknown_type",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldFirstLang, value: "auto",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldSourceLang, value: "xx",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldPromptsTemplates, value: "unknown_feature",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldBrainPairMode, value: "v1",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldMcpToolDefaults, value: "missing_tool",
+                )))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldMcpToolDefaults, value: "recall.bad_arg",
+                )))
+    }
+
+    func testValidateAcceptsAliasesAndKnownProfiles() throws {
+        var config = AppConfig()
+        config.rss.daily.filterTypes = ["广告", "shallow"]
+        config.prompts.templates = ["translate": "x", "translate_auto": "y"]
+        let errors = SettingsModel(config: config).validate()
+        XCTAssertEqual(errors, [])
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("settings-profiles-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.trashItem(at: directory, resultingItemURL: nil) }
+        let file = directory.appendingPathComponent("agent-gateway.yaml")
+        let yaml = """
+            quality:
+              profiles:
+                custom: {}
+                default: {}
+            """
+        try yaml.write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertEqual(SettingsOptions.qualityProfileNames(in: file), ["default", "custom"])
+    }
+
     func testValidateRejectsInvalidCron() {
         var config = AppConfig()
         config.rss.daily.cron = "0 25 * * *"
@@ -226,7 +310,7 @@ final class SettingsModelTests: XCTestCase {
         var config = AppConfig()
         config.clipboard.excludeApps = ["SecurityAgent", "", "  "]
         config.graph.languages = ["swift", ""]
-        config.rss.daily.filterTypes = ["", "news"]
+        config.rss.daily.filterTypes = ["", "advertisement"]
         config.rss.feeds = [RSSFeedConfig(name: "a", url: "https://a", tags: ["x", ""])]
         var mcp = MCPConfig()
         mcp.noteExcludeDirs = ["Private", ""]
@@ -263,7 +347,7 @@ final class SettingsModelTests: XCTestCase {
 
         XCTAssertEqual(config.clipboard.excludeApps, ["SecurityAgent"])
         XCTAssertEqual(config.graph.languages, ["swift"])
-        XCTAssertEqual(config.rss.daily.filterTypes, ["news"])
+        XCTAssertEqual(config.rss.daily.filterTypes, ["advertisement"])
         XCTAssertEqual(config.rss.feeds[0].tags, ["x"])
         XCTAssertEqual(config.mcp?.noteExcludeDirs, ["Private"])
         XCTAssertEqual(config.mcp?.noteExtensions, ["md"])

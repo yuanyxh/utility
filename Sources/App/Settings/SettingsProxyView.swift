@@ -6,108 +6,123 @@ struct ProxySettingsView: View {
     var body: some View {
         Form {
             Section(L10n.Settings.groupProxy) {
-                Toggle(
-                    L10n.Settings.fieldModelProxyEnabled,
+                SettingsHint(L10n.Settings.hintProxyIntro)
+                SettingsToggle(
+                    title: L10n.Settings.fieldModelProxyEnabled,
                     isOn: model.proxyBinding(\.enabled),
                 )
-                .settingsRow()
                 SettingsTextField(
                     title: L10n.Settings.fieldModelProxyURL,
                     text: model.proxyBinding(\.url),
                     prompt: "https://api.example.com/anthropic",
+                    help: L10n.Settings.helpProxyUpstreamURL,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldModelProxyPort,
                     value: model.proxyBinding(\.port),
+                    help: L10n.Settings.helpProxyPort,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldProxyMaxRestarts,
                     value: model.proxyBinding(\.maxRestarts),
+                    help: L10n.Settings.helpProxyMaxRestarts,
                 )
                 SettingsIntField(
                     title: L10n.Settings.fieldProxyRestartDelay,
                     value: model.proxyBinding(\.restartDelayMs),
+                    help: L10n.Settings.helpProxyRestartDelay,
                 )
-                Toggle(
-                    L10n.Settings.fieldProxyToolOutputDedup,
+                SettingsToggle(
+                    title: L10n.Settings.fieldProxyToolOutputDedup,
                     isOn: model.proxyBinding(\.toolOutputDedup),
+                    help: L10n.Settings.helpProxyToolOutputDedup,
                 )
-                .settingsRow()
-                Toggle(
-                    L10n.Settings.fieldProxyResponseAnnotation,
+                SettingsToggle(
+                    title: L10n.Settings.fieldProxyResponseAnnotation,
                     isOn: model.proxyBinding(\.responseAnnotationEnabled),
+                    help: L10n.Settings.helpProxyResponseAnnotation,
                 )
-                .settingsRow()
                 SettingsIntField(
                     title: L10n.Settings.fieldProxyContextWarnTokens,
                     value: model.proxyBinding(\.contextWarnTokens),
+                    help: L10n.Settings.helpProxyContextWarnTokens,
                 )
                 SettingsHint(L10n.Settings.hintRestartRequired)
             }
 
             Section(L10n.Settings.groupProxyProviders) {
+                SettingsHint(L10n.Settings.hintProxyProviders)
                 ProvidersEditor(providers: model.proxyBinding(\.providers))
             }
 
             Section(L10n.Settings.groupProxyOutputFilter) {
-                Toggle(
-                    L10n.Settings.fieldOutputFilterEnabled,
+                SettingsHint(L10n.Settings.hintOutputFilter)
+                SettingsToggle(
+                    title: L10n.Settings.fieldOutputFilterEnabled,
                     isOn: model.proxyBinding(\.outputFilter.enabled),
                 )
-                .settingsRow()
                 SettingsIntField(
                     title: L10n.Settings.fieldOutputFilterMaxBytes,
                     value: model.proxyBinding(\.outputFilter.maxBytes),
+                    help: L10n.Settings.helpOutputFilterMaxBytes,
                 )
-                Toggle(
-                    L10n.Settings.fieldOutputFilterFormatCompress,
+                SettingsToggle(
+                    title: L10n.Settings.fieldOutputFilterFormatCompress,
                     isOn: model.proxyBinding(\.outputFilter.formatCompress),
+                    help: L10n.Settings.helpOutputFilterFormatCompress,
                 )
-                .settingsRow()
-                Toggle(
-                    L10n.Settings.fieldOutputFilterFoldRepeated,
+                SettingsToggle(
+                    title: L10n.Settings.fieldOutputFilterFoldRepeated,
                     isOn: model.proxyBinding(\.outputFilter.foldRepeatedLines),
+                    help: L10n.Settings.helpOutputFilterFoldRepeated,
                 )
-                .settingsRow()
                 SettingsStringList(
                     title: L10n.Settings.fieldOutputFilterBypassTools,
                     items: model.proxyBinding(\.outputFilter.bypassTools),
+                    help: L10n.Settings.helpOutputFilterBypassTools,
                 )
                 SettingsStringList(
                     title: L10n.Settings.fieldOutputFilterShellTools,
                     items: model.proxyBinding(\.outputFilter.shellTools),
+                    help: L10n.Settings.helpOutputFilterShellTools,
                 )
             }
 
             Section(L10n.Settings.groupProxyRules) {
+                SettingsHint(L10n.Settings.hintOutputFilterRules)
                 OutputFilterRulesEditor(
                     rules: model.proxyBinding(\.outputFilter.rules),
                 )
             }
 
             Section(L10n.Settings.groupProxyClientAccel) {
-                Toggle(
-                    L10n.Settings.fieldClientAccelEnabled,
+                SettingsHint(L10n.Settings.hintClientAccel)
+                SettingsToggle(
+                    title: L10n.Settings.fieldClientAccelEnabled,
                     isOn: model.proxyClientAccelBinding(\.enabled),
+                    help: L10n.Settings.helpClientAccelEnabled,
                 )
-                .settingsRow()
                 ClientMatchersEditor(
                     clients: model.proxyClientAccelBinding(\.clients),
                 )
             }
 
             Section(L10n.Settings.groupProxyClientText) {
+                SettingsHint(L10n.Settings.hintClientText)
                 SettingsStringList(
                     title: L10n.Settings.fieldClientTextContinuation,
                     items: model.proxyClientTextBinding(\.continuationPrefixes),
+                    help: L10n.Settings.helpClientTextContinuation,
                 )
                 SettingsStringList(
                     title: L10n.Settings.fieldClientTextSummary,
                     items: model.proxyClientTextBinding(\.summaryPrefixes),
+                    help: L10n.Settings.helpClientTextSummary,
                 )
                 SettingsStringList(
                     title: L10n.Settings.fieldClientTextTags,
                     items: model.proxyClientTextBinding(\.injectedTags),
+                    help: L10n.Settings.helpClientTextTags,
                 )
             }
         }
@@ -157,30 +172,34 @@ private struct ProviderCard: View {
             SettingsTextField(
                 title: L10n.Settings.fieldProviderName,
                 text: $provider.name,
+                help: L10n.Settings.helpProviderName,
             )
             SettingsTextField(
                 title: L10n.Settings.fieldProviderURL,
                 text: $provider.url,
                 prompt: "https://api.example.com/anthropic",
+                help: L10n.Settings.helpProviderURL,
             )
-            Picker(
-                L10n.Settings.fieldProviderApiFormat,
+            SettingsPicker(
+                title: L10n.Settings.fieldProviderApiFormat,
                 selection: Binding(
                     get: { provider.apiFormat.rawValue },
                     set: { provider.apiFormat = ProxyAPIFormat(rawValue: $0) ?? .anthropic },
                 ),
+                help: L10n.Settings.helpProviderApiFormat,
             ) {
                 Text("anthropic").tag("anthropic")
                 Text("openai").tag("openai")
             }
-            .settingsRow()
             SettingsSecureField(
                 title: L10n.Settings.fieldProviderApiKey,
                 text: $provider.apiKey,
+                help: L10n.Settings.helpProviderApiKey,
             )
             SettingsStringList(
                 title: L10n.Settings.fieldProviderModels,
                 items: $provider.models,
+                help: L10n.Settings.helpProviderModels,
             )
         }
     }
@@ -223,19 +242,30 @@ private struct OutputFilterRuleCard: View {
             title: "\(L10n.Settings.fieldRuleCommand) \(index + 1)",
             onDelete: onDelete,
         ) {
-            SettingsTextField(title: L10n.Settings.fieldRuleCommand, text: $rule.command)
+            SettingsTextField(
+                title: L10n.Settings.fieldRuleCommand,
+                text: $rule.command,
+                help: L10n.Settings.helpRuleCommand,
+            )
             SettingsTextField(
                 title: L10n.Settings.fieldRuleSubcommand,
                 text: $rule.subcommand,
+                help: L10n.Settings.helpRuleSubcommand,
             )
-            SettingsIntField(title: L10n.Settings.fieldRuleMaxBytes, value: $rule.maxBytes)
+            SettingsIntField(
+                title: L10n.Settings.fieldRuleMaxBytes,
+                value: $rule.maxBytes,
+                help: L10n.Settings.helpRuleMaxBytes,
+            )
             SettingsStringList(
                 title: L10n.Settings.fieldRuleDropLines,
                 items: $rule.dropLines,
+                help: L10n.Settings.helpRuleDropLines,
             )
             SettingsStringList(
                 title: L10n.Settings.fieldRuleKeepLines,
                 items: $rule.keepLines,
+                help: L10n.Settings.helpRuleKeepLines,
             )
         }
     }
@@ -280,14 +310,20 @@ private struct ClientMatcherCard: View {
 
     var body: some View {
         SettingsCard(title: title, onDelete: onDelete) {
-            SettingsTextField(title: L10n.Settings.fieldClientName, text: $client.name)
+            SettingsTextField(
+                title: L10n.Settings.fieldClientName,
+                text: $client.name,
+                help: L10n.Settings.helpClientName,
+            )
             SettingsStringList(
                 title: L10n.Settings.fieldClientUserAgents,
                 items: $client.userAgentContains,
+                help: L10n.Settings.helpClientUserAgents,
             )
             SettingsStringList(
                 title: L10n.Settings.fieldClientHeaders,
                 items: $client.headerPresent,
+                help: L10n.Settings.helpClientHeaders,
             )
         }
     }

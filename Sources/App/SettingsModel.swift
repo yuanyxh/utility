@@ -12,11 +12,13 @@ final class SettingsModel: ObservableObject {
 
     @Published var config: AppConfig
     @Published private(set) var status: Status = .idle
+    @Published private(set) var qualityProfileOptions: [String]
 
     private var languageObserver: NSObjectProtocol?
 
     init(config: AppConfig = ConfigManager.shared.config) {
         self.config = config
+        qualityProfileOptions = SettingsOptions.qualityProfileNames
         languageObserver = NotificationCenter.default.addObserver(
             forName: L10n.languageDidChange, object: nil, queue: .main,
         ) { [weak self] _ in
@@ -26,6 +28,7 @@ final class SettingsModel: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.config = ConfigManager.shared.config
+                self.qualityProfileOptions = SettingsOptions.qualityProfileNames
                 self.status = .idle
             }
         }
@@ -35,6 +38,7 @@ final class SettingsModel: ObservableObject {
         config =
             (try? ConfigManager.shared.readConfigFromDisk())
             ?? ConfigManager.shared.config
+        qualityProfileOptions = SettingsOptions.qualityProfileNames
         status = .idle
     }
 
@@ -43,6 +47,7 @@ final class SettingsModel: ObservableObject {
         do {
             try ConfigManager.shared.reload()
             config = ConfigManager.shared.config
+            qualityProfileOptions = SettingsOptions.qualityProfileNames
             status = .idle
             EventBus.shared.publish(AppEvent.configReloaded)
         } catch {
@@ -53,6 +58,7 @@ final class SettingsModel: ObservableObject {
     func save() {
         var candidate = config
         Self.clean(&candidate)
+        qualityProfileOptions = SettingsOptions.qualityProfileNames
         let errors = validate(candidate)
         guard errors.isEmpty else {
             status = .failed(errors.joined(separator: "\n"))
@@ -61,6 +67,7 @@ final class SettingsModel: ObservableObject {
         do {
             try ConfigManager.shared.apply(candidate)
             config = ConfigManager.shared.config
+            qualityProfileOptions = SettingsOptions.qualityProfileNames
             status = .saved
         } catch let error as ConfigApplyError {
             status = .failed(localize(error))
@@ -175,6 +182,17 @@ final class SettingsModel: ObservableObject {
                 errors.append(L10n.Settings.errorCronInvalid(field: field))
             }
         }
+        func option(_ field: String, _ value: String, _ options: [String]) {
+            if !options.contains(value) {
+                errors.append(L10n.Settings.errorUnknownOption(field: field, value: value))
+            }
+        }
+        func language(_ field: String, _ value: String, allowAuto: Bool) {
+            let codes = TranslationLanguages.all
+                .filter { allowAuto || $0.code != "auto" }
+                .map(\.code)
+            option(field, value, codes)
+        }
 
         range(L10n.Settings.fieldClipboardPollInterval, config.clipboard.pollInterval, 0.05, 5)
         range(L10n.Settings.fieldFontSize, config.terminal.fontSize, 8, 32)
@@ -186,6 +204,10 @@ final class SettingsModel: ObservableObject {
         hotkey(L10n.Settings.fieldTranslationHotkey, config.translation.hotkey)
         hotkey(L10n.Settings.fieldTranslationHotkeyOcr, config.translation.hotkeyOCR)
         hotkey(L10n.Settings.fieldTerminalHotkey, config.terminal.hotkey)
+        language(L10n.Settings.fieldSourceLang, config.translation.sourceLang, allowAuto: true)
+        language(L10n.Settings.fieldTargetLang, config.translation.targetLang, allowAuto: true)
+        language(L10n.Settings.fieldFirstLang, config.translation.firstLang, allowAuto: false)
+        language(L10n.Settings.fieldSecondLang, config.translation.secondLang, allowAuto: false)
 
         nonNegative(L10n.Settings.fieldLogMaxSize, config.general.logMaxSize)
         nonNegative(L10n.Settings.fieldLogBackupCount, config.general.logBackupCount)
@@ -211,6 +233,22 @@ final class SettingsModel: ObservableObject {
             L10n.Settings.fieldRssQualityThreshold,
             Double(config.rss.daily.quality.threshold), 0, 100,
         )
+        option(
+            L10n.Settings.fieldRssQualityProfile,
+            config.rss.daily.quality.profile,
+            SettingsOptions.qualityProfileNames,
+        )
+        option(
+            L10n.Settings.fieldRssQualityOnError,
+            config.rss.daily.quality.onError,
+            SettingsOptions.qualityOnError,
+        )
+        for value in config.rss.daily.filterTypes where RSSFilterType.resolve(value) == nil {
+            errors.append(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldRssFilterTypes, value: value,
+                ))
+        }
         nonNegative(L10n.Settings.fieldRssQualityMaxChars, config.rss.daily.quality.maxChars)
         nonNegative(L10n.Settings.fieldRssQualityTimeout, config.rss.daily.quality.timeout)
         nonNegative(L10n.Settings.fieldRssQualityBatchSize, config.rss.daily.quality.batchSize)
@@ -260,6 +298,27 @@ final class SettingsModel: ObservableObject {
 
         if let mcp = config.mcp {
             port(L10n.Settings.fieldMcpPort, mcp.port)
+            option(
+                L10n.Settings.fieldBrainPairMode,
+                mcp.brain.pairMode,
+                SettingsOptions.brainPairModes,
+            )
+            for (tool, args) in mcp.toolDefaults {
+                guard let allowedArgs = SettingsOptions.toolDefaultArgs[tool] else {
+                    errors.append(
+                        L10n.Settings.errorUnknownOption(
+                            field: L10n.Settings.fieldMcpToolDefaults, value: tool,
+                        ))
+                    continue
+                }
+                for arg in args.keys where !allowedArgs.contains(arg) {
+                    errors.append(
+                        L10n.Settings.errorUnknownOption(
+                            field: L10n.Settings.fieldMcpToolDefaults,
+                            value: "\(tool).\(arg)",
+                        ))
+                }
+            }
             nonNegative(L10n.Settings.fieldMcpEmbedderIdleUnload, mcp.embedderIdleUnloadSeconds)
             nonNegative(L10n.Settings.fieldMcpHotRetentionDays, mcp.hotRetentionDays)
             nonNegative(L10n.Settings.fieldMcpArchiveDays, mcp.archiveDays)
@@ -292,6 +351,22 @@ final class SettingsModel: ObservableObject {
             range(L10n.Settings.fieldMcpSummaryHour, Double(mcp.summaryHour), 0, 23)
             nonNegative(L10n.Settings.fieldMcpMaxRestarts, mcp.maxRestarts)
             nonNegative(L10n.Settings.fieldMcpRestartDelay, mcp.restartDelayMs)
+        }
+
+        for key in config.prompts.templates.keys
+        where !SettingsOptions.promptFeatures.contains(key) {
+            errors.append(
+                L10n.Settings.errorUnknownOption(
+                    field: L10n.Settings.fieldPromptsTemplates, value: key,
+                ))
+        }
+        for (key, value) in config.prompts.templates
+        where SettingsOptions.promptFeatures.contains(key)
+            && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            errors.append(
+                L10n.Settings.errorEmpty(
+                    field: "\(L10n.Settings.fieldPromptsTemplates) · \(key)"))
         }
 
         if let proxy = config.modelProxy {

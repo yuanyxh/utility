@@ -6,6 +6,7 @@ struct TasksSettingsView: View {
     var body: some View {
         Form {
             Section(L10n.Settings.groupTasks) {
+                SettingsHint(L10n.Settings.hintTasks)
                 TasksEditor(tasks: $model.config.tasks)
             }
         }
@@ -74,25 +75,39 @@ private struct TaskCard: View {
     var body: some View {
         SettingsCard(title: title, onDelete: onDelete) {
             SettingsTextField(title: L10n.Settings.fieldTaskName, text: $task.name)
-            SettingsTextField(title: L10n.Settings.fieldTaskTrigger, text: $task.trigger)
-            Picker(L10n.Settings.fieldTaskMode, selection: modeBinding) {
+            SettingsTextField(
+                title: L10n.Settings.fieldTaskTrigger,
+                text: $task.trigger,
+                help: L10n.Settings.helpTaskTrigger,
+            )
+            SettingsPicker(
+                title: L10n.Settings.fieldTaskMode,
+                selection: modeBinding,
+                help: L10n.Settings.helpTaskMode,
+            ) {
                 Text(L10n.Settings.optionCron).tag("cron")
                 Text(L10n.Settings.optionManual).tag("manual")
             }
-            .settingsRow()
-            Toggle(L10n.Settings.fieldTaskEnabled, isOn: $task.enabled)
-                .settingsRow()
-            Picker(L10n.Settings.fieldTaskExecType, selection: execTypeBinding) {
+            SettingsToggle(
+                title: L10n.Settings.fieldTaskEnabled,
+                isOn: $task.enabled,
+                help: L10n.Settings.helpTaskEnabled,
+            )
+            SettingsPicker(
+                title: L10n.Settings.fieldTaskExecType,
+                selection: execTypeBinding,
+                help: L10n.Settings.helpTaskExecType,
+            ) {
                 Text(L10n.Settings.execSh).tag("sh")
                 Text(L10n.Settings.execJs).tag("js")
                 Text(L10n.Settings.execShortcuts).tag("shortcuts")
                 Text(L10n.Settings.execPy).tag("py")
             }
-            .settingsRow()
             SettingsTextArea(
                 title: L10n.Settings.fieldTaskExecCommand,
                 text: execCommandBinding,
                 minHeight: 50,
+                help: L10n.Settings.helpTaskExecCommand,
             )
         }
     }
@@ -104,12 +119,12 @@ struct PromptsSettingsView: View {
     var body: some View {
         Form {
             Section(L10n.Settings.groupPrompts) {
-                SettingsMapEditor(
-                    title: L10n.Settings.fieldPromptsTemplates,
-                    map: $model.config.prompts.templates,
-                    multiline: true,
-                )
                 SettingsHint(L10n.Settings.hintPromptsFiles)
+                SettingsPromptTemplatesEditor(
+                    title: L10n.Settings.fieldPromptsTemplates,
+                    templates: $model.config.prompts.templates,
+                    help: L10n.Settings.helpPromptsTemplates,
+                )
             }
         }
         .formStyle(.grouped)

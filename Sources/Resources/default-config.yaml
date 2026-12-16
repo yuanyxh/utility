@@ -325,6 +325,8 @@ translation:
   prompt: ''
 
 stage:
+  # Allow dragging a file out of Stage to move the source file (false = copy only).
+  # The dragged item is removed from the Stage list after any successful drag-out.
   moveOnDragOut: true
 
 # Scheduled tasks
@@ -379,8 +381,9 @@ rss:
     maxDigestLinks: 10
     fetchTimeout: 20
     llmTimeout: 120
-    filterTypes: []       # content types to drop; keys or localized labels
+    filterTypes: []       # built-in content types to drop; selected in Settings
     quality:
+      # Profile name defined under quality.profiles in agent-gateway; default is built in.
       profile: default
       threshold: 60
       maxChars: 12000

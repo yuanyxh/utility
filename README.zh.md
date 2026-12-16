@@ -191,7 +191,7 @@ flowchart LR
 
 | 配置项 | 默认 | 作用 |
 |---|---|---|
-| `stage.moveOnDragOut` | `true` | 拖出时是否可移动源文件：`true` 提供复制+移动，`false` 仅复制 |
+| `stage.moveOnDragOut` | `true` | 拖出时是否可移动源文件：`true` 提供复制+移动，`false` 仅复制；拖出成功后条目都会从暂存列表移除 |
 
 ### RSS
 
@@ -240,8 +240,8 @@ rss:
 | `rss.daily.maxDigestLinks` | `10` | 周刊最多拆解外链数 |
 | `rss.daily.fetchTimeout` | `20` | 单页抓取超时（秒） |
 | `rss.daily.llmTimeout` | `120` | 单次 LLM 调用超时（秒） |
-| `rss.daily.filterTypes` | `[]` | 要过滤的内容类型（键名或中文标签） |
-| `rss.daily.quality.profile` | `default` | gateway 质量 profile 名称 |
+| `rss.daily.filterTypes` | `[]` | 要过滤的内容类型（在设置页的内置类型列表中勾选） |
+| `rss.daily.quality.profile` | `default` | gateway `quality.profiles` 中已定义的评分方案，设置页仅列出存在的方案 |
 | `rss.daily.quality.threshold` | `60` | 保留条目的最低分（0-100） |
 | `rss.daily.quality.maxChars` | `12000` | 送评分正文的截断字符数 |
 | `rss.daily.quality.timeout` | `180` | 单次日报评分总预算（秒） |

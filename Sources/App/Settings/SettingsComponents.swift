@@ -16,14 +16,82 @@ extension View {
     }
 }
 
+struct SettingsHelpTip: View {
+    let text: String
+    @State private var showing = false
+
+    var body: some View {
+        Button {
+            showing.toggle()
+        } label: {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .help(text)
+        .accessibilityLabel(text)
+        .popover(isPresented: $showing, arrowEdge: .bottom) {
+            Text(text)
+                .font(.callout)
+                .frame(width: 300, alignment: .leading)
+                .padding(12)
+        }
+    }
+}
+
+struct SettingsLabel: View {
+    let title: String
+    var help: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            if let help, !help.isEmpty {
+                SettingsHelpTip(text: help)
+            }
+        }
+    }
+}
+
+struct SettingsToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+    var help: String?
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            SettingsLabel(title: title, help: help)
+        }
+        .settingsRow()
+    }
+}
+
+struct SettingsPicker<Selection: Hashable, Content: View>: View {
+    let title: String
+    @Binding var selection: Selection
+    var help: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Picker(selection: $selection) {
+            content
+        } label: {
+            SettingsLabel(title: title, help: help)
+        }
+        .settingsRow()
+    }
+}
+
 /// Text field with a clear action for empty-means-default values.
 struct SettingsTextField: View {
     let title: String
     @Binding var text: String
     var prompt: String = ""
+    var help: String?
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             HStack(spacing: 8) {
                 TextField("", text: $text, prompt: prompt.isEmpty ? nil : Text(prompt))
                     .textFieldStyle(.roundedBorder)
@@ -40,6 +108,8 @@ struct SettingsTextField: View {
                     .accessibilityLabel(L10n.Settings.clear)
                 }
             }
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
     }
@@ -49,10 +119,11 @@ struct SettingsTextField: View {
 struct SettingsSecureField: View {
     let title: String
     @Binding var text: String
+    var help: String?
     @State private var revealed = false
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             HStack(spacing: 8) {
                 Group {
                     if revealed {
@@ -82,6 +153,8 @@ struct SettingsSecureField: View {
                     .accessibilityLabel(L10n.Settings.clear)
                 }
             }
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
     }
@@ -91,9 +164,10 @@ struct SettingsPathField: View {
     let title: String
     @Binding var text: String
     let chooseDirectory: Bool
+    var help: String?
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             HStack(spacing: 8) {
                 TextField("", text: $text)
                     .textFieldStyle(.roundedBorder)
@@ -117,6 +191,8 @@ struct SettingsPathField: View {
                     }
                 }
             }
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
     }
@@ -163,14 +239,17 @@ enum PathPicker {
 struct SettingsIntField: View {
     let title: String
     @Binding var value: Int
+    var help: String?
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             TextField("", value: $value, format: .number)
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
                 .multilineTextAlignment(.trailing)
                 .frame(width: 140)
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
     }
@@ -179,14 +258,17 @@ struct SettingsIntField: View {
 struct SettingsDoubleField: View {
     let title: String
     @Binding var value: Double
+    var help: String?
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             TextField("", value: $value, format: .number.precision(.fractionLength(0...4)))
                 .textFieldStyle(.roundedBorder)
                 .labelsHidden()
                 .multilineTextAlignment(.trailing)
                 .frame(width: 140)
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
     }
@@ -216,11 +298,12 @@ struct SettingsTextArea: View {
     let title: String
     @Binding var text: String
     var minHeight: CGFloat = 70
+    var help: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(title)
+                SettingsLabel(title: title, help: help)
                 Spacer()
                 if !text.isEmpty {
                     Button(L10n.Settings.clear) { text = "" }
@@ -251,13 +334,12 @@ struct SettingsStringList: View {
     let title: String
     @Binding var items: [String]
     var prompt: String = ""
+    var help: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
             if !title.isEmpty {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelpHeader(title: title, help: help)
             }
             if items.isEmpty {
                 Text(L10n.Settings.emptyList)
@@ -306,12 +388,11 @@ struct SettingsStringList: View {
 struct SettingsAppList: View {
     let title: String
     @Binding var items: [String]
+    var help: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsHelpHeader(title: title, help: help)
             if items.isEmpty {
                 Text(L10n.Settings.emptyList)
                     .font(.caption)
@@ -382,6 +463,7 @@ struct SettingsAppList: View {
 struct SettingsBuiltinLanguageList: View {
     let title: String
     @Binding var selection: [String]
+    var help: String?
 
     static let builtIn = [
         "swift", "python", "typescript", "javascript", "vue", "java", "kotlin", "objc",
@@ -409,9 +491,7 @@ struct SettingsBuiltinLanguageList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            SettingsHelpHeader(title: title, help: help)
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), alignment: .leading),
@@ -482,6 +562,7 @@ struct SettingsMapEditor: View {
     let title: String
     @Binding var map: [String: String]
     var multiline = false
+    var help: String?
     @State private var newKey = ""
     @State private var newValue = ""
 
@@ -492,9 +573,7 @@ struct SettingsMapEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
             if !title.isEmpty {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelpHeader(title: title, help: help)
             }
             if map.isEmpty {
                 Text(L10n.Settings.emptyEntries)
@@ -563,24 +642,42 @@ struct SettingsMapEditor: View {
 struct SettingsToolDefaultsEditor: View {
     let title: String
     @Binding var defaults: [String: [String: Int]]
+    var help: String?
     @State private var newTool = ""
     @State private var newArg = ""
     @State private var newValue = 0
 
-    private var trimmedTool: String {
-        newTool.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var activeTool: String {
+        SettingsOptions.toolDefaultArgs[newTool] != nil
+            ? newTool : (SettingsOptions.toolNames.first ?? "")
     }
 
-    private var trimmedArg: String {
-        newArg.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var toolArgs: [String] {
+        SettingsOptions.toolDefaultArgs[activeTool] ?? []
+    }
+
+    private var activeArg: String {
+        toolArgs.contains(newArg) ? newArg : (toolArgs.first ?? "")
+    }
+
+    private var toolSelection: Binding<String> {
+        Binding(
+            get: { activeTool },
+            set: { tool in
+                newTool = tool
+                newArg = SettingsOptions.toolDefaultArgs[tool]?.first ?? ""
+            },
+        )
+    }
+
+    private var argSelection: Binding<String> {
+        Binding(get: { activeArg }, set: { newArg = $0 })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
             if !title.isEmpty {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                SettingsHelpHeader(title: title, help: help)
             }
             if defaults.isEmpty {
                 Text(L10n.Settings.emptyEntries)
@@ -589,7 +686,7 @@ struct SettingsToolDefaultsEditor: View {
             }
             ForEach(defaults.keys.sorted(), id: \.self) { tool in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tool)
+                    Text(toolLabel(tool))
                         .font(.system(.body, design: .monospaced))
                         .fontWeight(.semibold)
                     ForEach((defaults[tool] ?? [:]).keys.sorted(), id: \.self) { arg in
@@ -621,28 +718,44 @@ struct SettingsToolDefaultsEditor: View {
                 )
             }
             HStack(spacing: 8) {
-                TextField("", text: $newTool, prompt: Text(L10n.Settings.tool))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                TextField("", text: $newArg, prompt: Text(L10n.Settings.argument))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
+                Picker("", selection: toolSelection) {
+                    ForEach(SettingsOptions.toolNames, id: \.self) { tool in
+                        Text(toolLabel(tool)).tag(tool)
+                    }
+                }
+                .labelsHidden()
+                Picker("", selection: argSelection) {
+                    ForEach(toolArgs, id: \.self) { arg in
+                        Text(arg).tag(arg)
+                    }
+                }
+                .labelsHidden()
                 TextField("", value: $newValue, format: .number)
                     .textFieldStyle(.roundedBorder)
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
                     .frame(width: 100)
                 Button(L10n.Settings.add) {
-                    guard !trimmedTool.isEmpty, !trimmedArg.isEmpty else { return }
-                    defaults[trimmedTool, default: [:]][trimmedArg] = newValue
-                    newTool = ""
-                    newArg = ""
+                    guard !activeTool.isEmpty, !activeArg.isEmpty else { return }
+                    defaults[activeTool, default: [:]][activeArg] = newValue
                     newValue = 0
                 }
-                .disabled(trimmedTool.isEmpty || trimmedArg.isEmpty)
+                .disabled(activeTool.isEmpty || activeArg.isEmpty)
             }
         }
         .settingsRow()
+    }
+
+    private func toolLabel(_ tool: String) -> String {
+        switch tool {
+        case "recall": L10n.Settings.toolRecall
+        case "catch_up": L10n.Settings.toolCatchUp
+        case "project_lookup": L10n.Settings.toolProjectLookup
+        case "project_impact": L10n.Settings.toolProjectImpact
+        case "websearch_engine": L10n.Settings.toolWebsearchEngine
+        case "read_url": L10n.Settings.toolReadURL
+        default: L10n.Settings.optionInvalid(value: tool)
+        }
     }
 
     private func argBinding(tool: String, arg: String) -> Binding<Int> {
@@ -667,21 +780,210 @@ struct SettingsToolDefaultsEditor: View {
     }
 }
 
+struct SettingsFilterTypeList: View {
+    let title: String
+    @Binding var selection: [String]
+    var help: String?
+
+    private var selectedTypes: Set<RSSFilterType> {
+        RSSFilterType.resolveSet(selection)
+    }
+
+    private var unknownValues: [String] {
+        var seen = Set<String>()
+        return selection.filter { value in
+            RSSFilterType.resolve(value) == nil && seen.insert(value).inserted
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
+            SettingsHelpHeader(title: title, help: help)
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), alignment: .leading),
+                    GridItem(.flexible(), alignment: .leading),
+                ],
+                alignment: .leading,
+                spacing: 8,
+            ) {
+                ForEach(RSSFilterType.allCases, id: \.self) { type in
+                    Toggle(isOn: binding(for: type)) {
+                        Text(type.label)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            ForEach(unknownValues, id: \.self) { value in
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(L10n.Settings.optionInvalid(value: value))
+                        .font(.caption)
+                    Spacer()
+                    Button(role: .destructive) {
+                        selection.removeAll { $0 == value }
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help(L10n.Settings.remove)
+                    .accessibilityLabel(L10n.Settings.remove)
+                }
+            }
+        }
+        .settingsRow()
+    }
+
+    private func binding(for type: RSSFilterType) -> Binding<Bool> {
+        Binding(
+            get: { selectedTypes.contains(type) },
+            set: { isOn in
+                var next = selectedTypes
+                if isOn {
+                    next.insert(type)
+                } else {
+                    next.remove(type)
+                }
+                let canonical = RSSFilterType.allCases
+                    .filter { next.contains($0) }
+                    .map(\.rawValue)
+                selection = canonical + unknownValues
+            },
+        )
+    }
+}
+
+struct SettingsPromptTemplatesEditor: View {
+    let title: String
+    @Binding var templates: [String: String]
+    var help: String?
+    @State private var newFeature = ""
+
+    private var availableFeatures: [String] {
+        SettingsOptions.promptFeatures.filter { templates[$0] == nil }
+    }
+
+    private var featureSelection: Binding<String> {
+        Binding(
+            get: {
+                availableFeatures.contains(newFeature)
+                    ? newFeature : (availableFeatures.first ?? "")
+            },
+            set: { newFeature = $0 },
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.itemSpacing) {
+            if !title.isEmpty {
+                SettingsHelpHeader(title: title, help: help)
+            }
+            if templates.isEmpty {
+                Text(L10n.Settings.emptyEntries)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            ForEach(templates.keys.sorted(), id: \.self) { feature in
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(featureLabel(feature))
+                            .font(.system(.body, design: .monospaced))
+                        Spacer()
+                        Button(role: .destructive) {
+                            templates.removeValue(forKey: feature)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help(L10n.Settings.remove)
+                        .accessibilityLabel(L10n.Settings.remove)
+                    }
+                    SettingsTextEditorBox(
+                        text: templateBinding(for: feature), minHeight: 70, maxHeight: 140,
+                    )
+                }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.secondary.opacity(0.06))
+                )
+            }
+            if !availableFeatures.isEmpty {
+                HStack(spacing: 8) {
+                    Picker("", selection: featureSelection) {
+                        ForEach(availableFeatures, id: \.self) { feature in
+                            Text(featureLabel(feature)).tag(feature)
+                        }
+                    }
+                    .labelsHidden()
+                    Button(L10n.Settings.add) {
+                        let feature = featureSelection.wrappedValue
+                        guard !feature.isEmpty else { return }
+                        templates[feature] = ""
+                    }
+                }
+            }
+        }
+        .settingsRow()
+    }
+
+    private func featureLabel(_ feature: String) -> String {
+        switch feature {
+        case "translate": L10n.Settings.promptFeatureTranslate
+        case "translate_auto": L10n.Settings.promptFeatureTranslateAuto
+        default: L10n.Settings.optionInvalid(value: feature)
+        }
+    }
+
+    private func templateBinding(for feature: String) -> Binding<String> {
+        Binding(
+            get: { templates[feature] ?? "" },
+            set: { templates[feature] = $0 },
+        )
+    }
+}
+
 /// Picker that keeps a hand-edited value selectable even when outside the offered list.
 struct SettingsLanguagePicker: View {
     let title: String
     @Binding var selection: String
+    var allowAuto = true
+    var help: String?
+
+    private var options: [TranslationLanguages.Option] {
+        TranslationLanguages.all.filter { allowAuto || $0.code != "auto" }
+    }
 
     var body: some View {
-        Picker(title, selection: $selection) {
-            ForEach(TranslationLanguages.all) { language in
+        Picker(selection: $selection) {
+            ForEach(options) { language in
                 Text(language.name).tag(language.code)
             }
-            let known = TranslationLanguages.all.contains { $0.code == selection }
-            if !known, !selection.isEmpty {
-                Text(selection).tag(selection)
+            if !options.contains(where: { $0.code == selection }) {
+                Text(L10n.Settings.optionInvalid(value: selection)).tag(selection)
             }
+        } label: {
+            SettingsLabel(title: title, help: help)
         }
         .settingsRow()
+    }
+}
+
+struct SettingsHelpHeader: View {
+    let title: String
+    var help: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if let help, !help.isEmpty {
+                SettingsHelpTip(text: help)
+            }
+        }
     }
 }

@@ -64,7 +64,7 @@
 ## 内容类别与过滤（2026-12-16）
 
 - 质量评分器在 `dimensions`/`reasons` 之外返回 `category`（`text` / `media` / `document` / `other`）与 `types` 数组（15 类：`personal_narrative`、`statistics_only`、`release_announcement`、`advertisement`、`tool_showcase`、`duplicate`、`outdated`、`shallow`、`policy_advocacy`、`institutional_statement`、`product_launch`、`podcast_episode`、`security_roundup`、`dataset_release`、`opinion_roundup`），缓存与接口响应一并保留
-- `rss.daily.filterTypes` 为过滤数组配置，值支持 canonical 键名、中文标签与英文标签；`RSSFilterType.resolveSet` 归一化，未知值记日志
+- `rss.daily.filterTypes` 为过滤数组配置，值支持 canonical 键名、中文标签与英文标签；`RSSFilterType.resolveSet` 归一化，未知值记日志；设置页用复选框列出 15 个内置类型并阻断保存未知值
 - 确定性预分类 `RSSPreclassifier.filterTypes` 按标题/链接/来源规则在抓正文前直接过滤命中条目（描述不参与，避免 feed 全文摘要误判）；周刊拆出的外链也走同一预分类。LLM `types` 结果命中配置数组时也过滤，原因文案取对应本地化类型标签
 - `RSSQualitySelection.excludedCategory` 识别 `media`、`document`，在分数阈值判定前一律过滤，原因文案 `rss.filter_media` / `rss.filter_document`
 - 同事件不做语义去重，去重仅按归一化 URL 判断

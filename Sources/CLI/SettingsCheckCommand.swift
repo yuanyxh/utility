@@ -382,8 +382,8 @@ enum SettingsCheckSample {
         model.config.rss.daily.maxDigestLinks = 5
         model.config.rss.daily.fetchTimeout = 10
         model.config.rss.daily.llmTimeout = 60
-        model.config.rss.daily.filterTypes = ["news", ""]
-        model.config.rss.daily.quality.profile = "custom"
+        model.config.rss.daily.filterTypes = ["advertisement", ""]
+        model.config.rss.daily.quality.profile = "default"
         model.config.rss.daily.quality.threshold = expected.qualityThreshold
         model.config.rss.daily.quality.maxChars = 8000
         model.config.rss.daily.quality.timeout = 90
@@ -446,6 +446,7 @@ enum SettingsCheckSample {
             config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],
             config.modelProxy?.clientText?.injectedTags == ["<tag>"],
             config.rss.daily.quality.threshold == expected.qualityThreshold,
+            config.rss.daily.filterTypes == ["advertisement"],
             config.rss.daily.quality.onError == "filter",
             config.prompts.templates["translate"] == "translate {source}"
         else {
