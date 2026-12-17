@@ -6,7 +6,7 @@ enum RSSQualityOutcome: Equatable {
 }
 
 enum RSSQualitySelection {
-    private static let excludedCategories: Set<String> = ["media", "document"]
+    private static let excludedCategories: Set<String> = ["media", "document", "other"]
 
     static func excludedCategory(_ result: QualityScoreResult?) -> String? {
         guard let result, result.ok else { return nil }
@@ -16,17 +16,48 @@ enum RSSQualitySelection {
         return excludedCategories.contains(value) ? value : nil
     }
 
+    static func excludedCategoryReason(_ category: String) -> String {
+        switch category {
+        case "media": L10n.RSS.filterMedia
+        case "document": L10n.RSS.filterDocument
+        default: L10n.RSS.filterOther
+        }
+    }
+
+    static func hardType(
+        _ result: QualityScoreResult?,
+        configured: Set<RSSFilterType>
+    ) -> RSSFilterType? {
+        guard let result, result.ok else { return nil }
+        return RSSFilterType.matching(result.types, configured: configured)
+            .first(where: \.hardFilter)
+    }
+
+    static func typeReason(
+        _ type: RSSFilterType,
+        result: QualityScoreResult?
+    ) -> String {
+        guard let result, result.ok, let score = result.score else { return type.label }
+        return L10n.RSS.filterTypeWithScore(
+            type: type.label,
+            score: Int(score.rounded())
+        )
+    }
+
     static func outcome(
         result: QualityScoreResult?,
         threshold: Int,
         onError: String,
-        fallbackReason: String
+        fallbackReason: String,
+        deduction: String? = nil
     ) -> RSSQualityOutcome {
         let limit = Double(clampedThreshold(threshold))
         if let result, result.ok, let score = result.score {
             if score >= limit { return .keep }
+            let primary = deduction ?? result.deduction ?? ""
+            let candidates = [primary] + (result.reasons ?? [])
             let reason =
-                (result.reasons ?? [])
+                candidates
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .first { !$0.isEmpty } ?? fallbackReason
             return .filter(reason: reason)

@@ -77,6 +77,17 @@ enum RSSFilterType: String, CaseIterable, Hashable {
         }
     }
 
+    /// 形式类标签在阈值前硬否决；发布/声明/安全/过浅不独立否决
+    var hardFilter: Bool {
+        switch self {
+        case .releaseAnnouncement, .institutionalStatement, .productLaunch,
+            .securityRoundup, .shallow:
+            false
+        default:
+            true
+        }
+    }
+
     private static let aliases: [String: RSSFilterType] = {
         var map: [String: RSSFilterType] = [:]
         for type in RSSFilterType.allCases {
@@ -151,6 +162,14 @@ enum RSSPreclassifier {
         "youtu.be",
     ]
 
+    private static let codeHosts = ["github.com", "gitlab.com"]
+
+    private static let reservedRepoOwners: Set<String> = [
+        "about", "collections", "explore", "features", "login", "marketplace",
+        "orgs", "pricing", "search", "settings", "signup", "sponsors",
+        "topics", "trending",
+    ]
+
     static func classify(
         title: String,
         link: String,
@@ -203,6 +222,9 @@ enum RSSPreclassifier {
 
         if isPodcast(title: text, host: host, path: path, hay: hay) {
             add(.podcastEpisode)
+        }
+        if isRepoHomepage(host: host, path: path) {
+            add(.toolShowcase)
         }
         if matches(
             #"\bhow i\b|\bi (built|made|spent|wrote|tried|left|quit|switched|migrated)\b|\bmy (setup|workflow|journey|experience|story)\b|个人叙事|个人经历|我的.{0,6}(经历|故事|实践|折腾)"#,
@@ -277,6 +299,14 @@ enum RSSPreclassifier {
             add(.shallow)
         }
         return found
+    }
+
+    private static func isRepoHomepage(host: String, path: String) -> Bool {
+        guard codeHosts.contains(where: { host == $0 || host.hasSuffix(".\($0)") })
+        else { return false }
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count == 2 else { return false }
+        return !reservedRepoOwners.contains(parts[0].lowercased())
     }
 
     private static func isPodcast(

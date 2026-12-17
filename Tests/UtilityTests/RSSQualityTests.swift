@@ -64,12 +64,14 @@ final class RSSQualityTests: XCTestCase {
         let encodedItems = body["items"] as? [[String: Any]]
         XCTAssertEqual(encodedItems?.first?["id"] as? String, "0")
         XCTAssertEqual(encodedItems?.first?["text"] as? String, "body")
+        XCTAssertEqual(encodedItems?.first?["truncated"] as? Bool, false)
     }
 
     func testQualityResponseDecodesPartialFailures() throws {
         let json = """
             {"ok":true,"trace_id":"rt_1","results":[
               {"id":"0","ok":true,"score":82.5,"reasons":["deep"],
+               "deduction":"lacks data",
                "dimensions":[{"name":"depth","score":82.5,"weight":0.25}],
                "category":"media","types":["release_announcement","dataset_release"],
                "engine":"llm","degraded":false,"truncated":false,"cached":false},
@@ -83,6 +85,7 @@ final class RSSQualityTests: XCTestCase {
         XCTAssertEqual(response.traceId, "rt_1")
         XCTAssertEqual(response.results?.count, 2)
         XCTAssertEqual(response.results?.first?.score, 82.5)
+        XCTAssertEqual(response.results?.first?.deduction, "lacks data")
         XCTAssertEqual(response.results?.first?.category, "media")
         XCTAssertEqual(
             response.results?.first?.types, ["release_announcement", "dataset_release"]

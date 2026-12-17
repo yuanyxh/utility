@@ -7,6 +7,7 @@ final class RSSQualitySelectionTests: XCTestCase {
         ok: Bool = true,
         score: Double? = 70,
         reasons: [String]? = nil,
+        deduction: String? = nil,
         category: String? = nil,
         types: [String]? = nil
     ) -> QualityScoreResult {
@@ -16,6 +17,7 @@ final class RSSQualitySelectionTests: XCTestCase {
             score: score,
             dimensions: nil,
             reasons: reasons,
+            deduction: deduction,
             signals: nil,
             category: category,
             types: types,
@@ -83,7 +85,10 @@ final class RSSQualitySelectionTests: XCTestCase {
             "document"
         )
         XCTAssertNil(RSSQualitySelection.excludedCategory(result(score: 90, category: "text")))
-        XCTAssertNil(RSSQualitySelection.excludedCategory(result(score: 90, category: "other")))
+        XCTAssertEqual(
+            RSSQualitySelection.excludedCategory(result(score: 90, category: "Other")),
+            "other"
+        )
         XCTAssertNil(
             RSSQualitySelection.excludedCategory(result(ok: false, score: nil, category: "media"))
         )
@@ -146,6 +151,51 @@ final class RSSQualitySelectionTests: XCTestCase {
             fallbackReason: "fallback"
         )
         XCTAssertEqual(outcome, .filter(reason: "fallback"))
+    }
+
+    func testDeductionTakesPrecedenceOverCreditReasons() {
+        let outcome = RSSQualitySelection.outcome(
+            result: result(
+                score: 10,
+                reasons: ["提供了具体发现细节"],
+                deduction: "仅为验证流水账"
+            ),
+            threshold: 60,
+            onError: "keep",
+            fallbackReason: "fallback"
+        )
+        XCTAssertEqual(outcome, .filter(reason: "仅为验证流水账"))
+    }
+
+    func testHardTypeFiltersOnlyFormTypesAboveThreshold() {
+        let configured = RSSFilterType.resolveSet(["工具展示", "过浅", "发版公告"])
+        let repo = result(score: 90, types: ["tool_showcase"])
+        XCTAssertEqual(
+            RSSQualitySelection.hardType(repo, configured: configured),
+            .toolShowcase
+        )
+        let shallow = result(score: 90, types: ["shallow"])
+        XCTAssertNil(RSSQualitySelection.hardType(shallow, configured: configured))
+        let release = result(score: 90, types: ["release_announcement"])
+        XCTAssertNil(RSSQualitySelection.hardType(release, configured: configured))
+        XCTAssertNil(
+            RSSQualitySelection.hardType(
+                result(ok: false, score: nil, types: ["tool_showcase"]),
+                configured: configured
+            )
+        )
+    }
+
+    func testTypeReasonIncludesScoreWhenAvailable() {
+        let reason = RSSQualitySelection.typeReason(
+            .toolShowcase,
+            result: result(score: 70.6)
+        )
+        XCTAssertTrue(reason.contains("71"))
+        XCTAssertEqual(
+            RSSQualitySelection.typeReason(.toolShowcase, result: nil),
+            RSSFilterType.toolShowcase.label
+        )
     }
 
     func testClampsAndChunkRanges() {

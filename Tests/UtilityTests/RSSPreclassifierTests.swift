@@ -79,6 +79,29 @@ final class RSSPreclassifierTests: XCTestCase {
         )
     }
 
+    func testGitHubRepoHomepageIsToolShowcase() {
+        XCTAssertTrue(
+            types("gofiber/fiber", link: "https://github.com/gofiber/fiber")
+                .contains(.toolShowcase)
+        )
+        XCTAssertTrue(
+            types(
+                "gofiber/fiber",
+                link: "https://github.com/gofiber/fiber/"
+            ).contains(.toolShowcase)
+        )
+        XCTAssertFalse(
+            types(
+                "Add KDB table engine",
+                link: "https://github.com/ClickHouse/ClickHouse/pull/140426"
+            ).contains(.toolShowcase)
+        )
+        XCTAssertFalse(
+            types("topics", link: "https://github.com/topics/rust")
+                .contains(.toolShowcase)
+        )
+    }
+
     func testBroadWordsDoNotTriggerLaunchOrRelease() {
         XCTAssertFalse(types("The open source supply chain problem").contains(.productLaunch))
         XCTAssertFalse(types("Securing open source dependencies").contains(.productLaunch))

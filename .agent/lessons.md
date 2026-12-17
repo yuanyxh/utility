@@ -122,3 +122,12 @@ temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样�
 解决：设置路径清单与 `default-config.yaml` 叶子键做覆盖断言；可选段用容错 `decodeOr` 且默认值与模板对齐；
 未知键深合并时排除可在 UI 删除的动态映射（`synonyms`/`toolDefaults`/`prompts.templates`）；
 隔离验证落在临时 `HOME` + `CFFIXED_USER_HOME`，并先断言与账户 HOME 不同。
+
+## 质量评分的输入与缓存键（2026-12-17）
+
+场景：RSS 质量判别器 2026-12-17 误判排查与修复。
+事实：用 `RSSBodyBudget.fit` 降级后的正文送评分，代码块/链接被剥离导致 chrome 等长文从 16976 字降到 3115 字并被扣分；
+质量标签 `shallow` 与 90.7 分矛盾且被配满 15 类的 `filterTypes` 在阈值前硬否决；`truncated` 信号参与提示词却未进 gateway 缓存键。
+决策：评分用原始正文按 `quality.maxChars` 截取并显式传 `truncated`，摘要/预览才用预算降级；形式类标签才在阈值前硬否决，
+发布/声明/安全/过浅不独立否决；影响提示词或结果的信号（含 `truncated`）必须进入缓存键。
+适用范围：utility RSS 质量评分链与 agent-gateway quality 服务。

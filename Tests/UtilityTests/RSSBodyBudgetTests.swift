@@ -65,4 +65,10 @@ final class RSSBodyBudgetTests: XCTestCase {
         XCTAssertTrue(fitted.contains("省略") || fitted.contains("omitted"))
         XCTAssertTrue(fitted.contains("\n\n"))
     }
+
+    func testExceedsLimit() {
+        XCTAssertFalse(RSSBodyBudget.exceedsLimit("abc", limit: 3))
+        XCTAssertTrue(RSSBodyBudget.exceedsLimit("abcd", limit: 3))
+        XCTAssertFalse(RSSBodyBudget.exceedsLimit("abcd", limit: 0))
+    }
 }

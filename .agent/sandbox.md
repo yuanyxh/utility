@@ -289,3 +289,11 @@
 - MCP：真实服务调用 `anchor_list`、`anchor_get("我")`（用户锚点 356 facts / 129 memories / 3 related）、`recall("我在龙华")`（status ok、3 results、anchors 含 用户/我 alias）；服务日志 0 ERROR/Traceback。
 - 清理：VM 临时目录移入 `~/.Trash`，服务停止，VM 已 `lume stop`；宿主生产库 mtime/大小未变，未生成新备份文件。
 - 证据：`agent-gateway/.agent/plans/2026-12-16-memory-anchors/evidence/vm-e2e.md` 与 `vm-mcp-server.log`。
+
+## 2026-12-17 质量判别器修复 RSS 实跑
+
+- Level: process（L2 链路 + L3 隔离实跑产物）。临时 HOME/CFFIXED_USER_HOME + 临时 config/cache/output/data.sqlite；种子为 2026-12-17 人工修正的 17 条真实链接（生产 rss_item 只读复制元数据，4 条周刊外链按日报标题合成）。Gateway 源码局部 REST（19015），真实 LLM，不写生产库。
+- 首轮：articles=13 filtered=4，math.mit 仍入主列表（category text 83.5）→ 收紧提示词 other/流水账与截断规则，并把质量评分改用原始正文按 `quality.maxChars` 截取（不走 RSSBodyBudget 剥离代码块）。
+- 终轮：`utility rss --digest --date 2026-12-17` exit 0，日志 `scored=16 keep=15 filtered=2`、`articles=15 filtered=2 failed=0`；`gofiber/fiber` 预分类过滤（工具展示），`math.mit/further` 评分 category=other 过滤（非文章页面），人工修正的 15 条全部进入主列表；16 条评分全部 ok（avg 75.1）。
+- 校验：swift build；run-tests.sh（165 Swift tests + l10n/contracts/checks）；gateway quality 43 tests；提示词副本两仓 diff 一致；清理临时目录移入 `~/.Trash`，19015 无监听；生产 config.yaml 未变、debug.log 无临时路径/19015 记录。
+- 限制：生产 `/Applications/Utility.app` 与 9001 gateway 仍为旧版本，未部署；真实 LLM 分类存在个案波动。

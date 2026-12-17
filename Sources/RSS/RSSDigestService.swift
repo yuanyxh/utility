@@ -93,7 +93,8 @@ final class RSSDigestService {
             expanded.map(\.link),
             maxChars: cfg.articleMaxChars,
             timeout: TimeInterval(cfg.fetchTimeout),
-            width: cfg.maxConcurrency
+            width: cfg.maxConcurrency,
+            fit: false
         )
         var ready: [(entry: Entry, text: String)] = []
         for entry in expanded {
@@ -107,9 +108,7 @@ final class RSSDigestService {
                     ))
                 continue
             }
-            var copy = entry
-            copy.text = text
-            ready.append((copy, text))
+            ready.append((entry, text))
         }
         let scored = await scoreEntries(ready, cfg: cfg)
         guard scored.responded || ready.isEmpty else {
@@ -204,7 +203,7 @@ final class RSSDigestService {
                 continue
             }
             var entry = entry
-            entry.text = text
+            entry.text = RSSBodyBudget.fit(text, limit: cfg.articleMaxChars)
             ready.append(entry)
         }
 
@@ -392,11 +391,13 @@ final class RSSDigestService {
             }
             let chunk = Array(entries[range])
             let items = chunk.enumerated().map { offset, item in
-                QualityScoreItem(
+                let raw = item.text
+                return QualityScoreItem(
                     id: String(range.lowerBound + offset),
-                    text: item.text,
+                    text: String(raw.prefix(maxChars)),
                     title: item.entry.title,
-                    source: item.entry.feed
+                    source: item.entry.feed,
+                    truncated: RSSBodyBudget.exceedsLimit(raw, limit: maxChars)
                 )
             }
             do {
@@ -441,21 +442,29 @@ final class RSSDigestService {
         let threshold = RSSQualitySelection.clampedThreshold(cfg.quality.threshold)
         let configured = RSSFilterType.resolveSet(cfg.filterTypes)
         for (index, entry) in entries.enumerated() {
-            if let category = RSSQualitySelection.excludedCategory(results[index]) {
-                let reason = category == "media" ? L10n.RSS.filterMedia : L10n.RSS.filterDocument
-                filtered.append(filteredEntry(entry, reason))
+            let result = results[index]
+            if let category = RSSQualitySelection.excludedCategory(result) {
+                filtered.append(
+                    filteredEntry(
+                        entry,
+                        RSSQualitySelection.excludedCategoryReason(category)
+                    ))
                 continue
             }
-            let matched = RSSFilterType.matching(results[index]?.types, configured: configured)
-            if let type = matched.first {
-                filtered.append(filteredEntry(entry, type.label))
+            if let type = RSSQualitySelection.hardType(result, configured: configured) {
+                filtered.append(
+                    filteredEntry(
+                        entry,
+                        RSSQualitySelection.typeReason(type, result: result)
+                    ))
                 continue
             }
             let outcome = RSSQualitySelection.outcome(
-                result: results[index],
+                result: result,
                 threshold: threshold,
                 onError: cfg.quality.onError,
-                fallbackReason: fallback
+                fallbackReason: fallback,
+                deduction: result?.deduction
             )
             switch outcome {
             case .keep:
@@ -773,7 +782,8 @@ final class RSSDigestService {
         maxChars: Int,
         timeout: TimeInterval,
         width: Int,
-        keepLinks: Bool = false
+        keepLinks: Bool = false,
+        fit: Bool = true
     ) async -> FetchedPages {
         let unique = Array(Set(urls.filter { !$0.isEmpty }))
         var pages = FetchedPages()
@@ -795,13 +805,13 @@ final class RSSDigestService {
                         if case .success(let payload) = first {
                             firstRejection = Self.rejection(payload.0, page: payload.1)
                             if firstRejection == nil, !Self.isThin(payload.0, page: payload.1) {
-                                return (
-                                    url,
-                                    .success(
-                                        RSSBodyBudget.fit(
-                                            payload.0, limit: maxChars, keepLinks: keepLinks
-                                        ))
-                                )
+                                let body =
+                                    fit
+                                    ? RSSBodyBudget.fit(
+                                        payload.0, limit: maxChars, keepLinks: keepLinks
+                                    )
+                                    : payload.0
+                                return (url, .success(body))
                             }
                         }
                         let fallback = await Self.readPage(
@@ -816,13 +826,13 @@ final class RSSDigestService {
                             if let failure = Self.rejection(payload.0, page: payload.1) {
                                 return (url, .failure(failure))
                             }
-                            return (
-                                url,
-                                .success(
-                                    RSSBodyBudget.fit(
-                                        payload.0, limit: maxChars, keepLinks: keepLinks
-                                    ))
-                            )
+                            let body =
+                                fit
+                                ? RSSBodyBudget.fit(
+                                    payload.0, limit: maxChars, keepLinks: keepLinks
+                                )
+                                : payload.0
+                            return (url, .success(body))
                         case .failure(let failure):
                             if let firstRejection {
                                 return (url, .failure(firstRejection))

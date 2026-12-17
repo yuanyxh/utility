@@ -5,6 +5,10 @@ enum RSSBodyBudget {
     static let minBodyChars = 200
     static let headingExcerptChars = 200
 
+    static func exceedsLimit(_ text: String, limit: Int) -> Bool {
+        limit > 0 && normalize(text).count > limit
+    }
+
     static func fit(
         _ text: String,
         limit: Int,

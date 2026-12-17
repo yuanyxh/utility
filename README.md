@@ -230,7 +230,7 @@ rss:
 
 With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
 
-The digest pipeline is: fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/quarter/YYYY-MM-DD.md`. It has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL only; already-archived and repeated links never appear in the output.
+The digest pipeline is: fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/quarter/YYYY-MM-DD.md`. Quality scoring uses the raw body clipped to `quality.maxChars` with a `truncated` flag when clipping occurs; summaries and previews use the budget-degraded body. Form types (personal narrative, statistics-only, advertisement, tool showcase, duplicate, outdated, policy advocacy, podcast, dataset release, opinion roundup) filter before and after scoring; release announcement, product launch, institutional statement, security roundup and shallow never veto a high-scoring item on their own, and filtered items show the scorer's `deduction` (form-type filters append the quality score). `category` values `media`, `document` and `other` are always filtered. GitHub/GitLab repository homepages are deterministically classified as tool showcases. It has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL only; already-archived and repeated links never appear in the output.
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -247,7 +247,7 @@ The digest pipeline is: fetch → URL dedupe → deterministic pre-classificatio
 | `rss.daily.maxDigestLinks` | `10` | max external links expanded from a weekly digest |
 | `rss.daily.fetchTimeout` | `20` | per-page fetch timeout (seconds) |
 | `rss.daily.llmTimeout` | `120` | per LLM call timeout (seconds) |
-| `rss.daily.filterTypes` | `[]` | content types to drop (chosen from the built-in list in Settings) |
+| `rss.daily.filterTypes` | `[]` | content types to drop (chosen from Settings); form types veto before/after scoring, other labels never veto a high-scoring item |
 | `rss.daily.quality.profile` | `default` | gateway quality profile defined under `quality.profiles`; only existing profiles are selectable |
 | `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item |
 | `rss.daily.quality.maxChars` | `12000` | characters of body sent for scoring |

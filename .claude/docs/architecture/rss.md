@@ -56,23 +56,30 @@
 
 - 质量评分是 RSS 日报唯一的筛选路径：由 gateway `/api/quality/score_batch` 评分决定保留/过滤；原 `rss_filter` 路径、提示词与专用原因文案已移除
 - 流程：确定性预分类识别 `kind` 与过滤类型 → `expandDigests` 拆周刊外链 → 统一抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、最多 `maxItems` 条）→ `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
+- 正文超预算时宿主记录并随评分项传 `truncated=true`；gateway 将 `truncated` 作为规则信号交给提示词，禁止模型因截断扣分或标记 `shallow`
+- 类型标签分两类：形式类（个人叙事/纯统计/广告/工具展示/重复/过时/政策倡议/播客/数据集/观点汇总）在评分前后均可硬过滤；发布公告/模型产品发布/机构声明/例行安全汇总/过浅不独立否决高分，低于阈值时由 `deduction` 解释；形式类过滤理由附质量分 `rss.filter_type_with_score`
+- `category` 过滤覆盖 `media` / `document` / `other`；`other` 包括仓库主页、PR 页、工具页、列表页与流水账式结果页，理由为 `rss.filter_other`。GitHub/GitLab 仓库主页链接另由确定性预分类标为工具展示
+- 过滤理由优先使用评分器 `deduction`（专项扣分依据），缺失时回退 `reasons` 首条；类型过滤显示 `标签（质量分 N）`
 - 周刊/汇总条目本身不评分，拆出的外链生成独立条目逐条评分；周刊页抓取失败或拆不出外链沿用现有已过滤原因
 - `RSSPreclassifier.isDigest` 按周刊域名、`/issues/<n>` 路径与标题/来源关键词确定性判断周刊；GitHub 仓库链接始终按文章处理，不再调用 LLM `rss_meta`
 - 全量评分失败且存在可评分正文时抛 `RSSDigestError.qualityUnavailable` 中止日报；`dryRun` 只做预筛计数，不抓正文不评分
-- 过滤理由来自评分器 `reasons`（`reason_language` 跟随 `translation.firstLang`）；旧配置中的 `rss.daily.quality.mode` 键解码时忽略
+- 旧配置中的 `rss.daily.quality.mode` 键解码时忽略
 
 ## 内容类别与过滤（2026-12-16）
 
-- 质量评分器在 `dimensions`/`reasons` 之外返回 `category`（`text` / `media` / `document` / `other`）与 `types` 数组（15 类：`personal_narrative`、`statistics_only`、`release_announcement`、`advertisement`、`tool_showcase`、`duplicate`、`outdated`、`shallow`、`policy_advocacy`、`institutional_statement`、`product_launch`、`podcast_episode`、`security_roundup`、`dataset_release`、`opinion_roundup`），缓存与接口响应一并保留
+- 质量评分器在 `dimensions`/`reasons`/`deduction` 之外返回 `category`（`text` / `media` / `document` / `other`）与 `types` 数组（15 类：`personal_narrative`、`statistics_only`、`release_announcement`、`advertisement`、`tool_showcase`、`duplicate`、`outdated`、`shallow`、`policy_advocacy`、`institutional_statement`、`product_launch`、`podcast_episode`、`security_roundup`、`dataset_release`、`opinion_roundup`），缓存与接口响应一并保留
+- `gateway` 校验：`deduction` 为必填字符串；`types` 含 `shallow` 且加权分 ≥ 60 视为矛盾输出，重试并最终按 `invalid_response` 处理
 - `rss.daily.filterTypes` 为过滤数组配置，值支持 canonical 键名、中文标签与英文标签；`RSSFilterType.resolveSet` 归一化，未知值记日志；设置页用复选框列出 15 个内置类型并阻断保存未知值
-- 确定性预分类 `RSSPreclassifier.filterTypes` 按标题/链接/来源规则在抓正文前直接过滤命中条目（描述不参与，避免 feed 全文摘要误判）；周刊拆出的外链也走同一预分类。LLM `types` 结果命中配置数组时也过滤，原因文案取对应本地化类型标签
-- `RSSQualitySelection.excludedCategory` 识别 `media`、`document`，在分数阈值判定前一律过滤，原因文案 `rss.filter_media` / `rss.filter_document`
+- 确定性预分类 `RSSPreclassifier.filterTypes` 按标题/链接/来源规则在抓正文前直接过滤命中条目（描述不参与，避免 feed 全文摘要误判）；周刊拆出的外链也走同一预分类；GitHub/GitLab 仓库主页（两段路径、非保留前缀）确定性标为 `tool_showcase`
+- LLM `types` 结果中仅 `RSSFilterType.hardFilter` 形式类类型在阈值前硬过滤，其余类型不参与否决，由分数与 `deduction` 决定
+- `RSSQualitySelection.excludedCategory` 识别 `media`、`document`、`other`，在分数阈值判定前一律过滤，原因文案 `rss.filter_media` / `rss.filter_document` / `rss.filter_other`
 - 同事件不做语义去重，去重仅按归一化 URL 判断
 
 ## 正文预算、摘要与 JSON 抢救（2026-12-16）
 
 - `RSSBodyBudget.fit` 按 `articleMaxChars` 单篇预算处理正文；超预算依次降级：1) 压缩多余空行与空格；2) 按 Markdown 去除代码块/链接/图片；3) 保留各层级标题及其后 200 字；4) 保留开头、中段、结尾并用 `rss.body_omitted` 明确标注省略字数
 - 抓取正文请求 `max_chars=0` 取完整正文后由宿主执行预算降级，避免 gateway 简单截断丢失中段与结尾
+- 质量评分使用原始正文按 `quality.maxChars` 截取并传 `truncated`，不走 `RSSBodyBudget.fit` 的代码块/图片剥离，避免预算降级拉低深度文章评分；摘要与预览仍用预算降级后的正文
 - 正文过短（<200 字）、命中付费墙或截断警告（含 `truncated`/warnings 含 short、incomplete、javascript）时进入「失败条目」，不进入主列表；付费墙判定短页面（<1500 字）命中任一标记，长页面需多个强标记，避免正文/页脚措辞误判，只按最终 tier 结果判定 thin 不看过往 attempts
 - 摘要缺失时 `summarizeChunk` 对缺失条目（含单条）做二分/单条重试（depth 上限 2）；仍缺失则降级保留正文预览与质量评分理由，不归入已过滤
 - JSON 抢救从 `items` 扩展到 `links`：截断响应只保留语法完整对象，缺失条目由重试补齐；测试见 `RSSDigestServiceJSONTests`
