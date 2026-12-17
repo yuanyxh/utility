@@ -131,7 +131,10 @@ final class RSSDigestRenderTests: XCTestCase {
                 )
             ]
         )
-        XCTAssertTrue(text.contains("- [Release Notes(发布说明)](https://example.com/r)\n  > 发版公告"))
+        XCTAssertTrue(
+            text.contains(
+                "### 发版公告\n\n- [Release Notes(发布说明)](https://example.com/r)"
+            ))
     }
 
     func testPreviewPreservesLinesAndTruncates() {
@@ -177,7 +180,55 @@ final class RSSDigestRenderTests: XCTestCase {
                 )
             ]
         )
-        XCTAssertTrue(text.contains("  > 第一行 第二行"))
+        XCTAssertTrue(text.contains("### 第一行 第二行"))
+    }
+
+    func testFilteredGroupsByReasonKeepingFirstSeenOrder() {
+        let entries = [
+            ("A", "工具展示"), ("B", "发版公告"), ("C", "工具展示"), ("D", "广告"),
+            ("E", "发版公告"),
+        ].map { title, reason in
+            RSSDigestRender.Filtered(
+                title: title,
+                url: "https://example.com/\(title)",
+                feed: "Feed",
+                reason: reason
+            )
+        }
+        let text = RSSDigestRender.render(day: "2026-12-17", articles: [], filtered: entries)
+        let expected = """
+            ## 已过滤条目
+
+            ### 工具展示
+
+            - [A](https://example.com/A)
+            - [C](https://example.com/C)
+
+            ### 发版公告
+
+            - [B](https://example.com/B)
+            - [E](https://example.com/E)
+
+            ### 广告
+
+            - [D](https://example.com/D)
+            """
+        XCTAssertTrue(text.contains(expected))
+        let parsed = RSSDigestRender.parseFiltered(text)
+        XCTAssertEqual(parsed.map(\.title), ["A", "C", "B", "E", "D"])
+        XCTAssertEqual(parsed.map(\.reason), ["工具展示", "工具展示", "发版公告", "发版公告", "广告"])
+    }
+
+    func testLegacyInlineFilteredReasonStillParses() {
+        let text = """
+            ## 已过滤条目
+
+            - [Old](https://example.com/old)
+              > 发版公告
+            """
+        let parsed = RSSDigestRender.parseFiltered(text)
+        XCTAssertEqual(parsed.first?.title, "Old")
+        XCTAssertEqual(parsed.first?.reason, "发版公告")
     }
 
     func testRSSPromptsUseTargetLanguageVariables() {

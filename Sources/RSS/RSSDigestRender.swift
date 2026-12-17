@@ -192,8 +192,10 @@ enum RSSDigestRender {
     }
 
     /// Re-parse the filtered section so a re-run keeps earlier filter reasons.
+    /// Supports grouped `### reason` headings as well as legacy inline reasons.
     static func parseFiltered(_ text: String) -> [Filtered] {
         var inSection = false
+        var currentReason = ""
         var result: [Filtered] = []
         var pending: Int?
         for line in text.components(separatedBy: "\n") {
@@ -203,20 +205,27 @@ enum RSSDigestRender {
             }
             guard inSection else { continue }
             if line.hasPrefix("## ") { break }
+            if line.hasPrefix("### ") {
+                currentReason = String(line.dropFirst(4))
+                    .trimmingCharacters(in: .whitespaces)
+                pending = nil
+                continue
+            }
             if let note = noteLine(line), let index = pending, index < result.count {
                 result[index].reason = note
                 pending = nil
                 continue
             }
             guard let entry = listEntry(line) else { continue }
+            let reason = entry.note.isEmpty ? currentReason : entry.note
             result.append(
                 Filtered(
                     title: entry.title,
                     url: entry.url,
                     feed: entry.feed,
-                    reason: entry.note
+                    reason: reason
                 ))
-            pending = entry.note.isEmpty ? result.count - 1 : nil
+            pending = entry.note.isEmpty && currentReason.isEmpty ? result.count - 1 : nil
         }
         return result
     }
@@ -310,18 +319,7 @@ enum RSSDigestRender {
                 blocks.append(articles.map(articleBlock).joined(separator: separator))
             }
             if !filtered.isEmpty {
-                blocks.append(
-                    section(
-                        header: L10n.RSS.digestFilteredHeader,
-                        rows: filtered.map {
-                            row(
-                                title: $0.title,
-                                url: $0.url,
-                                translation: $0.titleTranslation,
-                                note: $0.reason
-                            )
-                        }
-                    ))
+                blocks.append(filteredSection(filtered))
             }
             if !failed.isEmpty {
                 blocks.append(
@@ -363,6 +361,29 @@ enum RSSDigestRender {
 
     private static func section(header: String, rows: [String]) -> String {
         [header, rows.joined(separator: "\n\n")].joined(separator: "\n\n")
+    }
+
+    /// Group filtered entries by reason so equal reasons stay contiguous.
+    private static func filteredSection(_ entries: [Filtered]) -> String {
+        var order: [String] = []
+        var groups: [String: [String]] = [:]
+        for entry in entries {
+            let key = singleLine(entry.reason)
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(
+                row(
+                    title: entry.title,
+                    url: entry.url,
+                    translation: entry.titleTranslation,
+                    note: ""
+                ))
+        }
+        let blocks = order.map { reason -> String in
+            let rows = (groups[reason] ?? []).joined(separator: "\n")
+            let hasHeading = !reason.isEmpty
+            return hasHeading ? "### \(reason)\n\n\(rows)" : rows
+        }
+        return section(header: L10n.RSS.digestFilteredHeader, rows: blocks)
     }
 
     private static func row(
