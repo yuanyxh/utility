@@ -163,3 +163,15 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：这些问题跨期重复出现，根因在写入路径无守卫、报告口径未区分默认值；修复必须可复测。
 
 **影响**：`env.json` 增 `GATEWAY_RENDER_PROVIDER`（81 键）；知识库 WAL/SHM/旧日志与 Qdrant 旧集合移入 `~/.Trash/knowledge-residue-20261214/`；VERSION 1.2.75 提交。回滚按废纸篓备份与 git 历史。
+
+## 2026-12-18 双仓清理：死代码、文档与 README
+
+**决策**：移除零引用代码与资源：`MarkdownPreviewView` 与 `marked` 资源、`menubar-icon*`、`EventBus.unsubscribe/unsubscribeAll`、`PanelManager.hasVisiblePanel`、`PythonScriptRunner.runCaptureOutput` / `PythonProcessError`、`RSSDigestRender.summaryLine`、`GatewayEntry.astExtractor`、`scripts/memory-status-migrate.py`；`scanner.md` 移出，`design-notes.md` 归档到 `.agent/plans/legacy/`，架构文档与索引同步，README 双语重写。
+
+**理由**：消除死代码、死文档与跨仓过期契约；文件按要求移入废纸篓；未做提交。
+
+**影响**：`Sources/Gateway/entries.json` 去掉 `astExtractor`；`swift build`、`scripts/run-tests.sh`（165 tests）通过；兼容层未动。
+
+**复核修正（2026-12-18）**：`EventBus.unsubscribe(_:id:)` / `unsubscribeAll(for:)` 属 2026-11-22 决策保留的预留 API，已恢复；`TodaySummary.cache_read_tokens`、`core/synonyms.py` 未动。
+
+**兼容层移除（2026-12-18）**：按用户指令移除 gateway 旧 `config.yaml` / `UTILITY_*` / `.utility` 回退，utility `ScannerConfig` 去掉 `.utility/config.json` 回退；`scripts/run-tests.sh` 165 tests 通过。

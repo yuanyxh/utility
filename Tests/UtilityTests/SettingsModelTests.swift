@@ -142,7 +142,7 @@ final class SettingsModelTests: XCTestCase {
         var config = AppConfig()
         config.rss.daily.quality.profile = "missing"
         config.rss.daily.quality.onError = "drop"
-        config.rss.daily.filterTypes = ["advertisement", "unknown_type"]
+        config.rss.daily.filterTypes = ["advertisement", "any custom text"]
         config.translation.firstLang = "auto"
         config.translation.sourceLang = "xx"
         config.prompts.templates = ["unknown_feature": "x"]
@@ -162,11 +162,6 @@ final class SettingsModelTests: XCTestCase {
             errors.contains(
                 L10n.Settings.errorUnknownOption(
                     field: L10n.Settings.fieldRssQualityOnError, value: "drop",
-                )))
-        XCTAssertTrue(
-            errors.contains(
-                L10n.Settings.errorUnknownOption(
-                    field: L10n.Settings.fieldRssFilterTypes, value: "unknown_type",
                 )))
         XCTAssertTrue(
             errors.contains(
@@ -202,7 +197,7 @@ final class SettingsModelTests: XCTestCase {
 
     func testValidateAcceptsAliasesAndKnownProfiles() throws {
         var config = AppConfig()
-        config.rss.daily.filterTypes = ["广告", "shallow"]
+        config.rss.daily.filterTypes = ["广告", "shallow", "任意自定义类型"]
         config.prompts.templates = ["translate": "x", "translate_auto": "y"]
         let errors = SettingsModel(config: config).validate()
         XCTAssertEqual(errors, [])

@@ -106,11 +106,19 @@ final class TokenProxyManager {
         }
         struct AccelPayload: Encodable {
             let enabled: Bool
+            let replaceDefaults: Bool
             let clients: [MatcherPayload]
+
+            enum CodingKeys: String, CodingKey {
+                case enabled
+                case replaceDefaults = "replace_defaults"
+                case clients
+            }
         }
 
         let payload = AccelPayload(
             enabled: accel.enabled,
+            replaceDefaults: accel.replaceDefaults,
             clients: accel.clients.map {
                 MatcherPayload(
                     name: $0.name,
@@ -130,15 +138,24 @@ final class TokenProxyManager {
         guard let text = proxyConfig?.clientText else { return nil }
 
         struct TextPayload: Encodable {
-            let continuation_prefixes: [String]
-            let summary_prefixes: [String]
-            let injected_tags: [String]
+            let replaceDefaults: Bool
+            let continuationPrefixes: [String]
+            let summaryPrefixes: [String]
+            let injectedTags: [String]
+
+            enum CodingKeys: String, CodingKey {
+                case replaceDefaults = "replace_defaults"
+                case continuationPrefixes = "continuation_prefixes"
+                case summaryPrefixes = "summary_prefixes"
+                case injectedTags = "injected_tags"
+            }
         }
 
         let payload = TextPayload(
-            continuation_prefixes: text.continuationPrefixes,
-            summary_prefixes: text.summaryPrefixes,
-            injected_tags: text.injectedTags,
+            replaceDefaults: text.replaceDefaults,
+            continuationPrefixes: text.continuationPrefixes,
+            summaryPrefixes: text.summaryPrefixes,
+            injectedTags: text.injectedTags,
         )
         guard let data = try? JSONEncoder().encode(payload) else { return nil }
         return String(data: data, encoding: .utf8)
@@ -304,8 +321,8 @@ final class TokenProxyManager {
                 self?.currentPort ?? PortProbe.Base.tokenProxy
             },
             healthPath: "/health",
-            service: nil, // token_proxy does not validate the service field
-            readySignals: [], // silent launch, health-check directly
+            service: nil,  // token_proxy does not validate the service field
+            readySignals: [],  // silent launch, health-check directly
             environment: { [weak self] in
                 self?.proxyEnvironment ?? [:]
             },

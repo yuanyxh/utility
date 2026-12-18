@@ -78,9 +78,9 @@ struct RSSSettingsView: View {
                     value: $model.config.rss.daily.llmTimeout,
                     help: L10n.Settings.helpRssLlmTimeout,
                 )
-                SettingsFilterTypeList(
+                SettingsStringList(
                     title: L10n.Settings.fieldRssFilterTypes,
-                    selection: $model.config.rss.daily.filterTypes,
+                    items: $model.config.rss.daily.filterTypes,
                     help: L10n.Settings.helpRssFilterTypes,
                 )
             }

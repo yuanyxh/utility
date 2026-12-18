@@ -55,12 +55,14 @@ final class RSSQualityTests: XCTestCase {
             profile: "default",
             maxChars: 9000,
             reasonLanguage: "zh",
-            timeout: 90
+            timeout: 90,
+            filterTypes: ["过浅", "广告"]
         )
         XCTAssertEqual(body["profile"] as? String, "default")
         XCTAssertEqual(body["max_chars"] as? Int, 9000)
         XCTAssertEqual(body["reason_language"] as? String, "zh")
         XCTAssertEqual(body["timeout"] as? TimeInterval, 90)
+        XCTAssertEqual(body["filter_types"] as? [String], ["过浅", "广告"])
         let encodedItems = body["items"] as? [[String: Any]]
         XCTAssertEqual(encodedItems?.first?["id"] as? String, "0")
         XCTAssertEqual(encodedItems?.first?["text"] as? String, "body")
@@ -73,7 +75,7 @@ final class RSSQualityTests: XCTestCase {
               {"id":"0","ok":true,"score":82.5,"reasons":["deep"],
                "deduction":"lacks data",
                "dimensions":[{"name":"depth","score":82.5,"weight":0.25}],
-               "category":"media","types":["release_announcement","dataset_release"],
+               "category":"media","kind":"digest","types":["release_announcement","dataset_release"],
                "engine":"llm","degraded":false,"truncated":false,"cached":false},
               {"id":"1","ok":false,"error_code":"llm_timeout","degraded":true}
             ],"stats":{"total":2,"ok":1,"failed":1},"error_code":""}
@@ -87,6 +89,7 @@ final class RSSQualityTests: XCTestCase {
         XCTAssertEqual(response.results?.first?.score, 82.5)
         XCTAssertEqual(response.results?.first?.deduction, "lacks data")
         XCTAssertEqual(response.results?.first?.category, "media")
+        XCTAssertEqual(response.results?.first?.kind, "digest")
         XCTAssertEqual(
             response.results?.first?.types, ["release_announcement", "dataset_release"]
         )

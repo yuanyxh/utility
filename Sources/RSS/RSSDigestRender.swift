@@ -345,7 +345,7 @@ enum RSSDigestRender {
         let decorated = decorateTitle(item.title, translation: item.titleTranslation)
         let title = item.dateKnown ? decorated : "\(decorated)\(L10n.RSS.dateUnknown)"
         var lines = ["## [\(title)](\(item.url))"]
-        let reason = String(singleLine(item.keepReason).prefix(50))
+        let reason = singleLine(item.keepReason)
         if !reason.isEmpty { lines.append("> \(reason)") }
         let preview = item.preview.trimmingCharacters(in: .whitespacesAndNewlines)
         let body = preview.isEmpty ? singleLine(item.summary) : preview
@@ -433,7 +433,7 @@ enum RSSDigestRender {
     /// Suffixes written by any supported language; older archives may use a
     /// language other than the current one, so parsing accepts both.
     private static func dateSuffix(in title: String) -> String? {
-        let candidates = [L10n.RSS.dateUnknown, " (date unknown)", "（日期未知）"]
+        let candidates = L10n.allTranslations("rss.date_unknown")
         return candidates.first { !$0.isEmpty && title.hasSuffix($0) }
     }
 
@@ -447,11 +447,6 @@ enum RSSDigestRender {
         let url = String(body[close.upperBound...].dropLast())
         guard !url.isEmpty else { return nil }
         return (title, url)
-    }
-
-    /// Legacy summaries stay on one line so old archives round-trip unchanged.
-    private static func summaryLine(_ text: String) -> String {
-        singleLine(text)
     }
 
     /// Collapse line breaks for a single-line field.

@@ -79,7 +79,6 @@ enum GatewayEntry {
     static let server = "agent_gateway.services.mcp.server"
     static let tokenProxy = "agent_gateway.services.proxy.token_proxy"
     static let summarize = "agent_gateway.services.summarize.summarize"
-    static let astExtractor = "agent_gateway.scanner.ast_extractor"
     static let graphIndexer = "agent_gateway.services.graph.indexer"
 }
 

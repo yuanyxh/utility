@@ -6,8 +6,8 @@
 
 - 采集与编排同在宿主：`RSSManager.fetchAll()` 抓取，`RSSDigestService`（CLI `utility rss --digest`）跑完整日报，Python 侧不再有 `rss_daily`
 - 日报由内部任务 `rss-daily` 驱动（`AppDelegate.updateRSSDailyTask()`），cmd 直接执行宿主二进制 `rss --digest --fetch`；`cron` 为空时注册 `manual` 模式；启用时直接 register，禁止先 unregister
-- 抓正文走 gateway `/api/read`，质量评分类走 `/api/quality/score_batch`，摘要、周刊拆解、标题补翻走 `/api/llm/chat`；提示词在 `Sources/Resources/prompts/<feature>.<lang>.md`（业务层持有，SwiftPM 会扁平化资源目录，语言写在文件名里）
-- 摘要、标题补翻、周刊拆解必须 `disableThinking` + `extra_body={"thinking":{"type":"disabled"}}`：不关闭思考会耗尽 `max_tokens`
+- 抓正文走 gateway `/api/read`，质量评分类走 `/api/quality/score_batch`，摘要、索引页拆解、标题补翻走 `/api/llm/chat`；提示词在 `Sources/Resources/prompts/<feature>.<lang>.md`（业务层持有，SwiftPM 会扁平化资源目录，语言写在文件名里）
+- 摘要、标题补翻、索引页拆解必须 `disableThinking` + `extra_body={"thinking":{"type":"disabled"}}`：不关闭思考会耗尽 `max_tokens`
 - 正文预览翻译走翻译面板同款提示词，必须 `thinking: enabled` + `reasoning_effort: low`；关闭思考会让 auto 方向对短文本/中英混合原样返回
 - LLM 只返回 JSON；标题格式、来源方括号、归档路径由 `RSSDigestRender` 确定性拼装
 - 同一天重跑按去重键**追加**到当天归档（`mergeWithExisting`）：文章用 URL 归一化，过滤项用 URL（无 URL 时用标题）；空结果不会清空已有日报与过滤记录
@@ -38,13 +38,13 @@
 - `read_url` 的 tier 顺序固定为 local → defuddle/jina → 宿主渲染；代理返回 thin 时继续渲染，渲染失败再回退代理结果
 - 渲染由 `utility render` 子命令执行（隐藏 WKWebView，`Sources/Render/OffscreenPageRenderer.swift`），命令经 `GATEWAY_RENDER_PROVIDER` 注入 gateway，不接受模型直接调用
 - 第二轮仍失败写入「失败条目」，按 failure_kind/error_code 归类：404/410 链接失效；paywall 付费墙限制（gateway 识别订阅/登录壳与 HTTP 402）；401/403/429/登录壳 站点拒绝；network_* 网络失败；too_short/empty/thin 内容过短；truncated 内容不完整；其余内容无法获取
-- 历史已收录、feed 内重复、周刊拆解出的重复链接直接跳过，不进入任何输出段落；只按 URL 去重，不做同事件语义去重
+- 历史已收录、feed 内重复、索引页拆解出的重复链接直接跳过，不进入任何输出段落；只按 URL 去重，不做同事件语义去重
 - LWN 403 响应体为「Subscription required / subscribers only」，gateway `http._request` 读取 403 响应体命中付费墙标记后抛 `Paywall`，归类为 paywall 而非 TLS/反爬；TLS/网络错误仍由 `http.get_text` 重试与代理/渲染兜底处理
 
 ## 输出格式（2026-12-11）
 
 - 顶部 `# RSS 日报 — {day}`，块与块之间用 `---` 分隔
-- 主条目：`## [标题(译名)](url)` + `> 保留理由`（≤50 字）+ 空行 + 以 ```markdown 围栏包裹的正文预览；正文含反引号时围栏自动加长（最长连续反引号 +1，最小 3）
+- 主条目：`## [标题(译名)](url)` + `> 保留理由`+ 空行 + 以 ```markdown 围栏包裹的正文预览；正文含反引号时围栏自动加长（最长连续反引号 +1，最小 3）
 - `## 已过滤条目`：按过滤原因分组的连续区块，`### {过滤原因}` + 空行 + `- [标题(译名)](url)`（组内不加空行，组间空行，组序按首次出现）；不再输出来源名与行内原因
 - `## 失败条目`：`- [标题(译名)](url)` + 下一行缩进 `  > 失败类型`；仅在有失败时输出
 - 正文预览按 `rss.daily.previewChars` 截断（默认 800）；预览、标题、理由统一按 `translation.sourceLang` → `translation.firstLang` 翻译
@@ -55,22 +55,22 @@
 ## 质量评分接入（2026-12-15）
 
 - 质量评分是 RSS 日报唯一的筛选路径：由 gateway `/api/quality/score_batch` 评分决定保留/过滤；原 `rss_filter` 路径、提示词与专用原因文案已移除
-- 流程：确定性预分类只识别 `kind` → `expandDigests` 拆周刊外链 → 统一抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、最多 `maxItems` 条）→ `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
+- 流程：全部候选先抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、最多 `maxItems` 条，请求携带 `filter_types`）→ 评分器返回 `kind`；`digest` 条目拆出外链后抓正文并再次评分 → `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
 - 正文超预算时宿主记录并随评分项传 `truncated=true`；gateway 将 `truncated` 作为规则信号交给提示词，禁止模型因截断扣分或标记 `shallow`
-- 类型过滤统一使用质量评分返回的 `types`：`filterTypes` 中配置的类型在评分后过滤并附质量分 `rss.filter_type_with_score`，不再由确定性预分类猜测类型
+- 类型过滤统一使用质量评分返回的 `types`：`filterTypes` 每项是自定义文本，配置原样进入评分提示词并在命中时原样写入 `types`，评分后按归一化文本匹配过滤并附质量分 `rss.filter_type_with_score`；没有枚举、别名表或白名单校验
 - `category` 过滤覆盖 `media` / `document` / `other`；`other` 包括仓库主页、PR 页、工具页、列表页与流水账式结果页，理由为 `rss.filter_other`
 - 过滤理由优先使用评分器 `deduction`（专项扣分依据），缺失时回退 `reasons` 首条；类型过滤显示 `标签（质量分 N）`
-- 周刊/汇总条目本身不评分，拆出的外链生成独立条目逐条评分；周刊页抓取失败或拆不出外链沿用现有已过滤原因
-- `RSSPreclassifier.isDigest` 只做结构判断：`/issues/<n>` 等期号路径与周刊/简报类标题或来源词；两段式仓库路径链接按文章处理，不再调用 LLM `rss_meta`
+- 索引/汇总页由评分器依据页面结构返回 `kind=digest`（不依赖标题/来源关键词，日报/周报/月报/年报一致），拆出的外链生成独立条目逐条评分；拆不出外链记 `rss.filter_digest_no_links`
+- 已移除 `RSSPreclassifier` / `RSSFilterType`：内容形态与过滤类型统一由评分器判定，`rss_digest` 提示词不限定发布周期
 - 全量评分失败且存在可评分正文时抛 `RSSDigestError.qualityUnavailable` 中止日报；`dryRun` 只做预筛计数，不抓正文不评分
 - 旧配置中的 `rss.daily.quality.mode` 键解码时忽略
 
 ## 内容类别与过滤（2026-12-16）
 
-- 质量评分器在 `dimensions`/`reasons`/`deduction` 之外返回 `category`（`text` / `media` / `document` / `other`）与 `types` 数组（15 类：`personal_narrative`、`statistics_only`、`release_announcement`、`advertisement`、`tool_showcase`、`duplicate`、`outdated`、`shallow`、`policy_advocacy`、`institutional_statement`、`product_launch`、`podcast_episode`、`security_roundup`、`dataset_release`、`opinion_roundup`），缓存与接口响应一并保留
-- `gateway` 校验：`deduction` 为必填字符串；`types` 含 `shallow` 且加权分 ≥ 60 视为矛盾输出，重试并最终按 `invalid_response` 处理
-- `rss.daily.filterTypes` 为过滤数组配置，值支持 canonical 键名、中文标签与英文标签；`RSSFilterType.resolveSet` 归一化，未知值记日志；设置页用复选框列出 15 个内置类型并阻断保存未知值
-- `RSSQualitySelection.hardType` 按 `types` 匹配任意已配置类型并在阈值判定前过滤；`RSSPreclassifier` 不再做词表式类型判定
+- 质量评分器在 `dimensions`/`reasons`/`deduction` 之外返回 `kind`（`article` / `digest`）、`category`（`text` / `media` / `document` / `other`）与 `types` 数组（内置体裁 + 用户配置过滤文本），缓存与接口响应一并保留
+- `gateway` 校验：`deduction` 为必填字符串；`types` 接受任意规范化文本并去重；`types` 含 `shallow` 且加权分 ≥ 可配置矛盾阈值（默认 60）视为矛盾输出，重试并最终按 `invalid_response` 处理
+- `rss.daily.filterTypes` 为任意自定义文本列表，设置页使用通用列表编辑器；评分请求携带该列表，命中后按大小写/空白归一化匹配过滤
+- `RSSQualitySelection.hardType` 按 `types` 匹配任意已配置文本并在阈值判定前过滤
 - `RSSQualitySelection.excludedCategory` 识别 `media`、`document`、`other`，在分数阈值判定前一律过滤，原因文案 `rss.filter_media` / `rss.filter_document` / `rss.filter_other`
 - 同事件不做语义去重，去重仅按归一化 URL 判断
 

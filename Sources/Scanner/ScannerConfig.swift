@@ -1,6 +1,6 @@
 import Foundation
 
-/// Loads `.agent-gateway/config.json` from the project root (legacy `.utility/config.json` fallback).
+/// Loads `.agent-gateway/config.json` from the project root.
 final class ScannerConfig {
     struct Config: Codable {
         var includes: [String]?
@@ -17,9 +17,7 @@ final class ScannerConfig {
 
     init(projectPath: String) {
         self.projectPath = projectPath
-        let current = (projectPath as NSString).appendingPathComponent(".agent-gateway/config.json")
-        let legacy = (projectPath as NSString).appendingPathComponent(".utility/config.json")
-        let configPath = FileManager.default.fileExists(atPath: current) ? current : legacy
+        let configPath = (projectPath as NSString).appendingPathComponent(".agent-gateway/config.json")
 
         if let data = try? Data(contentsOf: URL(fileURLWithPath: configPath)),
             let decoded = try? JSONDecoder().decode(Config.self, from: data)

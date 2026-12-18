@@ -26,21 +26,35 @@ enum RSSQualitySelection {
 
     static func hardType(
         _ result: QualityScoreResult?,
-        configured: Set<RSSFilterType>
-    ) -> RSSFilterType? {
-        guard let result, result.ok else { return nil }
-        return RSSFilterType.matching(result.types, configured: configured).first
+        configured: [String]
+    ) -> String? {
+        guard let result, result.ok, !configured.isEmpty, let types = result.types else {
+            return nil
+        }
+        let keys = Set(configured.map(normalizeType).filter { !$0.isEmpty })
+        guard !keys.isEmpty else { return nil }
+        for raw in types where keys.contains(normalizeType(raw)) {
+            let key = normalizeType(raw)
+            return configured.first { normalizeType($0) == key } ?? raw
+        }
+        return nil
     }
 
     static func typeReason(
-        _ type: RSSFilterType,
+        _ type: String,
         result: QualityScoreResult?
     ) -> String {
-        guard let result, result.ok, let score = result.score else { return type.label }
+        guard let result, result.ok, let score = result.score else { return type }
         return L10n.RSS.filterTypeWithScore(
-            type: type.label,
+            type: type,
             score: Int(score.rounded())
         )
+    }
+
+    private static func normalizeType(_ value: String) -> String {
+        value.split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+            .lowercased()
     }
 
     static func outcome(

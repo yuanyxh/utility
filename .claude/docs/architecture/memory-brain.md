@@ -2,7 +2,7 @@
 
 本文说明记忆神经网的存储、建边、检索与运维不变量，回答「哪些改动会破坏图、换模型后要重算什么」。
 源码在 `agent-gateway` 仓（`services/memory/`），本仓只做宿主接入与打包。修改前读本文件与
-> `agent-gateway/.agent/plans/2026-11-11-memory-brain/plan.md`。
+`agent-gateway/.agent/plans/archive/2026-11-11-memory-brain/plan.md`。
 
 ## 数据流
 

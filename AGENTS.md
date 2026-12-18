@@ -76,7 +76,8 @@
 | RSS 采集 / 解析 / 日报 | `.claude/docs/architecture/rss.md` |
 | 项目依赖图 graph.sqlite | `.claude/docs/architecture/project-graph.md` |
 | 检索性能约定 | `.claude/docs/architecture/retrieval.md` |
-| Orchestrate 设计沉淀 | `.claude/docs/architecture/design-notes.md` |
+| 记忆神经网 / 质心与嵌入模型 / 建边与重放 | `.claude/docs/architecture/memory-brain.md` |
+| 换机迁移 / 数据归档 / 首启引导 | `.claude/docs/architecture/portability.md` |
 
 ## 技能索引
 

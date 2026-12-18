@@ -122,6 +122,18 @@ enum L10n {
         return renderTemplate(lookup(key), args: args, key: key)
     }
 
+    static func allTranslations(_ key: String) -> [String] {
+        _ = _ready
+        var values: [String] = []
+        for language in availableLanguages {
+            guard let value = loadJSON(language)?[key], !value.isEmpty else { continue }
+            if !values.contains(value) {
+                values.append(value)
+            }
+        }
+        return values
+    }
+
     /// Current language → baseline → the key itself. A missing baseline key means a broken
     /// install, logged once per key rather than silently rendered as `ns.key`.
     private static func lookup(_ key: String) -> String {

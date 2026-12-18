@@ -9,6 +9,7 @@ final class RSSQualitySelectionTests: XCTestCase {
         reasons: [String]? = nil,
         deduction: String? = nil,
         category: String? = nil,
+        kind: String? = nil,
         types: [String]? = nil
     ) -> QualityScoreResult {
         QualityScoreResult(
@@ -20,6 +21,7 @@ final class RSSQualitySelectionTests: XCTestCase {
             deduction: deduction,
             signals: nil,
             category: category,
+            kind: kind,
             types: types,
             engine: nil,
             degraded: nil,
@@ -95,52 +97,29 @@ final class RSSQualitySelectionTests: XCTestCase {
         XCTAssertNil(RSSQualitySelection.excludedCategory(nil))
     }
 
-    func testDigestHintMatchesWeeklyLikeFeeds() {
-        XCTAssertTrue(
-            RSSPreclassifier.isDigest(
-                title: "React Status #487",
-                link: "https://react.statuscode.com/issues/487",
-                feed: "React Status"
-            )
-        )
-        XCTAssertTrue(
-            RSSPreclassifier.isDigest(title: "本周技术周刊", link: "", feed: "周刊")
-        )
-        XCTAssertFalse(
-            RSSPreclassifier.isDigest(
-                title: "flectar/mail",
-                link: "https://github.com/flectar/mail",
-                feed: "GitHub Trending Weekly"
-            )
-        )
-        XCTAssertFalse(
-            RSSPreclassifier.isDigest(
-                title: "Building a SQLite engine",
-                link: "https://example.com/sqlite",
-                feed: "Blog"
-            )
-        )
-    }
-
-    func testFilterTypeAliasesAndMatching() {
-        let configured = RSSFilterType.resolveSet([
+    func testHardTypeMatchesConfiguredTexts() {
+        let configured = [
             "个人叙事", "模型/产品发布", "release_announcement", "Outdated", "unknown",
-        ])
-        XCTAssertEqual(
-            configured,
-            [.personalNarrative, .productLaunch, .releaseAnnouncement, .outdated]
+        ]
+        let matched = result(
+            score: 90,
+            types: ["release_announcement", "podcast_episode", "UNKNOWN"]
         )
         XCTAssertEqual(
-            RSSFilterType.matching(
-                ["release_announcement", "podcast_episode", "unknown"],
-                configured: [.releaseAnnouncement]
-            ),
-            [.releaseAnnouncement]
+            RSSQualitySelection.hardType(matched, configured: configured),
+            "release_announcement"
         )
+        let outdated = result(score: 90, types: [" outdated "])
         XCTAssertEqual(
-            RSSFilterType.resolveSet(["过浅", "shallow"]),
-            [.shallow]
+            RSSQualitySelection.hardType(outdated, configured: configured),
+            "Outdated"
         )
+        let custom = result(score: 90, types: ["个人叙事"])
+        XCTAssertEqual(
+            RSSQualitySelection.hardType(custom, configured: ["个人叙事", "过浅"]),
+            "个人叙事"
+        )
+        XCTAssertNil(RSSQualitySelection.hardType(matched, configured: []))
     }
 
     func testBlankReasonsFallBack() {
@@ -168,39 +147,37 @@ final class RSSQualitySelectionTests: XCTestCase {
     }
 
     func testHardTypeAppliesConfiguredQualityTypes() {
-        let configured = RSSFilterType.resolveSet(["工具展示", "过浅", "发版公告"])
-        let repo = result(score: 90, types: ["tool_showcase"])
+        let configured = ["工具展示", "过浅", "发版公告"]
+        let repo = result(score: 90, types: ["工具展示"])
         XCTAssertEqual(
             RSSQualitySelection.hardType(repo, configured: configured),
-            .toolShowcase
+            "工具展示"
         )
-        let shallow = result(score: 90, types: ["shallow"])
+        let shallow = result(score: 90, types: ["过浅"])
         XCTAssertEqual(
             RSSQualitySelection.hardType(shallow, configured: configured),
-            .shallow
+            "过浅"
         )
-        let release = result(score: 90, types: ["release_announcement"])
+        let release = result(score: 90, types: ["发版公告"])
         XCTAssertEqual(
             RSSQualitySelection.hardType(release, configured: configured),
-            .releaseAnnouncement
+            "发版公告"
         )
-        XCTAssertNil(
-            RSSQualitySelection.hardType(
-                result(ok: false, score: nil, types: ["tool_showcase"]),
-                configured: configured
-            )
-        )
+        let unscored = result(ok: false, score: nil, types: ["工具展示"])
+        XCTAssertNil(RSSQualitySelection.hardType(unscored, configured: configured))
+        let builtinOnly = result(score: 90, types: ["tool_showcase"])
+        XCTAssertNil(RSSQualitySelection.hardType(builtinOnly, configured: configured))
     }
 
     func testTypeReasonIncludesScoreWhenAvailable() {
         let reason = RSSQualitySelection.typeReason(
-            .toolShowcase,
+            "工具展示",
             result: result(score: 70.6)
         )
         XCTAssertTrue(reason.contains("71"))
         XCTAssertEqual(
-            RSSQualitySelection.typeReason(.toolShowcase, result: nil),
-            RSSFilterType.toolShowcase.label
+            RSSQualitySelection.typeReason("工具展示", result: nil),
+            "工具展示"
         )
     }
 

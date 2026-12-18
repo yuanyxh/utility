@@ -1,7 +1,7 @@
 # 项目依赖图（graph.sqlite）
 
 `utility -a` 触发 gateway 在项目根写 `.agent-gateway/graph.sqlite`，MCP 工具 `project_lookup` / `project_impact` 读它。
-两个工具均必传项目根 `path`，图库由 `<path>/.agent-gateway/graph.sqlite` 派生；旧项目的 `.utility/graph.sqlite` 只读回退并在首次写入时复制到新路径。
+两个工具均必传项目根 `path`，图库由 `<path>/.agent-gateway/graph.sqlite` 派生；旧 `.utility/` 状态目录的兼容回退已移除。
 旧 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，图库是唯一的项目索引。
 
 ## 组件
@@ -61,7 +61,7 @@
 ## 不变量
 
 - **符号 key 含行号**：`sym_key = sha1(path|name|kind|signature|start_line)`。`replace_file` 必须按 `(name,kind,signature)` 把旧 key 的入边重绑到新 key，否则编辑任意上方一行就让该符号的 impact 永久失效。
-- **写入前按 key 去重**：压缩 JS（如 `marked.umd.js`）会重复产出同 `sym_key` 的符号，`replace_graph` / `replace_file` 必须先 `unique_symbols()`，否则全量 `sync` 触发 `UNIQUE constraint failed: symbols.sym_key`。
+- **写入前按 key 去重**：压缩的单行 JS 产物会重复产出同 `sym_key` 的符号，`replace_graph` / `replace_file` 必须先 `unique_symbols()`，否则全量 `sync` 触发 `UNIQUE constraint failed: symbols.sym_key`。
 - **stale 可恢复**：删除文件时同时把 `file:<path>` 入边标 stale；重建同路径文件时复活这些入边。
 - **stale 回收**：`sync` 前后各执行一次 `delete_dangling_stale_edges()`，删除目标符号/文件已不存在的 stale 边；仍存在的目标保持可恢复。
 - **引擎版本一致**：`services/graph/constants.py` 的 `ENGINE_VERSION` / `SCHEMA_VERSION` 是唯一源，导出到 `contracts/graph.json`；Swift `GraphProtocol` 由 `check-graph-contract.py` 校验。

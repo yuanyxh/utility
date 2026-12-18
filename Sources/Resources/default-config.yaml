@@ -120,6 +120,7 @@ modelProxy:
   # Matching: any userAgentContains hits **and** all headerPresent are present (both empty = no match).
   clientAccel:
     enabled: true
+    replaceDefaults: false   # true = 不加载内置客户端指纹，仅使用下方 clients
     clients: []
     #  - name: my-agent
     #    userAgentContains: ['my-agent']
@@ -132,6 +133,7 @@ modelProxy:
   # client's text can be discovered instead of silently polluting actual_user_input and
   # the session-key anchor.
   clientText:
+    replaceDefaults: false   # true = 不加载内置前缀与标签，仅使用下方列表
     continuationPrefixes: []
     summaryPrefixes: []
     injectedTags: []
@@ -378,7 +380,7 @@ rss:
     maxDigestLinks: 10
     fetchTimeout: 20
     llmTimeout: 120
-    filterTypes: []       # built-in content types to drop; selected in Settings
+    filterTypes: []       # custom filter type texts passed to quality scoring; matched items are dropped
     quality:
       # Profile name defined under quality.profiles in agent-gateway; default is built in.
       profile: default

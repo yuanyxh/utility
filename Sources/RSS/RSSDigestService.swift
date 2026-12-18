@@ -27,7 +27,6 @@ final class RSSDigestService {
         var title: String
         var link: String
         var feed: String
-        var kind: String = "article"
         var text: String = ""
         var dateKnown: Bool = true
         var titleTranslation: String = ""
@@ -71,30 +70,31 @@ final class RSSDigestService {
         let history = RSSDigestRender.collectHistoryURLs(root: root, exclude: archive)
 
         var filtered: [RSSDigestRender.Filtered] = []
-        let (candidates, seen) = prefilter(items, history: history, filtered: &filtered)
+        let (candidates, initialSeen) = prefilter(items, history: history, filtered: &filtered)
+        var seen = initialSeen
         debugLog("[RSS] unread=\(items.count) candidates=\(candidates.count) prefiltered=\(filtered.count)")
 
         var failed: [RSSDigestRender.Failed] = []
         if dryRun {
             return "dry-run: unread=\(items.count) candidates=\(candidates.count)"
         }
-        let entries = preclassify(candidates, cfg: cfg)
-        let expanded = await expandDigests(
-            entries,
-            history: history,
-            seen: seen,
-            filtered: &filtered,
-            cfg: cfg
-        )
-        let pages = await fetchPages(
-            expanded.map(\.link),
+        let entries = candidates.map { item in
+            Entry(
+                title: item.title,
+                link: item.link,
+                feed: item.feedName,
+                dateKnown: item.dateKnown
+            )
+        }
+        var pages = await fetchPages(
+            entries.map(\.link),
             maxChars: cfg.articleMaxChars,
             timeout: TimeInterval(cfg.fetchTimeout),
             width: cfg.maxConcurrency,
             fit: false
         )
         var ready: [(entry: Entry, text: String)] = []
-        for entry in expanded {
+        for entry in entries {
             guard let text = pages.bodies[entry.link] else {
                 failed.append(
                     RSSDigestRender.Failed(
@@ -111,12 +111,84 @@ final class RSSDigestService {
         guard scored.responded || ready.isEmpty else {
             throw RSSDigestError.qualityUnavailable
         }
+        var articlesReady: [(entry: Entry, text: String)] = []
+        var articleResults: [Int: QualityScoreResult] = [:]
+        var digestReady: [(entry: Entry, text: String)] = []
+        for (index, item) in ready.enumerated() {
+            let result = scored.results[index]
+            if let result, Self.isDigest(result) {
+                digestReady.append(item)
+            } else {
+                articleResults[articlesReady.count] = result
+                articlesReady.append(item)
+            }
+        }
+        if !digestReady.isEmpty {
+            var expanded: [Entry] = []
+            for (entry, text) in digestReady {
+                let links = await digestLinks(
+                    feed: entry.feed,
+                    page: text,
+                    limit: cfg.maxDigestLinks,
+                    cfg: cfg
+                )
+                guard !links.isEmpty else {
+                    filtered.append(filteredEntry(entry, L10n.RSS.filterDigestNoLinks))
+                    continue
+                }
+                for link in links {
+                    let key = RSSDigestRender.normalizeURL(link.url)
+                    if history.contains(key) || seen.contains(key) { continue }
+                    seen.insert(key)
+                    expanded.append(
+                        Entry(title: link.title, link: link.url, feed: entry.feed)
+                    )
+                }
+            }
+            if !expanded.isEmpty {
+                let linkPages = await fetchPages(
+                    expanded.map(\.link),
+                    maxChars: cfg.articleMaxChars,
+                    timeout: TimeInterval(cfg.fetchTimeout),
+                    width: cfg.maxConcurrency,
+                    fit: false
+                )
+                pages.bodies.merge(linkPages.bodies) { current, _ in current }
+                pages.failures.merge(linkPages.failures) { current, _ in current }
+                var linkReady: [(entry: Entry, text: String)] = []
+                for entry in expanded {
+                    guard let text = linkPages.bodies[entry.link] else {
+                        failed.append(
+                            RSSDigestRender.Failed(
+                                title: entry.title,
+                                url: entry.link,
+                                titleTranslation: entry.titleTranslation,
+                                failure: Self.failureText(linkPages.failures[entry.link])
+                            ))
+                        continue
+                    }
+                    linkReady.append((entry, text))
+                }
+                let linkScored = await scoreEntries(linkReady, cfg: cfg)
+                guard linkScored.responded || linkReady.isEmpty else {
+                    throw RSSDigestError.qualityUnavailable
+                }
+                for (index, item) in linkReady.enumerated() {
+                    articleResults[articlesReady.count] = linkScored.results[index]
+                    articlesReady.append(item)
+                }
+                if !linkScored.traceId.isEmpty {
+                    debugLog("[RSS] digest links scored=\(linkReady.count) trace=\(linkScored.traceId)")
+                }
+            }
+        }
         let kept = selectByQuality(
-            ready.map(\.entry), results: scored.results, cfg: cfg, filtered: &filtered
+            articlesReady.map(\.entry), results: articleResults, cfg: cfg, filtered: &filtered
         )
+        let trace = scored.traceId
         debugLog(
-            "[RSS] quality done scored=\(ready.count) keep=\(kept.count) "
-                + "filtered=\(filtered.count) trace=\(scored.traceId)"
+            "[RSS] quality done scored=\(ready.count) digest=\(digestReady.count) "
+                + "keep=\(kept.count) filtered=\(filtered.count) trace=\(trace)"
         )
         var articles = await prepareArticles(
             kept,
@@ -324,27 +396,6 @@ final class RSSDigestService {
 
     // MARK: - LLM steps
 
-    private func preclassify(_ items: [RSSItem], cfg: RSSDailyConfig) -> [Entry] {
-        let unknown = cfg.filterTypes.filter { RSSFilterType.resolve($0) == nil }
-        if !unknown.isEmpty {
-            debugLog("[RSS] unknown filterTypes: \(unknown.joined(separator: ","))")
-        }
-        return items.map { item in
-            let result = RSSPreclassifier.classify(
-                title: item.title,
-                link: item.link,
-                feed: item.feedName
-            )
-            return Entry(
-                title: item.title,
-                link: item.link,
-                feed: item.feedName,
-                kind: result.kind,
-                dateKnown: item.dateKnown
-            )
-        }
-    }
-
     private func scoreEntries(
         _ entries: [(entry: Entry, text: String)],
         cfg: RSSDailyConfig
@@ -387,7 +438,8 @@ final class RSSDigestService {
                     profile: cfg.quality.profile,
                     maxChars: maxChars,
                     reasonLanguage: translationTarget,
-                    timeout: min(remaining, TimeInterval(timeout))
+                    timeout: min(remaining, TimeInterval(timeout)),
+                    filterTypes: cfg.filterTypes
                 )
                 if let id = response.traceId, !id.isEmpty { traceId = id }
                 if response.ok, let list = response.results {
@@ -421,9 +473,13 @@ final class RSSDigestService {
         var kept: [Entry] = []
         let fallback = L10n.RSS.filterNoLongTermValue
         let threshold = RSSQualitySelection.clampedThreshold(cfg.quality.threshold)
-        let configured = RSSFilterType.resolveSet(cfg.filterTypes)
+        let configured = cfg.filterTypes
         for (index, entry) in entries.enumerated() {
             let result = results[index]
+            if let result, Self.isDigest(result) {
+                filtered.append(filteredEntry(entry, L10n.RSS.filterOther))
+                continue
+            }
             if let category = RSSQualitySelection.excludedCategory(result) {
                 filtered.append(
                     filteredEntry(
@@ -661,60 +717,6 @@ final class RSSDigestService {
 
     // MARK: - Digest expansion and fetching
 
-    private func expandDigests(
-        _ selected: [Entry],
-        history: Set<String>,
-        seen: Set<String>,
-        filtered: inout [RSSDigestRender.Filtered],
-        cfg: RSSDailyConfig
-    ) async -> [Entry] {
-        var seen = seen
-        let digestEntries = selected.filter { $0.kind == "digest" }
-        guard !digestEntries.isEmpty else { return selected }
-
-        let fetched = await fetchPages(
-            digestEntries.map(\.link),
-            maxChars: max(cfg.articleMaxChars, cfg.quality.maxChars),
-            timeout: TimeInterval(cfg.fetchTimeout),
-            width: cfg.maxConcurrency,
-            keepLinks: true
-        )
-        var expanded: [Entry] = []
-        for entry in selected {
-            guard entry.kind == "digest" else {
-                expanded.append(entry)
-                continue
-            }
-            guard let page = fetched.bodies[entry.link] else {
-                filtered.append(filteredEntry(entry, L10n.RSS.filterWeeklyFetchFailed))
-                continue
-            }
-            let links = await digestLinks(
-                feed: entry.feed,
-                page: page,
-                limit: cfg.maxDigestLinks,
-                cfg: cfg
-            )
-            guard !links.isEmpty else {
-                filtered.append(filteredEntry(entry, L10n.RSS.filterWeeklyNoLinks))
-                continue
-            }
-            for link in links {
-                let key = RSSDigestRender.normalizeURL(link.url)
-                if history.contains(key) || seen.contains(key) { continue }
-                seen.insert(key)
-                let item = Entry(title: link.title, link: link.url, feed: entry.feed)
-                let pre = RSSPreclassifier.classify(
-                    title: link.title, link: link.url, feed: entry.feed
-                )
-                var expandedItem = item
-                expandedItem.kind = pre.kind
-                expanded.append(expandedItem)
-            }
-        }
-        return expanded
-    }
-
     private func digestLinks(
         feed: String,
         page: String,
@@ -744,6 +746,14 @@ final class RSSDigestService {
         return links
     }
 
+    private static func isDigest(_ result: QualityScoreResult) -> Bool {
+        guard result.ok else { return false }
+        let value = (result.kind ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return value == "digest"
+    }
+
     struct FetchFailure: Error {
         let errorCode: String
         let detail: String
@@ -759,7 +769,6 @@ final class RSSDigestService {
         maxChars: Int,
         timeout: TimeInterval,
         width: Int,
-        keepLinks: Bool = false,
         fit: Bool = true
     ) async -> FetchedPages {
         let unique = Array(Set(urls.filter { !$0.isEmpty }))
@@ -784,9 +793,7 @@ final class RSSDigestService {
                             if firstRejection == nil, !Self.isThin(payload.0, page: payload.1) {
                                 let body =
                                     fit
-                                    ? RSSBodyBudget.fit(
-                                        payload.0, limit: maxChars, keepLinks: keepLinks
-                                    )
+                                    ? RSSBodyBudget.fit(payload.0, limit: maxChars)
                                     : payload.0
                                 return (url, .success(body))
                             }
@@ -805,9 +812,7 @@ final class RSSDigestService {
                             }
                             let body =
                                 fit
-                                ? RSSBodyBudget.fit(
-                                    payload.0, limit: maxChars, keepLinks: keepLinks
-                                )
+                                ? RSSBodyBudget.fit(payload.0, limit: maxChars)
                                 : payload.0
                             return (url, .success(body))
                         case .failure(let failure):

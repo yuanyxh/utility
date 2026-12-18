@@ -77,7 +77,8 @@ final class MCPClient {
         profile: String = "default",
         maxChars: Int = 12000,
         reasonLanguage: String = "",
-        timeout: TimeInterval = 180
+        timeout: TimeInterval = 180,
+        filterTypes: [String] = []
     ) async throws -> QualityBatchResponse {
         try await postJSON(
             "/api/quality/score_batch",
@@ -86,7 +87,8 @@ final class MCPClient {
                 profile: profile,
                 maxChars: maxChars,
                 reasonLanguage: reasonLanguage,
-                timeout: timeout
+                timeout: timeout,
+                filterTypes: filterTypes
             ),
             timeout: timeout + 30
         )
@@ -97,7 +99,8 @@ final class MCPClient {
         profile: String,
         maxChars: Int,
         reasonLanguage: String,
-        timeout: TimeInterval
+        timeout: TimeInterval,
+        filterTypes: [String] = []
     ) -> [String: Any] {
         [
             "items": items.map {
@@ -113,6 +116,7 @@ final class MCPClient {
             "max_chars": maxChars,
             "reason_language": reasonLanguage,
             "timeout": timeout,
+            "filter_types": filterTypes,
         ]
     }
 
@@ -226,6 +230,7 @@ struct QualityScoreResult: Decodable {
     let deduction: String?
     let signals: [String]?
     let category: String?
+    let kind: String?
     let types: [String]?
     let engine: String?
     let degraded: Bool?
@@ -237,7 +242,7 @@ struct QualityScoreResult: Decodable {
     let traceId: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, ok, score, dimensions, reasons, deduction, signals, category, types, engine,
+        case id, ok, score, dimensions, reasons, deduction, signals, category, kind, types, engine,
             degraded, truncated, cached, chars
         case errorCode = "error_code"
         case elapsedMs = "elapsed_ms"

@@ -30,7 +30,7 @@ ZIP 根目录固定四类内容：
 
 ## 导出
 
-1. 按配置计算可选范围；终端工作区受 `terminal.enabled` 控制，用量库仅在文件存在时出现且默认不选。知识卡片已下线，`knowledge.sqlite` 保留在磁盘但不再进入归档。
+1. 按配置计算可选范围；终端工作区受 `terminal.enabled` 控制，用量库仅在文件存在时出现且默认不选。
 2. SQLite 用 GRDB `DatabaseReader.backup(to:)` 做在线快照，包含 WAL 内容；非 SQLite 文件直接复制。读取器先以只读打开，若遇到 WAL 库缺少 `-shm`（`SQLITE_CANTOPEN`，错误 14）则回退为读写打开，让 SQLite 创建 sidecar；备份本身只读。
 3. 外部目录递归枚举，跳过符号链接、`.git/`、`.DS_Store`、`.trash/`、`*.tmp`、`*.lock`；`rss` 位于笔记目录内时不重复打包。
 4. 未勾选「包含 API 密钥」时，`config.yaml` 与 `agent-gateway.yaml` 内所有名为 `apiKey` 的键置空。
@@ -123,7 +123,7 @@ SwiftPM 依赖编译进 app，不需要用户单独安装。
 
 ### 用户数据与运行缓存
 
-- 数据：`~/.config/utility` 下的 `config.yaml`、`agent-gateway.yaml`、`data.sqlite`、`memory_graph.sqlite`、`knowledge.sqlite`、`token_usage.sqlite`、`tool_output.sqlite`、`workspaces.json`、`terminal-sessions.json`、`retrieval_thresholds.json`
+- 数据：`~/.config/utility` 下的 `config.yaml`、`agent-gateway.yaml`、`data.sqlite`、`memory_graph.sqlite`、`token_usage.sqlite`、`tool_output.sqlite`、`workspaces.json`、`terminal-sessions.json`、`retrieval_thresholds.json`
 - 向量库：`mcp.qdrantPath` 指向的 Qdrant 本地目录
 - 项目图：各项目根 `.agent-gateway/graph.sqlite`
 - 日志与调试：`~/.cache/utility/*.log`、`agent_debug/`、`clip/`、`stage/`

@@ -20,8 +20,8 @@ Python 能力层在**独立仓** `agent-gateway`（import 名 `agent_gateway`）
   `PythonScriptRunner.bootstrapArguments(for:)` 生成
 - 模块名常量集中在 `Sources/Core/Constants.swift` 的 `GatewayEntry`；新增入口在 gateway 仓加模块 +
   在这里登记，宿主侧不出现 `.py` 路径
-- 常驻服务走 `PythonDaemon`（`arguments` 是闭包，配置重载后端口变化无需重建 daemon）；一次性任务走
-  `runCaptureOutput(module:)`；`.sh` 定时任务走 `shellCommand(entry:)`
+- 常驻服务走 `PythonDaemon`（`arguments` 是闭包，配置重载后端口变化无需重建 daemon）；`.sh` 定时任务走
+  `shellCommand(entry:)`
 
 ## 入口契约
 

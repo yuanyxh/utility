@@ -26,7 +26,7 @@
 
 ## 与浮动面板的区别
 
-- 「面板协议」指 `Sources/Core/PanelProtocol.swift` + `PanelManager` 管理的**浮动面板栈**：剪贴板、翻译、知识卡片等接入该接口，`PanelManager` 是唯一 show/close 入口，栈顶优先，Stage 不入栈；面板零引用 `PanelManager`，只经 `EventBus` 发 requestShow/requestClose。
+- 「面板协议」指 `Sources/Core/PanelProtocol.swift` + `PanelManager` 管理的**浮动面板栈**：剪贴板、翻译等接入该接口，`PanelManager` 是唯一 show/close 入口，栈顶优先，Stage 不入栈；面板零引用 `PanelManager`，只经 `EventBus` 发 requestShow/requestClose。
 - 工作区窗格是同一窗口内的常驻视图，走 `WorkspaceStateStore` + `WorkspacePanel`，**不接入** `PanelManager`、不参与栈管理。
 
 ## 列表交互（工作区列表 / 子终端列表）

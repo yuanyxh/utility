@@ -42,6 +42,51 @@ public enum OCRService {
         }
     }
 
+    private static func configure(_ request: VNRecognizeTextRequest) {
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        let languages = recognitionLanguages(for: request)
+        if !languages.isEmpty {
+            request.recognitionLanguages = languages
+        }
+    }
+
+    private static func recognitionLanguages(
+        for request: VNRecognizeTextRequest
+    ) -> [String] {
+        let translation = ConfigManager.shared.config.translation
+        let requested = [
+            translation.sourceLang, translation.firstLang,
+            translation.secondLang, translation.targetLang,
+        ]
+        let supported = (try? request.supportedRecognitionLanguages()) ?? []
+        var resolved: [String] = []
+        for raw in requested {
+            let tag = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if tag.isEmpty || tag.lowercased() == "auto" { continue }
+            let lower = tag.lowercased()
+            let candidate: String
+            if lower.hasPrefix("zh") {
+                let traditional =
+                    lower.contains("hant") || lower.contains("-tw")
+                    || lower.contains("-hk") || lower.contains("-mo")
+                candidate = traditional ? "zh-Hant" : "zh-Hans"
+            } else if let matched = supported.first(where: {
+                let value = $0.lowercased()
+                return value == lower || value.hasPrefix(lower + "-")
+            }) {
+                candidate = matched
+            } else {
+                continue
+            }
+            let usable = supported.isEmpty || supported.contains(candidate)
+            if usable, !resolved.contains(candidate) {
+                resolved.append(candidate)
+            }
+        }
+        return resolved
+    }
+
     private static func recognizeText(in cgImage: CGImage, completion: @escaping (String) -> Void) {
         let request = VNRecognizeTextRequest { request, error in
             guard error == nil else {
@@ -52,9 +97,7 @@ public enum OCRService {
             let text = results.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
             completion(text)
         }
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["zh-Hans", "en-US"]
+        configure(request)
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         do { try handler.perform([request]) } catch { completion("") }
     }
@@ -70,9 +113,7 @@ public enum OCRService {
                 let text = results.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
                 continuation.resume(returning: text)
             }
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = false
-            request.recognitionLanguages = ["zh-Hans", "en-US"]
+            configure(request)
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
             do { try handler.perform([request]) } catch { continuation.resume(returning: "") }
         }
@@ -132,8 +173,8 @@ private final class ScreenSelector: NSObject {
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
             guard type == .keyDown,
-                  event.getIntegerValueField(.keyboardEventKeycode) == 53,
-                  let refcon
+                event.getIntegerValueField(.keyboardEventKeycode) == 53,
+                let refcon
             else {
                 return Unmanaged.passUnretained(event)
             }
@@ -175,7 +216,7 @@ private final class ScreenSelector: NSObject {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard
                 let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-                as? CGDirectDisplayID
+                    as? CGDirectDisplayID
             else {
                 DispatchQueue.main.async {
                     self?.releaseTap()

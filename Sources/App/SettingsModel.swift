@@ -243,12 +243,6 @@ final class SettingsModel: ObservableObject {
             config.rss.daily.quality.onError,
             SettingsOptions.qualityOnError,
         )
-        for value in config.rss.daily.filterTypes where RSSFilterType.resolve(value) == nil {
-            errors.append(
-                L10n.Settings.errorUnknownOption(
-                    field: L10n.Settings.fieldRssFilterTypes, value: value,
-                ))
-        }
         nonNegative(L10n.Settings.fieldRssQualityMaxChars, config.rss.daily.quality.maxChars)
         nonNegative(L10n.Settings.fieldRssQualityTimeout, config.rss.daily.quality.timeout)
         nonNegative(L10n.Settings.fieldRssQualityBatchSize, config.rss.daily.quality.batchSize)

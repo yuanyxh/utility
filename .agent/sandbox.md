@@ -221,7 +221,7 @@
 | 端口 | MCP 19003；shell 继承的 `MCP_PORT=9001` 必须覆盖；生产 9001 / 8613 不触达 |
 | 网络 | 仅 loopback；trace E2E 用 fake upstream 与 ephemeral 端口，无外联 |
 | 凭据 | 不注入任何 key，provider `apiKey` 为空 |
-| cache | `GATEWAY_CACHE` / `QDRANT_PATH` / `UTILITY_DATA_DIR` 全指临时目录 |
+| cache | `GATEWAY_CACHE` / `QDRANT_PATH` / `GATEWAY_HOME` 全指临时目录 |
 
 ### 用例
 

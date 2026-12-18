@@ -396,7 +396,7 @@ final class RSSDigestRenderTests: XCTestCase {
         XCTAssertEqual(RSSDigestRender.parseArticles(text).first?.preview, preview)
     }
 
-    func testKeepReasonIsLimitedTo50Characters() {
+    func testKeepReasonIsRenderedInFull() {
         let long = String(repeating: "字", count: 60)
         let text = RSSDigestRender.render(
             day: "2026-12-08",
@@ -412,7 +412,6 @@ final class RSSDigestRenderTests: XCTestCase {
             ],
             filtered: []
         )
-        XCTAssertTrue(text.contains("> \(String(repeating: "字", count: 50))\n"))
-        XCTAssertFalse(text.contains(long))
+        XCTAssertTrue(text.contains("> \(long)\n"))
     }
 }

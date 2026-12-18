@@ -384,7 +384,8 @@ public struct AIConfig: Codable {
         baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? ""
         apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? ""
-        llmTimeout = try c.decodeIfPresent(TimeInterval.self, forKey: .llmTimeout)
+        llmTimeout =
+            try c.decodeIfPresent(TimeInterval.self, forKey: .llmTimeout)
             ?? ConfigDefaults.llmTimeout
     }
 }
@@ -418,7 +419,7 @@ public struct ProviderConfig: Codable {
 
 public struct ModelProxyConfig: Codable {
     var enabled: Bool = false
-    var url: String = "" // Compat: the single upstream address when providers is empty
+    var url: String = ""  // Compat: the single upstream address when providers is empty
     /// Local proxy listen port, 0 = auto-detect an available port
     var port: Int = 0
     /// providers routing table; the first is used as the fallback (when no model matches)
@@ -488,12 +489,14 @@ public struct ClientMatcherConfig: Codable {
         // Always go through decodeAny: when mixing with container(keyedBy:), "which line you copy" decides whether
         // a multi-word field silently fails (a snake_case miss just falls back to the default, with no error).
         name = decodeAny(decoder, String.self, keys: ["name"]) ?? ""
-        userAgentContains = decodeAny(
-            decoder, [String].self, keys: ["userAgentContains", "user_agent_contains"],
-        ) ?? []
-        headerPresent = decodeAny(
-            decoder, [String].self, keys: ["headerPresent", "header_present"],
-        ) ?? []
+        userAgentContains =
+            decodeAny(
+                decoder, [String].self, keys: ["userAgentContains", "user_agent_contains"],
+            ) ?? []
+        headerPresent =
+            decodeAny(
+                decoder, [String].self, keys: ["headerPresent", "header_present"],
+            ) ?? []
     }
 
     enum CodingKeys: String, CodingKey {
@@ -507,16 +510,21 @@ public struct ClientMatcherConfig: Codable {
 /// The only off switch is `enabled`.
 public struct ClientAccelConfig: Codable {
     var enabled: Bool = true
+    var replaceDefaults: Bool = false
     var clients: [ClientMatcherConfig] = []
 
     public init() {}
     public init(from decoder: Decoder) throws {
         enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
+        replaceDefaults =
+            decodeAny(
+                decoder, Bool.self, keys: ["replaceDefaults", "replace_defaults"],
+            ) ?? false
         clients = decodeAny(decoder, [ClientMatcherConfig].self, keys: ["clients"]) ?? []
     }
 
     enum CodingKeys: String, CodingKey {
-        case enabled, clients
+        case enabled, replaceDefaults, clients
     }
 }
 
@@ -525,26 +533,34 @@ public struct ClientAccelConfig: Codable {
 /// Continuation prompts, summary prefixes and client tags vary by client version and differ across clients, hence a configurable table;
 /// config is **incremental** (defaults first, config after), avoiding silently wiping the other defaults by writing just one field.
 public struct ClientTextConfig: Codable {
+    var replaceDefaults: Bool = false
     var continuationPrefixes: [String] = []
     var summaryPrefixes: [String] = []
     var injectedTags: [String] = []
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        continuationPrefixes = decodeAny(
-            decoder, [String].self,
-            keys: ["continuationPrefixes", "continuation_prefixes"],
-        ) ?? []
-        summaryPrefixes = decodeAny(
-            decoder, [String].self, keys: ["summaryPrefixes", "summary_prefixes"],
-        ) ?? []
-        injectedTags = decodeAny(
-            decoder, [String].self, keys: ["injectedTags", "injected_tags"],
-        ) ?? []
+        replaceDefaults =
+            decodeAny(
+                decoder, Bool.self, keys: ["replaceDefaults", "replace_defaults"],
+            ) ?? false
+        continuationPrefixes =
+            decodeAny(
+                decoder, [String].self,
+                keys: ["continuationPrefixes", "continuation_prefixes"],
+            ) ?? []
+        summaryPrefixes =
+            decodeAny(
+                decoder, [String].self, keys: ["summaryPrefixes", "summary_prefixes"],
+            ) ?? []
+        injectedTags =
+            decodeAny(
+                decoder, [String].self, keys: ["injectedTags", "injected_tags"],
+            ) ?? []
     }
 
     enum CodingKeys: String, CodingKey {
-        case continuationPrefixes, summaryPrefixes, injectedTags
+        case replaceDefaults, continuationPrefixes, summaryPrefixes, injectedTags
     }
 }
 
@@ -568,18 +584,22 @@ public struct OutputFilterConfig: Codable {
     public init(from decoder: Decoder) throws {
         enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
         maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 12000
-        formatCompress = decodeAny(
-            decoder, Bool.self, keys: ["formatCompress", "format_compress"],
-        ) ?? true
-        foldRepeatedLines = decodeAny(
-            decoder, Bool.self, keys: ["foldRepeatedLines", "fold_repeated_lines"],
-        ) ?? false
-        bypassTools = decodeAny(
-            decoder, [String].self, keys: ["bypassTools", "bypass_tools"],
-        ) ?? []
-        shellTools = decodeAny(
-            decoder, [String].self, keys: ["shellTools", "shell_tools"],
-        ) ?? []
+        formatCompress =
+            decodeAny(
+                decoder, Bool.self, keys: ["formatCompress", "format_compress"],
+            ) ?? true
+        foldRepeatedLines =
+            decodeAny(
+                decoder, Bool.self, keys: ["foldRepeatedLines", "fold_repeated_lines"],
+            ) ?? false
+        bypassTools =
+            decodeAny(
+                decoder, [String].self, keys: ["bypassTools", "bypass_tools"],
+            ) ?? []
+        shellTools =
+            decodeAny(
+                decoder, [String].self, keys: ["shellTools", "shell_tools"],
+            ) ?? []
         rules = decodeAny(decoder, [OutputFilterRule].self, keys: ["rules"]) ?? []
     }
 
@@ -603,12 +623,14 @@ public struct OutputFilterRule: Codable {
         command = decodeAny(decoder, String.self, keys: ["command"]) ?? ""
         subcommand = decodeAny(decoder, String.self, keys: ["subcommand"]) ?? ""
         maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 0
-        dropLines = decodeAny(
-            decoder, [String].self, keys: ["dropLines", "drop_lines"],
-        ) ?? []
-        keepLines = decodeAny(
-            decoder, [String].self, keys: ["keepLines", "keep_lines"],
-        ) ?? []
+        dropLines =
+            decodeAny(
+                decoder, [String].self, keys: ["dropLines", "drop_lines"],
+            ) ?? []
+        keepLines =
+            decodeAny(
+                decoder, [String].self, keys: ["keepLines", "keep_lines"],
+            ) ?? []
     }
 
     enum CodingKeys: String, CodingKey {
@@ -846,16 +868,17 @@ public enum TaskTriggerMode: String, Codable {
 
 public struct TaskConfig: Codable {
     var name: String = ""
-    var trigger: String = "" // cron expression or event name
+    var trigger: String = ""  // cron expression or event name
     var exec: TaskExecConfig = .sh("")
     var enabled: Bool = true
     var mode: TaskTriggerMode = .cron
 
     public init() {}
 
-    public init(name: String = "", trigger: String = "", exec: TaskExecConfig = .sh(""),
-                enabled: Bool = true, mode: TaskTriggerMode = .cron)
-    {
+    public init(
+        name: String = "", trigger: String = "", exec: TaskExecConfig = .sh(""),
+        enabled: Bool = true, mode: TaskTriggerMode = .cron
+    ) {
         self.name = name
         self.trigger = trigger
         self.exec = exec
@@ -907,16 +930,16 @@ public enum TaskExecConfig: Codable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case let .sh(v):
+        case .sh(let v):
             try c.encode("sh", forKey: .type)
             try c.encode(v, forKey: .command)
-        case let .js(v):
+        case .js(let v):
             try c.encode("js", forKey: .type)
             try c.encode(v, forKey: .command)
-        case let .shortcuts(v):
+        case .shortcuts(let v):
             try c.encode("shortcuts", forKey: .type)
             try c.encode(v, forKey: .command)
-        case let .py(v):
+        case .py(let v):
             try c.encode("py", forKey: .type)
             try c.encode(v, forKey: .command)
         }
@@ -938,16 +961,16 @@ public enum TaskExecConfig: Codable {
         task.standardError = errPipe
 
         switch self {
-        case let .sh(cmd):
+        case .sh(let cmd):
             task.executableURL = URL(fileURLWithPath: "/bin/bash")
             task.arguments = ["-c", cmd]
-        case let .js(code):
+        case .js(let code):
             task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
             task.arguments = ["-l", "JavaScript", "-e", code]
-        case let .shortcuts(name):
+        case .shortcuts(let name):
             task.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
             task.arguments = ["run", name]
-        case let .py(code):
+        case .py(let code):
             task.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             task.arguments = ["python3", "-c", code]
         }
@@ -985,7 +1008,7 @@ public enum TaskExecConfig: Codable {
         if t.hasSuffix(".sh") { return .sh(t) }
         if t.hasSuffix(".js") || t.contains("Application(") { return .js(t) }
         if t.hasSuffix(".py") || t.contains("def ") || t.contains("import ") { return .py(t) }
-        if t.contains("\n") { return .sh(t) } // multiline defaults to shell
-        return .shortcuts(t) // single line defaults to a shortcut name
+        if t.contains("\n") { return .sh(t) }  // multiline defaults to shell
+        return .shortcuts(t)  // single line defaults to a shortcut name
     }
 }

@@ -188,8 +188,10 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
             if (!a || !/^https?:/.test(a.href)) return;
             hits.push({ title: h.innerText, url: a.href });
           });
-          var captcha = /unusual traffic|not a robot|recaptcha|verify you are human/i.test(body)
-            || /\\/sorry\\//.test(location.href);
+          var captcha = /\\/sorry\\//.test(location.pathname)
+            || !!document.querySelector(
+              'form[action*="sorry"], #captcha-form, iframe[src*="recaptcha"], div.g-recaptcha, textarea[name="g-recaptcha-response"]'
+            );
           var enablejs = /enablejs/.test(location.href);
           return JSON.stringify({
             results: hits.slice(0, \(limit)),

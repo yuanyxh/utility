@@ -102,6 +102,11 @@ struct ProxySettingsView: View {
                     isOn: model.proxyClientAccelBinding(\.enabled),
                     help: L10n.Settings.helpClientAccelEnabled,
                 )
+                SettingsToggle(
+                    title: L10n.Settings.fieldClientAccelReplaceDefaults,
+                    isOn: model.proxyClientAccelBinding(\.replaceDefaults),
+                    help: L10n.Settings.helpClientAccelReplaceDefaults,
+                )
                 ClientMatchersEditor(
                     clients: model.proxyClientAccelBinding(\.clients),
                 )
@@ -109,6 +114,11 @@ struct ProxySettingsView: View {
 
             Section(L10n.Settings.groupProxyClientText) {
                 SettingsHint(L10n.Settings.hintClientText)
+                SettingsToggle(
+                    title: L10n.Settings.fieldClientTextReplaceDefaults,
+                    isOn: model.proxyClientTextBinding(\.replaceDefaults),
+                    help: L10n.Settings.helpClientTextReplaceDefaults,
+                )
                 SettingsStringList(
                     title: L10n.Settings.fieldClientTextContinuation,
                     items: model.proxyClientTextBinding(\.continuationPrefixes),
