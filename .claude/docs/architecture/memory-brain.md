@@ -9,10 +9,10 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v5 schema，`PRAGMA user_version=5`）。
+- 图存储：`memory_graph.sqlite`（v6 schema，`PRAGMA user_version=6`）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
-  `anchors`/`entity_aliases`（记忆锚点与别名）、`replay_runs`（重放审计）、`activation_buffer`。
+  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`replay_runs`（重放审计）、`activation_buffer`。
 - 图索引：`GraphIndex` 是内存 CSR，30 秒 TTL 重建；扩展开销亚毫秒级，禁止在检索路径回到 SQL。
 
 ## 分组
@@ -32,7 +32,7 @@
 - `graph.store.stats()` 的 `unresolved` 已排除 `external`，新增 `unresolved_external`；
   审查脚本换口径时以本版本为分界，前后期数据不可直接比较。
 
-## v5 记忆锚点
+## v5/v6 记忆锚点与事实
 
 - v4→v5 在 `store.connect` 内自动迁移：先按日 `VACUUM INTO` 备份为 `<db>.pre-v5-<时间戳>.sqlite`，
   建 `anchors`/`entity_aliases` 表并从 `entities.name`/`entities.aliases` 回填别名（`scope=''`）。
@@ -51,9 +51,32 @@
 - 回填脚本：`scripts/backfill_memory_anchors.py --db <path> [--dry-run] [--limit N] [--user-id <id>]
   [--embeddings-only] [--force]`；真实运行先 `VACUUM INTO` 备份为
   `<stem>.pre-anchor-backfill-<stamp>.sqlite`，`--dry-run` 只读且不写库。
-- `memory.anchors.*` 11 个键（`enabled`/`autoPromote`/`minMentions`/`minFactDegree`/`minImportance`/
-  `autoMax`/`fuzzyMatch`/`fuzzyFloor`/`recall.maxAnchors`/`recall.maxRelated`/`recall.maxChars`）为
-  gateway 原生配置，经 `MEMORY_ANCHORS_*` 覆盖；**不新增** `default-config.yaml` 或 Swift 配置键。
+- `memory.anchors.*` 13 个键（`enabled`/`autoPromote`/`minMentions`/`minFactDegree`/`minImportance`/
+  `autoMax`/`fuzzyMatch`/`fuzzyFloor`/`recall.maxAnchors`/`recall.maxRelated`/`recall.maxChars`/
+  `recall.relevance`/`recall.maxFacts`）为 gateway 原生配置，经 `MEMORY_ANCHORS_*` 覆盖；**不新增**
+  `default-config.yaml` 或 Swift 配置键。`recall.relevance` 默认 true；`recall.maxFacts` 默认 8（1..20）。
+- v5→v6 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v6-<stamp>.sqlite`（同日一次），
+  `memory_edges` 增 `category`/`slot`/`polarity`/`confidence` 四列（默认 `other`/`''`/`''`/NULL），
+  建部分索引 `idx_edges_fact_profile(from_id, category, slot) WHERE type='fact'` 与
+  `entity_merges(merge_id, source_id, target_id, decision, reason, score, merged_at, metadata)`。
+- 受控枚举在 `services/memory/facts.py`：category 为 `profile|relation|preference|device|task_meta|technical|other`
+  （前四类为 personal）；slot 为 `residence|spouse|birthday|employer|occupation|camera|lens|preference|''`，
+  单值槽位 `residence/spouse/birthday/employer/occupation/camera` 写入时关闭同槽旧边，多值谓词并存；
+  polarity 为 `positive|negative|neutral`。禁止按谓词词表做映射，分类由 `fact_classify` 提示词判定。
+- 事实写入：`_embed_text`（content + Context）只用于检索与 band 判定；抽取与矛盾判定只传原始 content，
+  禁止把 context 送进抽取，避免咨询上下文被抽成个人事实。
+- 实体合并：`entity_merge.py` 精确别名命中自动合并；语义候选经 `entity_merge` 提示词判定，置信 ≥0.8
+  自动合并、低置信写 `entity_merges(decision='candidate')`，source 实体不物理删除，metadata 记 `merged_into`。
+- 锚点画像：`anchor_profile` 每条事实带 `edge_id/category/slot/polarity/personal`，按 `profile_sort_key`
+  （personal、有证据、confidence、supports、valid_from、edge_id）排序，不设拟合阈值；recall 注入前只保留
+  personal、polarity != negative 且有证据的事实；`anchor_get` 仍返回全量。
+- recall 命中：隐式自我锚点只匹配第一人称别名 `RECALL_SELF_ALIASES`（我/自己/me/my/i/myself），
+  `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse/camera）直带最多 3 条，其余候选
+  按排序取前 20 送 `anchor_relevance` 判定，超时/失败 `relevance_degraded=True` 并回退排序，结果缓存
+  LRU 128 / TTL 600s。
+- 历史回填：`scripts/backfill_memory_facts.py --db <path> [--dry-run] [--reclassify] [--extract]
+  [--merge-entities] [--anchor NAME] [--limit N] [--batch N] [--classify-batch N] [--concurrency 1..4] [--force]`（reclassify 并发上限 2，extract 上限 4）；
+  写模式先 `VACUUM INTO` 备份为 `<stem>.pre-fact-backfill-<stamp>.sqlite`，`--dry-run` 只读。
 
 ## v3 建边
 
@@ -89,7 +112,7 @@
 - 图清理：`reconcile_network` 删除无成员行或成员全部非 active 的神经元及其突触、成员行；有任一活跃成员则保留，清理数记 `inactive_neurons`。
 - 日重放：预算 40 次 LLM 调用/天、20 分钟；推断边 `inferred=1`、权重 0.35、14 天未采纳撤销。
 - 实体/事实：`entities`/`entity_mentions`/`memory_edges`；事实写入按 evidence 幂等，
-  同一 evidence 不重复计 support；`polarity`/`confidence` 存在边的 metadata。
+  同一 evidence 不重复计 support；`category`/`slot`/`polarity`/`confidence` 存 v6 四列（同时镜像到 metadata）。
 
 ## 运维脚本（agent-gateway 仓 `scripts/`）
 
@@ -102,6 +125,7 @@
 | `memory_centroids.py` | 用现役嵌入模型重算质心（`VACUUM INTO` 备份，`--dry-run`） |
 | `memory_brain_eval.py` | 拓扑评估（孤立率、分量、直径、检索延迟） |
 | `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、历史 `我`/`用户` 合并、晋升与向量回填（自动备份，`--dry-run`） |
+| `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
 
 跑脚本必须显式注入 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`；否则会回退到
 MiniLM 384，产生新的混维数据。

@@ -134,7 +134,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 分组继承 = 近邻多数投票、阈值 0.65；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区，禁止把 naive 当 UTC
 - 冷层摘要 `importance` 取源记忆最高值（无源回退 5），禁止固定写 5 让重要事实降级
-- 记忆锚点：v5 schema 的 `anchors`/`entity_aliases` 存锚点与别名，事实复用 `memory_edges(type='fact')`；单一隐式自我锚点规范名 `用户`，`我` 与 `用户` 必须归一到同一实体；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥0.55；画像不设数量上限，只在 recall 按字符预算裁剪，`anchor_get` 返回全量；`memory.anchors.*` 为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键
+- 记忆锚点：v6 schema 在 `anchors`/`entity_aliases` 之外给 `memory_edges(type='fact')` 加 `category`/`slot`/`polarity`/`confidence` 四列、部分索引与 `entity_merges` 审计表；单一隐式自我锚点规范名 `用户`，`我` 与 `用户` 必须归一到同一实体；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥0.55；事实抽取与矛盾判定只用原始 content，禁止把检索用 Context 送进抽取；单值 slot 关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计；画像返回全量但 recall 只注入 personal/非 negative/有证据事实并按 `profile_sort_key` 排序，recall 自我锚点只认第一人称别名，相关性判定 `recall.relevance`（默认 true）与条数上限 `recall.maxFacts`（默认 8）均为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键；历史回填用 `scripts/backfill_memory_facts.py`
 - recall 词面兜底与别名匹配在 gateway 仓：`LexicalMemoryArm` 全量扫描活跃 `memory_nodes`（IDF 加权原始关键词 + CJK bigram，分数封顶 0.60），reranker 判负的词面命中按 `rerank_rescued` 保留（状态 `weak_match`）；`SemanticArm` 同时查 `entity_aliases`，命中仍经 `entity_hit` 边界校验
 
 ## 设计原则
