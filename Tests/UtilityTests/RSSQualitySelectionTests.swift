@@ -138,7 +138,7 @@ final class RSSQualitySelectionTests: XCTestCase {
             [.releaseAnnouncement]
         )
         XCTAssertEqual(
-            RSSFilterType.resolveSet(["过浅", "内容过浅", "shallow"]),
+            RSSFilterType.resolveSet(["过浅", "shallow"]),
             [.shallow]
         )
     }
@@ -167,7 +167,7 @@ final class RSSQualitySelectionTests: XCTestCase {
         XCTAssertEqual(outcome, .filter(reason: "仅为验证流水账"))
     }
 
-    func testHardTypeFiltersOnlyFormTypesAboveThreshold() {
+    func testHardTypeAppliesConfiguredQualityTypes() {
         let configured = RSSFilterType.resolveSet(["工具展示", "过浅", "发版公告"])
         let repo = result(score: 90, types: ["tool_showcase"])
         XCTAssertEqual(
@@ -175,9 +175,15 @@ final class RSSQualitySelectionTests: XCTestCase {
             .toolShowcase
         )
         let shallow = result(score: 90, types: ["shallow"])
-        XCTAssertNil(RSSQualitySelection.hardType(shallow, configured: configured))
+        XCTAssertEqual(
+            RSSQualitySelection.hardType(shallow, configured: configured),
+            .shallow
+        )
         let release = result(score: 90, types: ["release_announcement"])
-        XCTAssertNil(RSSQualitySelection.hardType(release, configured: configured))
+        XCTAssertEqual(
+            RSSQualitySelection.hardType(release, configured: configured),
+            .releaseAnnouncement
+        )
         XCTAssertNil(
             RSSQualitySelection.hardType(
                 result(ok: false, score: nil, types: ["tool_showcase"]),

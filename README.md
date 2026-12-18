@@ -228,9 +228,9 @@ rss:
 
 **Built-in daily digest**
 
-With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
+With `rss.daily.enabled: true` the app registers the internal task `rss-daily` (also triggerable from the menu bar): fetch → URL dedupe → structural pre-classification → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`.
 
-The digest pipeline is: fetch → URL dedupe → deterministic pre-classification and filter types → body fetch with staged budget degradation (local → proxy → offscreen render fallback) → quality scoring → summary (fallback to body preview) → write `<outputDir>/YYYY/quarter/YYYY-MM-DD.md`. Quality scoring uses the raw body clipped to `quality.maxChars` with a `truncated` flag when clipping occurs; summaries and previews use the budget-degraded body. Form types (personal narrative, statistics-only, advertisement, tool showcase, duplicate, outdated, policy advocacy, podcast, dataset release, opinion roundup) filter before and after scoring; release announcement, product launch, institutional statement, security roundup and shallow never veto a high-scoring item on their own, and filtered items show the scorer's `deduction` (form-type filters append the quality score). `category` values `media`, `document` and `other` are always filtered. GitHub/GitLab repository homepages are deterministically classified as tool showcases. It has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL only; already-archived and repeated links never appear in the output.
+Quality scoring uses the raw body clipped to `quality.maxChars` with a `truncated` flag when clipping occurs; summaries and previews use the budget-degraded body. `rss.daily.filterTypes` is matched against the quality scorer's `types` after scoring; filtered items show the scorer's `deduction` (type filters append the quality score). `category` values `media`, `document` and `other` are always filtered. It has three sections: articles (title, keep reason, body preview in a `markdown` fence), filtered items, and failed items. Rows are deduplicated by URL only; already-archived and repeated links never appear in the output.
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -247,7 +247,7 @@ The digest pipeline is: fetch → URL dedupe → deterministic pre-classificatio
 | `rss.daily.maxDigestLinks` | `10` | max external links expanded from a weekly digest |
 | `rss.daily.fetchTimeout` | `20` | per-page fetch timeout (seconds) |
 | `rss.daily.llmTimeout` | `120` | per LLM call timeout (seconds) |
-| `rss.daily.filterTypes` | `[]` | content types to drop (chosen from Settings); form types veto before/after scoring, other labels never veto a high-scoring item |
+| `rss.daily.filterTypes` | `[]` | content types to drop (chosen from Settings); matched against quality-scoring `types` |
 | `rss.daily.quality.profile` | `default` | gateway quality profile defined under `quality.profiles`; only existing profiles are selectable |
 | `rss.daily.quality.threshold` | `60` | minimum score (0-100) to keep an item |
 | `rss.daily.quality.maxChars` | `12000` | characters of body sent for scoring |
@@ -576,7 +576,7 @@ Restart the service after adding or changing a skill.
 | `mcp.memoryMaxSummaries` / `memoryMaxSummariesPerEpisode` | `0` | budgets for active consolidation summaries; over budget the oldest fold into one higher-level summary (max 3 levels); `0` disables folding |
 | `mcp.rankSignalRecency` / `rankSignalAccess` / `rankSignalQuality` | `0` | optional ranking signals; benchmark each on the evaluator set before enabling, all `0` keeps plain score order |
 | `mcp.neuron` | see `default-config.yaml` | memory neuron network: `enabled`/`build`/`maintenance`, spread `maxDepth`/`beam`/`activationFloor`, tier `archiveDays`/`trashDays`, `llmPairs` per daily build, `reviewConcurrency` for parallel review batches, `orphanSweep` to backfill isolated neurons daily (single-member first), and `orphanLlmPairs` for the daily orphan-review LLM budget |
-| `mcp.synonyms` | `{}` | search synonyms, an increment over the built-in table |
+| `mcp.synonyms` | `{}` | user-defined search synonyms (query term → expanded terms); no built-in table |
 | `mcp.toolDefaults` | e.g. `recall: 6` | default result caps per tool |
 | `mcp.qdrantPath` / `knowledgeBasePath` | `""` | storage paths; empty uses the default paths |
 | `mcp.noteExcludeDirs` | `[]` | note directories skipped by recall/summary; empty skips none, non-empty fully overrides |

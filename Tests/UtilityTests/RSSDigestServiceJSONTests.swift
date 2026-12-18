@@ -22,14 +22,25 @@ final class RSSDigestServiceJSONTests: XCTestCase {
         XCTAssertEqual(items?.last?["summary"] as? String, "nested {braces} [ok]")
     }
 
-    func testSalvageRecoversLinksArray() {
+    func testSalvageRecoversArbitraryArrayField() {
         let raw =
-            "{\"links\":["
-            + "{\"title\":\"A\",\"url\":\"https://a.example/post\",\"why\":\"good\"},"
+            "{\"entries\":["
+            + "{\"title\":\"A\",\"url\":\"https://a.example/post\"},"
             + "{\"title\":\"B\",\"url\":\"https://b.example/post\",\"why\":\"cut"
         let parsed = RSSDigestService.jsonObject(raw)
-        let links = parsed?["links"] as? [[String: Any]]
-        XCTAssertEqual(links?.count, 1)
-        XCTAssertEqual(links?.first?["url"] as? String, "https://a.example/post")
+        let entries = parsed?["entries"] as? [[String: Any]]
+        XCTAssertEqual(entries?.count, 1)
+        XCTAssertEqual(entries?.first?["url"] as? String, "https://a.example/post")
+    }
+
+    func testSalvageIgnoresNestedArraysBeforeTopLevelField() {
+        let raw =
+            "{\"meta\":{\"tags\":[{\"name\":\"nested\"}]},\"items\":["
+            + "{\"index\":0,\"summary\":\"ok\"},"
+            + "{\"index\":1,\"summary\":\"cut"
+        let parsed = RSSDigestService.jsonObject(raw)
+        let items = parsed?["items"] as? [[String: Any]]
+        XCTAssertEqual(items?.count, 1)
+        XCTAssertEqual(items?.first?["summary"] as? String, "ok")
     }
 }

@@ -221,9 +221,9 @@ rss:
 
 **内置日报**
 
-`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → URL 去重 → 确定性预分类与过滤类型筛选 → 正文抓取与预算降级（本地 → 代理 → 离屏渲染兜底）→ 质量评分 → 总结（失败保留正文预览）→ 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
+`rss.daily.enabled: true` 时注册内部任务 `rss-daily`（菜单栏也可手动触发）：抓取 → URL 去重 → 结构化预分类 → 正文抓取与预算降级（本地 → 代理 → 离屏渲染兜底）→ 质量评分 → 总结（失败保留正文预览）→ 写入 `<outputDir>/YYYY/季度/YYYY-MM-DD.md`。
 
-质量评分使用原始正文按 `quality.maxChars` 截取，超限时传 `truncated` 标志；总结与预览使用预算降级后的正文。形式类类型（个人叙事、纯统计、广告、工具展示、重复、过时、政策倡议、播客、数据集、观点汇总）在评分前后均可硬过滤；发版公告、模型/产品发布、机构声明、例行安全更新汇总与过浅不独立否决高分文章；过滤理由优先显示评分器的 `deduction`（形式类过滤附质量分）。`category` 为 `media`、`document`、`other` 时一律过滤。GitHub/GitLab 仓库主页确定性归为工具展示。
+质量评分使用原始正文按 `quality.maxChars` 截取，超限时传 `truncated` 标志；总结与预览使用预算降级后的正文。`rss.daily.filterTypes` 按质量评分返回的 `types` 过滤；过滤理由优先显示评分器的 `deduction`（类型过滤附质量分）。`category` 为 `media`、`document`、`other` 时一律过滤。
 
 日报分三段：主条目（标题、保留理由、`markdown` 代码块包裹的正文摘录）、已过滤条目、失败条目；每段条目按 URL 去重，历史已收录与重复链接不进入输出。
 
@@ -242,7 +242,7 @@ rss:
 | `rss.daily.maxDigestLinks` | `10` | 周刊最多拆解外链数 |
 | `rss.daily.fetchTimeout` | `20` | 单页抓取超时（秒） |
 | `rss.daily.llmTimeout` | `120` | 单次 LLM 调用超时（秒） |
-| `rss.daily.filterTypes` | `[]` | 要过滤的内容类型（在设置页勾选）；形式类类型在评分前后硬过滤，其他标签不独立否决高分文章 |
+| `rss.daily.filterTypes` | `[]` | 要过滤的内容类型（在设置页勾选）；按质量评分返回的 `types` 匹配过滤 |
 | `rss.daily.quality.profile` | `default` | gateway `quality.profiles` 中已定义的评分方案，设置页仅列出存在的方案 |
 | `rss.daily.quality.threshold` | `60` | 保留条目的最低分（0-100） |
 | `rss.daily.quality.maxChars` | `12000` | 送评分正文的截断字符数 |
@@ -567,7 +567,7 @@ cp -R examples/zh-Hans/MCP/* ~/.config/utility/notes/MCP/
 | `mcp.memoryMaxSummaries` / `memoryMaxSummariesPerEpisode` | `0` | 活跃整合摘要的预算；超预算时最旧摘要折叠为一条更高层级摘要(上限 3 层)；`0` 不折叠 |
 | `mcp.rankSignalRecency` / `rankSignalAccess` / `rankSignalQuality` | `0` | 可选排序信号，需先在评测集上对比再逐个开启；全 `0` 为纯相关度排序 |
 | `mcp.neuron` | 见 `default-config.yaml` | 记忆神经网：`enabled`/`build`/`maintenance`、扩散 `maxDepth`/`beam`/`activationFloor`、分层 `archiveDays`/`trashDays`、每日建边 `llmPairs`、审查并发 `reviewConcurrency`、孤立补扫 `orphanSweep`(单成员优先)、补扫审查对数 `orphanLlmPairs` |
-| `mcp.synonyms` | `{}` | 检索同义词增量补充(同名覆盖、异名追加) |
+| `mcp.synonyms` | `{}` | 用户自定义检索同义词（查询词 → 扩展词），无内置词表 |
 | `mcp.toolDefaults` | `recall: 6` 等 | 各工具默认返回条数 |
 | `mcp.qdrantPath` / `knowledgeBasePath` | `""` | 存储路径；留空用默认路径 |
 | `mcp.noteExcludeDirs` | `[]` | recall/总结跳过的笔记目录；留空不跳过，非空完全覆盖 |

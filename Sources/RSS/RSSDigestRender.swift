@@ -559,6 +559,6 @@ enum RSSDigestRender {
     }
 
     static func containsCJK(_ text: String) -> Bool {
-        text.unicodeScalars.contains { (0x4E00...0x9FA5).contains($0.value) }
+        TranslationRetryPolicy.containsCJK(text)
     }
 }

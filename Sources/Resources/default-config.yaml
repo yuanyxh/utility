@@ -73,16 +73,16 @@ modelProxy:
   # text replies, not to tool-call turns.
   responseAnnotationEnabled: true
   # That line also reports the context size and, past this many tokens, suggests starting a
-  # new session (0 = never suggest). 300000 is an empirical threshold where reply latency
-  # starts to climb; tune it for the actual model and machine.
+  # new session (0 = never suggest). The default is a starting point; tune it for the model
+  # and machine in use.
   contextWarnTokens: 300000
   # Shell tool output slimming: trim head/tail of overlong output (with a self-evident
   # marker) + lossless JSON minify. Only applies to shell-like tools — Read/Edit etc.
   # return file content the model explicitly asked for, truncating it is corruption.
   outputFilter:
     enabled: true
-    # Only outputs larger than this many bytes are trimmed. Measured Bash output:
-    # P95=5398, P99=13161 — 12000 keeps a 2.2x margin, so 98.9% of calls are untouched.
+    # Only outputs larger than this many bytes are trimmed; raise it if normal tool output
+    # is being shortened.
     maxBytes: 12000
     formatCompress: true
     # Folding consecutive repeated lines changes the line count (not lossless), so off by default.
@@ -91,8 +91,7 @@ modelProxy:
     # Extra shell tool names. Names differ across clients (Gemini=run_shell_command,
     # Cursor=run_terminal_cmd, Codex=local_shell), hence a config surface; incremental.
     shellTools: []
-    # Per-command rules; empty by default (measured: this project's shell output has no
-    # template noise, so hardcoded rules would only delete the wrong things).
+    # Per-command rules; empty by default so only user-declared output is trimmed.
     #  - command: npm
     #    subcommand: install
     #    maxBytes: 2000
@@ -232,13 +231,11 @@ mcp:
   excludeTags:
     - consolidated
 
-  # Search synonym expansion: expand Chinese query terms into the matching English terms,
-  # used by full-text search.
-  # **Incremental** semantics — same key overrides a built-in, new keys append; write only
-  # what you want to add, no need to copy the whole built-in table (it lives in
-  # agent-gateway 仓 src/agent_gateway/core/synonyms.py). Restart the MCP service for changes to take effect.
+  # User-defined search synonym expansion: keys found in a query append their
+  # whitespace-separated values to the search terms. No built-in vocabulary.
+  # Restart the MCP service for changes to take effect.
   synonyms: {}
-    # 部署: "deploy release publish"
+    # example: "deploy release publish"
     # 请求: "request http call"
 
   # Tool argument defaults: tool name -> args name -> value. **Incremental** semantics —
@@ -360,7 +357,7 @@ terminal:
 workspace:
   # Command service_start runs in a workspace; local clicks always open a plain shell.
   # A workspace's own protocol.startCommand wins. Empty keeps every workspace
-  # offline and unstartable. Example: /opt/homebrew/bin/claude --continue
+  # offline and unstartable. Example: agent-cli --continue
   agentCli: ''
 
 # ---------- RSS ----------

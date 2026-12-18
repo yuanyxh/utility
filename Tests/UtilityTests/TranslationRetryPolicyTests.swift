@@ -30,7 +30,9 @@ final class TranslationRetryPolicyTests: XCTestCase {
         XCTAssertFalse(
             TranslationRetryPolicy.shouldRetry(input: "function foo() { return 42; }", output: ""),
         )
-        XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: "README", output: ""))
+        XCTAssertFalse(
+            TranslationRetryPolicy.shouldRetry(input: "{\"name\": \"test\"}", output: ""),
+        )
     }
 
     func testParenthesizedSentenceAndUppercaseWordRetry() {
@@ -49,6 +51,21 @@ final class TranslationRetryPolicyTests: XCTestCase {
         XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: "你好", output: "Hello"))
     }
 
+    func testSentenceWithSlashOrComparisonStillRetries() {
+        XCTAssertTrue(
+            TranslationRetryPolicy.shouldRetry(
+                input: "Use /goal to set an objective",
+                output: "Use /goal to set an objective",
+            )
+        )
+        XCTAssertTrue(
+            TranslationRetryPolicy.shouldRetry(
+                input: "1 < x and y > 2",
+                output: "1 < x and y > 2",
+            )
+        )
+    }
+
     func testPreservableInputsDoNotRetry() {
         let inputs = [
             "function foo() { return 42; }",
@@ -56,7 +73,6 @@ final class TranslationRetryPolicyTests: XCTestCase {
             "https://example.com/a?b=1",
             "GET /api/v1/users?page=1",
             "2026-12-04 09:13:00",
-            "README",
         ]
         for input in inputs {
             XCTAssertFalse(TranslationRetryPolicy.shouldRetry(input: input, output: input), input)

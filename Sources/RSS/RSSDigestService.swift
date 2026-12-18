@@ -78,10 +78,7 @@ final class RSSDigestService {
         if dryRun {
             return "dry-run: unread=\(items.count) candidates=\(candidates.count)"
         }
-        let entries = preclassify(candidates, cfg: cfg, filtered: &filtered)
-        if !entries.isEmpty {
-            debugLog("[RSS] preclassified entries=\(entries.count) filtered=\(filtered.count)")
-        }
+        let entries = preclassify(candidates, cfg: cfg)
         let expanded = await expandDigests(
             entries,
             history: history,
@@ -327,41 +324,25 @@ final class RSSDigestService {
 
     // MARK: - LLM steps
 
-    private func preclassify(
-        _ items: [RSSItem],
-        cfg: RSSDailyConfig,
-        filtered: inout [RSSDigestRender.Filtered]
-    ) -> [Entry] {
-        let configured = RSSFilterType.resolveSet(cfg.filterTypes)
+    private func preclassify(_ items: [RSSItem], cfg: RSSDailyConfig) -> [Entry] {
         let unknown = cfg.filterTypes.filter { RSSFilterType.resolve($0) == nil }
         if !unknown.isEmpty {
             debugLog("[RSS] unknown filterTypes: \(unknown.joined(separator: ","))")
         }
-        var entries: [Entry] = []
-        for item in items {
+        return items.map { item in
             let result = RSSPreclassifier.classify(
                 title: item.title,
                 link: item.link,
                 feed: item.feedName
             )
-            let matched = result.types.filter { configured.contains($0) }
-            if let type = matched.first {
-                filtered.append(
-                    filteredEntry(item, type.label)
-                )
-                continue
-            }
-            entries.append(
-                Entry(
-                    title: item.title,
-                    link: item.link,
-                    feed: item.feedName,
-                    kind: result.kind,
-                    dateKnown: item.dateKnown
-                )
+            return Entry(
+                title: item.title,
+                link: item.link,
+                feed: item.feedName,
+                kind: result.kind,
+                dateKnown: item.dateKnown
             )
         }
-        return entries
     }
 
     private func scoreEntries(
@@ -508,12 +489,13 @@ final class RSSDigestService {
         depth: Int = 0
     ) async -> [String: SummaryPayload] {
         guard !chunk.isEmpty else { return [:] }
+        let perItem = max(1000, cfg.quality.maxChars / max(1, cfg.summaryBatch))
         let blocks = chunk.enumerated().map { index, entry in
-            "[\(index)] 标题：\(entry.title)\n"
-                + "来源：\(entry.feed)\n"
-                + "正文：\n\(String(entry.text.prefix(6000)))"
+            "[\(index)] Title: \(entry.title)\n"
+                + "Feed: \(entry.feed)\n"
+                + "Body:\n\(String(entry.text.prefix(perItem)))"
         }
-        let tokens = min(4000, max(1200, chunk.count * 700))
+        let tokens = min(4000, max(1000, chunk.count * 400))
         let parsed = await chatJSON(
             "rss_summary",
             [
@@ -612,7 +594,7 @@ final class RSSDigestService {
                     "target_lang": translationTarget,
                 ],
                 label: "rss_titles",
-                maxTokens: min(4000, max(800, chunk.count * 80)),
+                maxTokens: min(4000, max(800, chunk.count * 60)),
                 cfg: cfg
             )
             if let items = parsed?["items"] as? [[String: Any]] {
@@ -639,7 +621,7 @@ final class RSSDigestService {
 
     private func needsTranslation(_ title: String) -> Bool {
         guard translationTarget.hasPrefix("zh") else { return true }
-        return !RSSDigestRender.containsCJK(title)
+        return !TranslationRetryPolicy.containsCJK(title)
     }
 
     private func chatJSON(
@@ -687,13 +669,12 @@ final class RSSDigestService {
         cfg: RSSDailyConfig
     ) async -> [Entry] {
         var seen = seen
-        let configured = RSSFilterType.resolveSet(cfg.filterTypes)
         let digestEntries = selected.filter { $0.kind == "digest" }
         guard !digestEntries.isEmpty else { return selected }
 
         let fetched = await fetchPages(
             digestEntries.map(\.link),
-            maxChars: max(cfg.articleMaxChars, 30000),
+            maxChars: max(cfg.articleMaxChars, cfg.quality.maxChars),
             timeout: TimeInterval(cfg.fetchTimeout),
             width: cfg.maxConcurrency,
             keepLinks: true
@@ -726,10 +707,6 @@ final class RSSDigestService {
                 let pre = RSSPreclassifier.classify(
                     title: link.title, link: link.url, feed: entry.feed
                 )
-                if let type = pre.types.first(where: { configured.contains($0) }) {
-                    filtered.append(filteredEntry(item, type.label))
-                    continue
-                }
                 var expandedItem = item
                 expandedItem.kind = pre.kind
                 expanded.append(expandedItem)
@@ -906,50 +883,35 @@ final class RSSDigestService {
         }
     }
 
-    private static let strongPaywallMarkers = [
-        "subscription required", "subscribers only", "subscribe to continue",
-        "subscribe to keep reading", "this article is for subscribers",
-        "付费阅读", "订阅后查看", "仅限订阅者",
-    ]
-
-    private static let weakPaywallMarkers = [
-        "subscribe to read", "become a subscriber", "already a subscriber",
-        "behind a paywall", "premium content", "付费墙", "订阅会员",
-    ]
-
-    static func containsPaywall(_ text: String) -> Bool {
-        let head = String(text.prefix(20000)).lowercased()
-        let strong = strongPaywallMarkers.filter { head.contains($0) }.count
-        let weak = weakPaywallMarkers.filter { head.contains($0) }.count
-        if text.count < 1500 { return strong + weak > 0 }
-        return strong >= 2 || (strong >= 1 && weak >= 2)
+    private static func finalAttemptStatus(_ page: ReadResult) -> String {
+        let attempts = page.attempts ?? []
+        let matched = attempts.last { $0.tier == page.tier } ?? attempts.last
+        return (matched?.status ?? "").lowercased()
     }
 
     static func rejection(_ text: String, page: ReadResult) -> FetchFailure? {
-        let warnings = (page.warnings ?? []).joined(separator: " ").lowercased()
-        if containsPaywall(text) || warnings.contains("paywall") {
-            return FetchFailure(errorCode: "paywall", detail: warnings)
+        let detail = (page.warnings ?? []).joined(separator: " ")
+        let code =
+            [page.failureKind, page.errorCode]
+            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && $0 != "unknown" } ?? ""
+        let status = finalAttemptStatus(page)
+        if ["paywall", "login_shell", "blocked"].contains(code) || status == "paywall" {
+            return FetchFailure(errorCode: "paywall", detail: detail)
         }
-        if page.truncated == true || warnings.contains("truncat")
-            || text.lowercased().contains("[... truncated")
-        {
-            return FetchFailure(errorCode: "truncated", detail: warnings)
+        if code == "truncated" || page.truncated == true || status == "truncated" {
+            return FetchFailure(errorCode: "truncated", detail: detail)
         }
-        if text.count < RSSBodyBudget.minBodyChars
-            || warnings.contains("short") || warnings.contains("incomplete")
-            || warnings.contains("javascript")
+        if ["too_short", "thin", "empty_content"].contains(code) || status == "thin"
+            || text.count < RSSBodyBudget.minBodyChars
         {
-            return FetchFailure(errorCode: "too_short", detail: warnings)
+            return FetchFailure(errorCode: "too_short", detail: detail)
         }
         return nil
     }
 
     private static func isThin(_ text: String, page: ReadResult) -> Bool {
-        if text.count < RSSBodyBudget.minBodyChars { return true }
-        return page.warnings?.contains {
-            let lower = $0.lowercased()
-            return lower.contains("short") || lower.contains("javascript")
-        } == true
+        text.count < RSSBodyBudget.minBodyChars || finalAttemptStatus(page) == "thin"
     }
 
     private static func failureText(_ failure: FetchFailure?) -> String {
@@ -1080,18 +1042,79 @@ final class RSSDigestService {
         return nil
     }
 
-    /// Strict parse first; on failure salvage complete array objects that survived truncation.
+    /// Strict parse first; on failure salvage complete objects from any array field.
     static func jsonObject(_ raw: String?) -> [String: Any]? {
         guard let raw, let start = raw.firstIndex(of: "{") else { return nil }
         let text = String(raw[start...])
         if let object = decodeObject(text) { return object }
-        for key in ["items", "links"] {
-            let objects = completeObjects(text, key: key)
+        for (key, open) in topLevelArrays(text) {
+            let objects = completeObjects(text, open: open)
             guard !objects.isEmpty else { continue }
             debugLog("[RSS] json salvaged \(objects.count) complete \(key)")
             return [key: objects]
         }
         return nil
+    }
+
+    private static func topLevelArrays(_ text: String) -> [(key: String, open: String.Index)] {
+        var found: [(String, String.Index)] = []
+        var depth = 0
+        var index = text.startIndex
+        var expectingKey = false
+        while index < text.endIndex {
+            let ch = text[index]
+            if ch == "\"" {
+                let keyStart = text.index(after: index)
+                var cursor = keyStart
+                var escaping = false
+                while cursor < text.endIndex {
+                    let current = text[cursor]
+                    if escaping {
+                        escaping = false
+                    } else if current == "\\" {
+                        escaping = true
+                    } else if current == "\"" {
+                        break
+                    }
+                    cursor = text.index(after: cursor)
+                }
+                guard cursor < text.endIndex else { break }
+                let afterQuote = text.index(after: cursor)
+                if expectingKey && depth == 1 {
+                    expectingKey = false
+                    let key = String(text[keyStart..<cursor])
+                    var scan = afterQuote
+                    while scan < text.endIndex, text[scan].isWhitespace { scan = text.index(after: scan) }
+                    if scan < text.endIndex, text[scan] == ":" {
+                        scan = text.index(after: scan)
+                        while scan < text.endIndex, text[scan].isWhitespace {
+                            scan = text.index(after: scan)
+                        }
+                        if scan < text.endIndex, text[scan] == "[" {
+                            found.append((key, scan))
+                        }
+                    }
+                    index = afterQuote
+                    continue
+                }
+                index = afterQuote
+                continue
+            }
+            switch ch {
+            case "{":
+                depth += 1
+                if depth == 1 { expectingKey = true }
+            case "}":
+                depth -= 1
+            case "[": depth += 1
+            case "]": depth -= 1
+            case ",":
+                if depth == 1 { expectingKey = true }
+            default: break
+            }
+            index = text.index(after: index)
+        }
+        return found
     }
 
     private static func decodeObject(_ text: String) -> [String: Any]? {
@@ -1140,11 +1163,8 @@ final class RSSDigestService {
         return out
     }
 
-    /// Collect every syntactically complete object inside the array after `key`.
-    private static func completeObjects(_ text: String, key: String) -> [[String: Any]] {
-        guard let range = text.range(of: "\"\(key)\""),
-            let open = text[range.upperBound...].firstIndex(of: "[")
-        else { return [] }
+    /// Collect every syntactically complete object inside the array at `open`.
+    private static func completeObjects(_ text: String, open: String.Index) -> [[String: Any]] {
         var objects: [[String: Any]] = []
         var depth = 1
         var inString = false

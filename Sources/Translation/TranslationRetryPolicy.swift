@@ -24,21 +24,25 @@ enum TranslationRetryPolicy {
         return chineseSide
     }
 
-    /// Inputs whose unchanged output is correct: code, URLs, numbers, single acronyms.
+    /// Inputs whose unchanged output is correct: code, URLs, paths, numbers.
     static func isPreservable(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return true }
         if trimmed.contains("://") || trimmed.lowercased().hasPrefix("www.") { return true }
         if trimmed.contains("```") { return true }
-        if trimmed.contains(where: { "{};=<>".contains($0) }) { return true }
         if !trimmed.contains(where: { $0.isLetter || isCJK($0) }) { return true }
+        let codeChars = trimmed.filter { "{};".contains($0) }.count
+        if codeChars >= 2 || trimmed.hasPrefix("{") || trimmed.hasPrefix("<") {
+            return true
+        }
         let tokens = trimmed.split(whereSeparator: { $0.isWhitespace })
-        if tokens.count == 1, let token = tokens.first,
-            token.count <= 6,
-            token.unicodeScalars.allSatisfy({ $0.isASCII }),
-            token.contains(where: { $0.isLetter }),
-            token.uppercased() == String(token)
-        {
+        if tokens.contains(where: { token in
+            let value = String(token)
+            guard value.count > 1,
+                value.hasPrefix("/") || value.hasPrefix("./") || value.hasPrefix("../")
+            else { return false }
+            return value.dropFirst().contains("/") || tokens.count == 1
+        }) {
             return true
         }
         return false

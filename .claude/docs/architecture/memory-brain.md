@@ -60,8 +60,8 @@
   建部分索引 `idx_edges_fact_profile(from_id, category, slot) WHERE type='fact'` 与
   `entity_merges(merge_id, source_id, target_id, decision, reason, score, merged_at, metadata)`。
 - 受控枚举在 `services/memory/facts.py`：category 为 `profile|relation|preference|device|task_meta|technical|other`
-  （前四类为 personal）；slot 为 `residence|spouse|birthday|employer|occupation|camera|lens|preference|''`，
-  单值槽位 `residence/spouse/birthday/employer/occupation/camera` 写入时关闭同槽旧边，多值谓词并存；
+  （前四类为 personal）；slot 为 `residence|spouse|birthday|employer|occupation|preference|''`，
+  单值槽位 `residence/spouse/birthday/employer/occupation` 写入时关闭同槽旧边，多值谓词并存；
   polarity 为 `positive|negative|neutral`。禁止按谓词词表做映射，分类由 `fact_classify` 提示词判定。
 - 事实写入：`_embed_text`（content + Context）只用于检索与 band 判定；抽取与矛盾判定只传原始 content，
   禁止把 context 送进抽取，避免咨询上下文被抽成个人事实。
@@ -71,7 +71,7 @@
   （personal、有证据、confidence、supports、valid_from、edge_id）排序，不设拟合阈值；recall 注入前只保留
   personal、polarity != negative 且有证据的事实；`anchor_get` 仍返回全量。
 - recall 命中：隐式自我锚点只匹配第一人称别名 `RECALL_SELF_ALIASES`（我/自己/me/my/i/myself），
-  `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse/camera）直带最多 3 条，其余候选
+  `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse）直带最多 3 条，其余候选
   按排序取前 20 送 `anchor_relevance` 判定，超时/失败 `relevance_degraded=True` 并回退排序，结果缓存
   LRU 128 / TTL 600s。
 - 历史回填：`scripts/backfill_memory_facts.py --db <path> [--dry-run] [--reclassify] [--extract]
@@ -81,10 +81,10 @@
 ## v3 建边
 
 - 候选：每个神经元与其它神经元的向量近邻；分数仅用于排序，**写入权重用原始余弦**，
-  门槛 `MIN_SYNAPSE_WEIGHT=0.62`；同分时用稀疏码 Jaccard 排序（`sparse_floor` 默认 0）。
+  门槛读取 `retrieval.network.minSynapseWeight`（默认 0.62）；同分时用稀疏码 Jaccard 排序（`sparse_floor` 默认 0）。
 - LLM 复核：每次构建最多复核 `memory.neuron.llmPairs` 对，**未复核候选不落库**；
   全量回填时曾用「高置信自动接受」临时策略，已按用户要求回滚，不得恢复为默认。
-- 桥接：每个非主连通分量补 1 条 `kind='bridge'` 边（权重=最高余弦，绕过 0.62），
+- 桥接：每个非主连通分量补 1 条 `kind='bridge'` 边（权重=最高余弦，绕过写入门槛），
   已归档的桥在下次桥接时恢复为 active。
 - 定向补边：`memory_network_backfill.py --only-isolated [--member-max N] [--months 2026-08,...] [--limit N]`
   只处理命中条件的锚点，按最旧优先，`--dry-run` 可预演。`--run-tag` 把标记写入每条边

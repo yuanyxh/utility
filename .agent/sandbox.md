@@ -297,3 +297,14 @@
 - 终轮：`utility rss --digest --date 2026-12-17` exit 0，日志 `scored=16 keep=15 filtered=2`、`articles=15 filtered=2 failed=0`；`gofiber/fiber` 预分类过滤（工具展示），`math.mit/further` 评分 category=other 过滤（非文章页面），人工修正的 15 条全部进入主列表；16 条评分全部 ok（avg 75.1）。
 - 校验：swift build；run-tests.sh（165 Swift tests + l10n/contracts/checks）；gateway quality 43 tests；提示词副本两仓 diff 一致；清理临时目录移入 `~/.Trash`，19015 无监听；生产 config.yaml 未变、debug.log 无临时路径/19015 记录。
 - 限制：生产 `/Applications/Utility.app` 与 9001 gateway 仍为旧版本，未部署；真实 LLM 分类存在个案波动。
+
+## 2026-12-18 去过拟合改动隔离验证
+
+- Level: process（本机沿用既有进程隔离原语）。
+- 被测：agent-gateway 的 `retrieval.*` 配置加载、`read.unsupportedHosts`、本地读取链路；utility 的 `e2e-settings.sh` 与单测/构建门。
+- 隔离对象：临时 `HOME`/`CFFIXED_USER_HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`，临时端口 `19123`/`19124`，仅本机回环；不注入任何生产密钥；不读取或修改生产 `~/.config/utility` 与生产 Qdrant。
+- 合成数据：临时 `agent-gateway.yaml`（配置 unsupported host 与 retrieval 覆盖）；本机 stub HTTP 页面作为 `read_url` 目标。
+- 校验：`/health` 200；`/api/read` 对配置 host 返回 `unsupported_site`、对回环 stub 返回 `ok:true`；`scripts/e2e-settings.sh` 通过且生产配置哈希不变。
+- 拆除：停止临时进程；临时目录移入 `~/.Trash`；检查无残留进程与端口监听。
+- 限制：不验证真实 LLM 调用与外部网络；不启动 GUI 交互；utility RSS 真实抓取由单测与 gateway 本地读取链路覆盖，未走生产 RSS 源。
+- 结果（2026-12-18）：gateway `/health` 200；`/api/read` 对 `unsupported.example` 返回 `unsupported_site`、对 `127.0.0.1:19124` stub 返回 `ok:true`（tier local, chars 1730）；隔离配置读取 `perArmLimit=4`、`lexical.enabled=false`、`memoryProjects=('demo-project',)`、`inferred='demo-project'`；`bash scripts/e2e-settings.sh` 通过（coverage 136/136、roundtrip ok、14 categories、生产配置哈希未变）。停止进程后 19123/19124 无监听，临时目录已移入 `~/.Trash`。

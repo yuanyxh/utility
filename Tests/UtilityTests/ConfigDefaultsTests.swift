@@ -146,4 +146,17 @@ final class ConfigDefaultsTests: XCTestCase {
         )
         XCTAssertEqual(merged.value["general"] as? [String: Any] != nil, true)
     }
+
+    func testGatewayMemoryWriterPreservesUnknownKeys() {
+        let existing: [String: Any] = [
+            "projects": ["utility", "agent-gateway"],
+            "neuron": ["customFlag": true],
+        ]
+        let merged = GatewayConfigWriter.mergeMemory(MCPConfig(), existing: existing)
+        XCTAssertEqual(merged["projects"] as? [String], ["utility", "agent-gateway"])
+        XCTAssertEqual(
+            (merged["neuron"] as? [String: Any])?["customFlag"] as? Bool,
+            true
+        )
+    }
 }

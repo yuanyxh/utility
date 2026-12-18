@@ -34,7 +34,7 @@ enum GatewayConfigWriter {
             root["search"] = search
         }
         if let mcp = config.mcp {
-            root["memory"] = memory(mcp)
+            root["memory"] = mergeMemory(mcp, existing: root["memory"] as? [String: Any])
             root["notes"] = notes(mcp)
             root["summary"] = [
                 "enabled": mcp.summaryEnabled,
@@ -95,19 +95,26 @@ enum GatewayConfigWriter {
         return server
     }
 
-    private static func memory(_ mcp: MCPConfig) -> [String: Any] {
-        [
-            "qdrantPath": mcp.qdrantPath,
-            "protectImportance": mcp.memoryProtectImportance,
-            "maxContentChars": mcp.memoryMaxContentChars,
-            "maxSummaries": mcp.memoryMaxSummaries,
-            "maxSummariesPerEpisode": mcp.memoryMaxSummariesPerEpisode,
-            "rankSignal": [
+    static func mergeMemory(
+        _ mcp: MCPConfig,
+        existing: [String: Any]? = nil
+    ) -> [String: Any] {
+        var payload = existing ?? [:]
+        payload["qdrantPath"] = mcp.qdrantPath
+        payload["protectImportance"] = mcp.memoryProtectImportance
+        payload["maxContentChars"] = mcp.memoryMaxContentChars
+        payload["maxSummaries"] = mcp.memoryMaxSummaries
+        payload["maxSummariesPerEpisode"] = mcp.memoryMaxSummariesPerEpisode
+        payload["rankSignal"] = merge(
+            existing?["rankSignal"],
+            [
                 "recency": mcp.rankSignalRecency,
                 "access": mcp.rankSignalAccess,
                 "quality": mcp.rankSignalQuality,
-            ],
-            "neuron": [
+            ])
+        payload["neuron"] = merge(
+            existing?["neuron"],
+            [
                 "enabled": mcp.neuron.enabled,
                 "build": mcp.neuron.build,
                 "maintenance": mcp.neuron.maintenance,
@@ -120,8 +127,10 @@ enum GatewayConfigWriter {
                 "reviewConcurrency": mcp.neuron.reviewConcurrency,
                 "orphanSweep": mcp.neuron.orphanSweep,
                 "orphanLlmPairs": mcp.neuron.orphanLlmPairs,
-            ],
-            "brain": [
+            ])
+        payload["brain"] = merge(
+            existing?["brain"],
+            [
                 "pairMode": mcp.brain.pairMode,
                 "sparseFloor": mcp.brain.sparseFloor,
                 "attractor": mcp.brain.attractor,
@@ -129,13 +138,23 @@ enum GatewayConfigWriter {
                 "buffer": mcp.brain.buffer,
                 "replay": mcp.brain.replay,
                 "semantic": mcp.brain.semantic,
-            ],
-            "embedder": [
+            ])
+        payload["embedder"] = merge(
+            existing?["embedder"],
+            [
                 "model": mcp.embedderModel,
                 "cacheDir": mcp.fastembedCacheDir,
                 "idleUnloadSeconds": mcp.embedderIdleUnloadSeconds,
-            ],
-        ]
+            ])
+        return payload
+    }
+
+    private static func merge(_ existing: Any?, _ updates: [String: Any]) -> [String: Any] {
+        var payload = existing as? [String: Any] ?? [:]
+        for (key, value) in updates {
+            payload[key] = value
+        }
+        return payload
     }
 
     private static func notes(_ mcp: MCPConfig) -> [String: Any] {

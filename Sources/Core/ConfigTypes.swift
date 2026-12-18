@@ -228,9 +228,7 @@ public struct MCPConfig: Codable {
     /// Tags to exclude from summaries (skip memories containing these tags)
     var excludeTags: [String] = ["consolidated"]
 
-    /// Retrieval synonym extension table (**incremental**: same name overrides built-in, new name appends).
-    /// The built-in table lives in the agent-gateway repo's `core/synonyms.py`; only the user-customized part goes here —
-    /// what users edit should be "add a few words", not maintaining a full copy of the built-in table.
+    /// User-defined retrieval synonym table (query term → expanded terms); no built-in table.
     var synonyms: [String: String] = [:]
 
     /// Tool argument defaults (tool name → args name → default value, **incremental**: same name overrides built-in).

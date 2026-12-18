@@ -90,7 +90,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 含 tool_result 的消息必须插到**最后一个 tool_result 之后**，禁止 `insert(0)`
 - 响应注记会被模型复述，请求侧必须剥离 assistant 消息里的注记行
 - 响应注记不得追加到**结构化回复**：最终文本是单个 JSON 对象时跳过（`/goal` evaluator 严格解析，尾部多一行即报 `JSON validation failed`）
-- **分类器请求必须跳过响应注记**：`_is_classifier_candidate`（非流式 + 无 tools + messages≤2）命中时不创建 note_sink，SSE 与 JSON 两条路径都跳过；纯文本 verdict 尾部多一行注记即判定失效，auto mode 会要求手动确认
+- **分类器请求必须跳过响应注记与规则注入**：`_is_classifier_candidate`（非流式 + 无 tools + messages≤2）命中时不创建 note_sink，也不执行 `_inject_system_prompt`，SSE 与 JSON 两条路径都跳过；纯文本/XML verdict 尾部多一行注记或被注入中文规则污染都会判定失效，auto mode 会要求手动确认或直接报解析错误
 - 协议判据优先取入口路径，路径不表明协议时才回退请求体启发式
 - `finish_reason → stop_reason` 映射是单一常量 `FINISH_REASON_MAP`，转换层兜底、记录层保留原样；反向映射用 `STOP_REASON_MAP_REVERSE`
 - **上游端点路径必须按 provider 协议映射**（`PROVIDER_PATH_MAP` / `_provider_path`），不能直接拿客户端入口路径拼 URL——否则转换后的 body 打到对方协议不存在的端点上，上游 404；anthropic provider 缺 `anthropic-version` 时补默认值
@@ -112,7 +112,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 图节点 metadata 由 `link.record_hot_memory` 的 `node_meta` 白名单**整块覆盖**：新增要持久化的节点字段必须同时进白名单（`level`/`importance`/`protected`/`tags`/`confidence` 已加），否则下一次写入即丢
 - 摘要折叠：`_write_memory` 去重命中时返回既有节点 id，折叠方必须把它排除出归档名单；层级上限 3，达顶的节点不再折叠但仍占预算名额
 - 冷层集合维度不一致：`logger.error` + **禁用冷层**，不拒绝启动
-- 同义词 / 工具默认值 = 内置默认 + 用户增量；对应 env 不进 `config.py`，由契约脚本单独交叉断言
+- 同义词只来自用户配置 `MCP_SYNONYMS`（无内置表），在查询词扩展时并入 `split_terms`；工具默认值 = 内置默认 + 用户增量；对应 env 不进 `config.py`，由契约脚本单独交叉断言
 - schema 的 `default` 与 handler 兜底必须同源（`arg_default()`）
 - 整数参数一律经 `_int_arg`（显式传 `null` 会让切片变成不截断）
 - MCP 层文案统一英文，重复文案必须走常量
@@ -128,7 +128,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 ### 记忆神经网（memory brain）
 - `neurons.centroid` 必须与 `EMBEDDER_MODEL` 同源同维；换模型先跑 `memory_centroids.py`（VACUUM INTO 备份）再 `--sparse --force`，否则图按维度分裂
-- 建边写入权重用原始余弦、门槛 0.62；高置信自动接受只是全量回填的临时策略，已回滚，禁止恢复为默认
+- 建边写入权重用原始余弦、门槛由 gateway `retrieval.network.minSynapseWeight` 配置（默认 0.62）；高置信自动接受只是全量回填的临时策略，已回滚，禁止恢复为默认
 - 桥接边 `kind='bridge'` 绕过门槛、归档后可复活；`llm_skipped` 时必须告警
 - 提示词副本必须与 gateway 源仓一致；facts 按 evidence 幂等，同一证据不重复计 support
 - 分组继承 = 近邻多数投票、阈值 0.65；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合

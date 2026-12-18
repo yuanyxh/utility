@@ -29,8 +29,7 @@ enum RSSQualitySelection {
         configured: Set<RSSFilterType>
     ) -> RSSFilterType? {
         guard let result, result.ok else { return nil }
-        return RSSFilterType.matching(result.types, configured: configured)
-            .first(where: \.hardFilter)
+        return RSSFilterType.matching(result.types, configured: configured).first
     }
 
     static func typeReason(

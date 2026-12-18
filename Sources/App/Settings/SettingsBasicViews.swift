@@ -258,7 +258,7 @@ struct TerminalSettingsView: View {
                 SettingsTextField(
                     title: L10n.Settings.fieldWorkspaceAgentCli,
                     text: $model.config.workspace.agentCli,
-                    prompt: "/opt/homebrew/bin/claude --continue",
+                    prompt: "agent-cli --continue",
                     help: L10n.Settings.helpWorkspaceAgentCli,
                 )
             }

@@ -85,7 +85,7 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
         var components = URLComponents(string: "https://www.google.com/search")!
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "hl", value: "zh-CN"),
+            URLQueryItem(name: "hl", value: L10n.currentLanguage.hasPrefix("zh") ? "zh-CN" : "en"),
             URLQueryItem(name: "num", value: String(limit)),
         ]
         guard let url = components.url else {
@@ -183,7 +183,7 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
         (function () {
           var body = document.body ? document.body.innerText : "";
           var hits = [];
-          document.querySelectorAll("#search a h3, #rso a h3, a h3").forEach(function (h) {
+          document.querySelectorAll("a h3").forEach(function (h) {
             var a = h.closest("a");
             if (!a || !/^https?:/.test(a.href)) return;
             hits.push({ title: h.innerText, url: a.href });

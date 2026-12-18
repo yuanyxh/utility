@@ -18,17 +18,24 @@ final class RSSDigestServiceFetchTests: XCTestCase {
         XCTAssertNil(RSSDigestService.rejection(text, page: page))
     }
 
-    func testPaywallDetectionIgnoresLongArticleFootnote() {
-        let article =
-            String(repeating: "Technical paragraph about systems engineering. ", count: 60)
-            + "\nAlready a subscriber? Sign in. Subscribe to read more."
-        XCTAssertFalse(RSSDigestService.containsPaywall(article))
-        XCTAssertTrue(RSSDigestService.containsPaywall("Subscription required. Subscribers only."))
-        XCTAssertFalse(
-            RSSDigestService.containsPaywall(
-                String(repeating: "Discussion of paywalls. ", count: 80)
-                    + " This article explains why subscription required banners exist."
-            )
+    func testThinAttemptStatusIsRejected() throws {
+        let page = try readResult(
+            """
+            {"ok":true,"tier":"local","markdown":"short","warnings":["content is short"],
+             "attempts":[{"tier":"local","status":"thin","chars":300}]}
+            """
         )
+        let text = String(repeating: "short body ", count: 40)
+        XCTAssertEqual(RSSDigestService.rejection(text, page: page)?.errorCode, "too_short")
+    }
+
+    func testTruncatedAndShortContentAreRejected() throws {
+        let truncated = try readResult(#"{"ok":true,"truncated":true,"markdown":"body"}"#)
+        XCTAssertEqual(
+            RSSDigestService.rejection(String(repeating: "content ", count: 80), page: truncated)?.errorCode,
+            "truncated"
+        )
+        let short = try readResult(#"{"ok":true,"markdown":"tiny"}"#)
+        XCTAssertEqual(RSSDigestService.rejection("tiny", page: short)?.errorCode, "too_short")
     }
 }
