@@ -523,6 +523,9 @@ enum RSSDigestRender {
             }
         }
 
+        if truncated, fenceChar == nil, !lines.isEmpty {
+            lines[lines.count - 1] = dropPartialLink(lines[lines.count - 1])
+        }
         while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true {
             lines.removeLast()
         }
@@ -537,6 +540,17 @@ enum RSSDigestRender {
             }
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .newlines)
+    }
+
+    private static func dropPartialLink(_ line: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"(!?)\[([^\]]*)\]\([^)]*$"#),
+            let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+            let range = Range(match.range, in: line)
+        else { return line }
+        let isImage = line[range.lowerBound] == "!"
+        let label = Range(match.range(at: 2), in: line).map { String(line[$0]) } ?? ""
+        let prefix = String(line[..<range.lowerBound])
+        return isImage ? prefix : prefix + label
     }
 
     private static func fenceRun(_ line: String) -> (Character, Int)? {

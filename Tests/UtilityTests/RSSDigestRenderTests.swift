@@ -167,6 +167,11 @@ final class RSSDigestRenderTests: XCTestCase {
         XCTAssertTrue(preview.hasSuffix("```"))
     }
 
+    func testPreviewDropsTruncatedMarkdownLinkTarget() {
+        let text = "Check [guide](https://example.com/path)"
+        XCTAssertEqual(RSSDigestRender.previewMarkdown(text, limit: 30), "Check guide…")
+    }
+
     func testFilteredReasonStaysOnOneLine() {
         let text = RSSDigestRender.render(
             day: "2026-12-09",
