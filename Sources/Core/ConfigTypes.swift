@@ -434,6 +434,8 @@ public struct ModelProxyConfig: Codable {
     var responseAnnotationEnabled: Bool = true
     /// Context-size threshold in tokens: above it the appended line suggests starting a new session (0 = never suggest)
     var contextWarnTokens: Int = 300_000
+    /// Model override for safety-classifier requests (empty = keep the requested model)
+    var classifierModel: String = "deepseek-flash"
     /// Shell tool output slimming: trim head/tail of overly long output + lossless JSON minify (on by default)
     var outputFilter: OutputFilterConfig = OutputFilterConfig()
 
@@ -452,6 +454,10 @@ public struct ModelProxyConfig: Codable {
             ) ?? true
         responseAnnotationEnabled = decodeOr(c, .responseAnnotationEnabled, true)
         contextWarnTokens = decodeOr(c, .contextWarnTokens, 300_000)
+        classifierModel =
+            decodeAny(
+                decoder, String.self, keys: ["classifierModel", "classifier_model"],
+            ) ?? "deepseek-flash"
         outputFilter =
             decodeAny(
                 decoder, OutputFilterConfig.self, keys: ["outputFilter", "output_filter"],

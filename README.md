@@ -179,11 +179,12 @@ Routing matches `body.model` against each provider's `models`; an exact match ro
 | `modelProxy.outputFilter.maxBytes` | `12000` | only outputs above this size are trimmed |
 | `modelProxy.responseAnnotationEnabled` | `true` | append a short line summarizing rewrites to final replies |
 | `modelProxy.contextWarnTokens` | `300000` | suggest a new session above this context size (`0` disables) |
-| `modelProxy.clientAccel` | `enabled: true` | disable thinking for safety-classifier requests of known clients |
+| `modelProxy.classifierModel` | `deepseek-flash` | model for safety-classifier requests; empty keeps the requested model |
+| `modelProxy.clientAccel` | `enabled: true` | allowlist of clients for the safety-classifier request profile |
 | `modelProxy.clientText` | `replaceDefaults: false` | client-injected continuation/summary text and tags |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | restart policy |
 
-Classifier requests (non-streaming, no tools, ≤2 messages) skip both response annotation and rule injection so strict verdict output stays intact.
+Safety-classifier requests from allowlisted clients (non-streaming, no tools, ≤2 messages) skip every content rewrite (rule injection, tool-output dedup/compaction, note stripping, response annotation) and are rerouted to `modelProxy.classifierModel` (default `deepseek-flash`; empty keeps the requested model) so strict verdict output stays intact.
 
 ### MCP memory service
 

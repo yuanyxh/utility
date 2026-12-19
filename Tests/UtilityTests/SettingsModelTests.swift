@@ -42,6 +42,19 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded.search.runtime.concurrency, 2)
     }
 
+    func testModelProxyClassifierModelDecodesOverride() throws {
+        let defaults = try YAMLDecoder().decode(
+            AppConfig.self, from: Data("modelProxy: {}".utf8),
+        )
+        XCTAssertEqual(defaults.modelProxy?.classifierModel, "deepseek-flash")
+        let yaml = """
+            modelProxy:
+              classifierModel: custom-model
+            """
+        let decoded = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        XCTAssertEqual(decoded.modelProxy?.classifierModel, "custom-model")
+    }
+
     func testBindingsMaterializeOptionalSectionsOnEdit() {
         var config = AppConfig()
         config.mcp = nil

@@ -90,6 +90,7 @@ enum GatewayConfigWriter {
             "toolOutputDedup": proxy.toolOutputDedup,
             "responseAnnotationEnabled": proxy.responseAnnotationEnabled,
             "contextWarnTokens": proxy.contextWarnTokens,
+            "classifierModel": proxy.classifierModel,
             "outputFilter": object(proxy.outputFilter) ?? [:],
         ]
         return server

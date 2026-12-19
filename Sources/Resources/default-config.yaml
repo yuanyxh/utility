@@ -76,6 +76,9 @@ modelProxy:
   # new session (0 = never suggest). The default is a starting point; tune it for the model
   # and machine in use.
   contextWarnTokens: 300000
+  # Model override for safety-classifier requests from allowlisted clients; those requests skip
+  # all content rewrites. Empty string keeps the requested model.
+  classifierModel: deepseek-flash
   # Shell tool output slimming: trim head/tail of overlong output (with a self-evident
   # marker) + lossless JSON minify. Only applies to shell-like tools — Read/Edit etc.
   # return file content the model explicitly asked for, truncating it is corruption.

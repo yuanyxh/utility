@@ -179,11 +179,12 @@ modelProxy:
 | `modelProxy.outputFilter.maxBytes` | `12000` | 只有超过该大小的输出才裁剪 |
 | `modelProxy.responseAnnotationEnabled` | `true` | 在最终回复末尾追加本轮改写摘要行 |
 | `modelProxy.contextWarnTokens` | `300000` | 超过该上下文大小时提示新开会话（`0` 关闭） |
-| `modelProxy.clientAccel` | `enabled: true` | 对已知客户端的安全分类请求关闭思考 |
+| `modelProxy.classifierModel` | `deepseek-flash` | 安全分类器请求使用的模型；留空保持请求原模型 |
+| `modelProxy.clientAccel` | `enabled: true` | 安全分类器请求 profile 的客户端白名单 |
 | `modelProxy.clientText` | `replaceDefaults: false` | 客户端注入的续写/摘要前缀与标签 |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | 进程重启策略 |
 
-分类器请求（非流式、无 tools、≤2 条消息）会跳过响应注记与规则注入，保证严格的裁决文本不被污染。
+白名单客户端的安全分类器请求（非流式、无 tools、≤2 条消息）会跳过全部内容改写（规则注入、工具输出去重/压缩、注记剥离、响应注记）并改路由到 `modelProxy.classifierModel`（默认 `deepseek-flash`；留空保持请求原模型），保证严格的裁决文本不被污染。
 
 ### MCP 记忆服务
 

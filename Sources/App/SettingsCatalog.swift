@@ -96,6 +96,7 @@ enum SettingsCatalog {
         "modelProxy.toolOutputDedup",
         "modelProxy.responseAnnotationEnabled",
         "modelProxy.contextWarnTokens",
+        "modelProxy.classifierModel",
         "modelProxy.outputFilter.enabled",
         "modelProxy.outputFilter.maxBytes",
         "modelProxy.outputFilter.formatCompress",

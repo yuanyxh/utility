@@ -225,6 +225,8 @@ final class TokenProxyManager {
         if let clientAccelJSON = clientAccelJSON() {
             overrides["MODEL_PROXY_CLIENT_ACCEL"] = clientAccelJSON
         }
+        overrides["MODEL_PROXY_CLASSIFIER_MODEL"] =
+            (proxyConfig?.classifierModel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if let clientTextJSON = clientTextJSON() {
             overrides["MODEL_PROXY_CLIENT_TEXT"] = clientTextJSON
         }
