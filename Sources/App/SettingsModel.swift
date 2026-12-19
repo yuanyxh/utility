@@ -24,7 +24,7 @@ final class SettingsModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.objectWillChange.send() }
         }
-        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.config = ConfigManager.shared.config

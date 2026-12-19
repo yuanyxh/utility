@@ -109,18 +109,16 @@ extension WorkspaceCommand {
         var startCommand: String?
 
         func run() throws {
-            var document = try WorkspaceMeshCLI.loadDocument()
-            guard
-                let index = document.workspaces.firstIndex(where: {
-                    $0.id == workspace || $0.path == workspace
-                })
-            else { throw ValidationError("workspace not found: \(workspace)") }
-            var config = document.workspaces[index].protocolConfig ?? WorkspaceProtocolConfig()
-            config.enabled = true
-            if let startCommand { config.startCommand = startCommand }
-            document.workspaces[index].protocolConfig = config
-            try WorkspaceStore().save(document)
-            print("enabled \(document.workspaces[index].id)")
+            let target = workspace
+            let command = startCommand
+            let updated = try WorkspaceStore().updateProtocol(
+                matching: { $0.id == target || $0.path == target },
+                mutate: { config in
+                    config.enabled = true
+                    if let command { config.startCommand = command }
+                },
+            )
+            print("enabled \(updated.id)")
         }
     }
 
@@ -132,17 +130,14 @@ extension WorkspaceCommand {
         var workspace: String
 
         func run() throws {
-            var document = try WorkspaceMeshCLI.loadDocument()
-            guard
-                let index = document.workspaces.firstIndex(where: {
-                    $0.id == workspace || $0.path == workspace
-                })
-            else { throw ValidationError("workspace not found: \(workspace)") }
-            var config = document.workspaces[index].protocolConfig ?? WorkspaceProtocolConfig()
-            config.enabled = false
-            document.workspaces[index].protocolConfig = config
-            try WorkspaceStore().save(document)
-            print("disabled \(document.workspaces[index].id)")
+            let target = workspace
+            let updated = try WorkspaceStore().updateProtocol(
+                matching: { $0.id == target || $0.path == target },
+                mutate: { config in
+                    config.enabled = false
+                },
+            )
+            print("disabled \(updated.id)")
         }
     }
 

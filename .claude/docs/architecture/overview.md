@@ -3,6 +3,13 @@
 > 从 `AGENTS.md` 分层迁出（2026-11-03），内容逐字保留。
 > 修改对应模块前先读本文件；`AGENTS.md` 只保留常驻不变量。
 
+## 目录分层
+
+- `Sources/Core/` 只放 Foundation 与跨模块共享契约，禁止 `import AppKit/Cocoa/SwiftUI/WebKit`（`scripts/check-architecture.py` 静态校验）。
+- `Sources/Platform/` 放无视图的平台适配与 UI 契约：`PasteHelper`、`SelectedTextService`、`HotkeyManager`、`PasteboardImageTypes`、`PanelProtocol`、`AppWindowRegistry`、`WindowPositioning`；领域目录可依赖 Platform，不得反向依赖 `Sources/App`。
+- `Sources/App/` 放应用装配与 UI：`AppDelegate`、设置窗口、`App/UI` 下的菜单栏/面板栈/快捷键路由。
+- 领域目录（`Workspace`、`Terminal`、`Stage`、`Clipboard` 等）各自持有领域逻辑与视图。
+
 ## 核心组件
 
 | 组件 | 职责 |

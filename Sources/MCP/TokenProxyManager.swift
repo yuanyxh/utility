@@ -15,7 +15,7 @@ final class TokenProxyManager {
     private(set) var state: State = .stopped {
         didSet {
             guard oldValue != state else { return }
-            EventBus.shared.publish("token_proxy_state_changed", payload: state.rawValue)
+            EventBus.shared.publish(AppEvent.tokenProxyStateChanged, payload: state.rawValue)
         }
     }
 

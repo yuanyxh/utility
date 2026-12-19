@@ -44,7 +44,10 @@ final class NetworkSpeedMonitor {
         let upText = format(up)
         let downText = format(down)
         DispatchQueue.main.async {
-            EventBus.shared.publish(AppEvent.networkSpeedUpdated, payload: (upText, downText))
+            EventBus.shared.publish(
+                AppEvent.networkSpeedUpdated,
+                payload: NetworkSpeedPayload(up: upText, down: downText),
+            )
         }
     }
 

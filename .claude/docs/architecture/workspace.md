@@ -7,7 +7,7 @@
 | 组件 | 位置 | 职责 |
 |---|---|---|
 | `WorkspaceManager` | `Sources/Workspace/` | 工作区与会话编排、tmux 生命周期、双写持久化、恢复计划 |
-| `WorkspaceModel` / `WorkspaceStore` | `Sources/Workspace/` | 工作区数据模型与 JSON 读写 |
+| `WorkspaceModel` / `WorkspaceStore` | `Sources/Workspace/` | 工作区数据模型；`WorkspaceStore` 持文件锁串行读写并在保存时合并 `protocol` |
 | `WorkspaceMigration` | `Sources/Workspace/` | 旧 `terminal-sessions.json` 迁入工作区 |
 | `WorkspaceWindowController` | `Sources/Workspace/` | 窗口与三栏布局接线 |
 | `WorkspaceSidebarView` | `Sources/Workspace/` | 工作区列表：切换 / 新建 / 重命名 / 移除 |
@@ -26,7 +26,7 @@
 
 ## 与浮动面板的区别
 
-- 「面板协议」指 `Sources/Core/PanelProtocol.swift` + `PanelManager` 管理的**浮动面板栈**：剪贴板、翻译等接入该接口，`PanelManager` 是唯一 show/close 入口，栈顶优先，Stage 不入栈；面板零引用 `PanelManager`，只经 `EventBus` 发 requestShow/requestClose。
+- 「面板协议」指 `Sources/Platform/PanelProtocol.swift` + `PanelManager` 管理的**浮动面板栈**：剪贴板、翻译等接入该接口，`PanelManager` 是唯一 show/close 入口，栈顶优先，Stage 不入栈；面板零引用 `PanelManager`，只经 `EventBus` 发 requestShow/requestClose。
 - 工作区窗格是同一窗口内的常驻视图，走 `WorkspaceStateStore` + `WorkspacePanel`，**不接入** `PanelManager`、不参与栈管理。
 
 ## 列表交互（工作区列表 / 子终端列表）
@@ -47,6 +47,7 @@
 - 工作区状态：`~/.config/utility/workspaces.json`，`version: 2`，含 `workspaces`、`selectedWorkspaceID`、`layout`（`sidebarWidth`、`rightPaneWidth`）。
 - 旧文档中的 `ui`、`lastOpenedRelativePath`、`fileListWidth`、`subTerminalHeight`、`subListWidth` 已无对应字段，解码时作为未知键忽略，下次写盘自然消失。
 - 首次把 v1 文档写成 v2 前复制 `workspaces.json.bak`。
+- App 与 CLI 是两个写者：写盘经 `WorkspaceStore` 对 `workspaces.json.lock` 加 `flock`，锁内重读磁盘。字段所有权：App 拥有除 `protocol` 外的全部字段，`save` 合并磁盘最新 `protocolConfig`；CLI `workspace enable/disable` 走 `updateProtocol(matching:mutate:)` 只改 `protocol`，不改 App 字段。锁文件是运行时产物，不进归档。
 - 会话元数据：`~/.config/utility/terminal-sessions.json` 继续写，`StoredTerminalSession` 带可选 `workspaceID` / `role`，`backend` 必须继续写（见 `terminal.md`）。
 
 ## 会话与恢复

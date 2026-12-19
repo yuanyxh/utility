@@ -7,23 +7,26 @@ struct NotificationPayload {
     var sessionID: String?
 }
 
-/// App-level event enum
-enum AppEvent: String, Hashable, CaseIterable {
-    case configDidLoad
-    case notify // payload: NotificationPayload
-    case networkSpeedUpdated
-    case terminalOpenSession // payload: session id
-    case openConfigEditor
-    case configReloaded
+struct NetworkSpeedPayload {
+    let up: String
+    let down: String
 }
 
-/// Panel events — pub/sub string keys, the payload carries parameters
+/// App-level event keys; the payload type is part of each key.
+enum AppEvent {
+    static let configDidLoad = EventKey<Void>("app.configDidLoad")
+    static let notify = EventKey<NotificationPayload>("app.notify")
+    static let networkSpeedUpdated = EventKey<NetworkSpeedPayload>("app.networkSpeedUpdated")
+    static let terminalOpenSession = EventKey<String>("app.terminalOpenSession")
+    static let openConfigEditor = EventKey<Void>("app.openConfigEditor")
+    static let configReloaded = EventKey<Void>("app.configReloaded")
+    static let mcpStateChanged = EventKey<String>("app.mcpStateChanged")
+    static let tokenProxyStateChanged = EventKey<String>("app.tokenProxyStateChanged")
+}
+
+/// Panel events — pub/sub keys with typed payloads.
 enum PanelEvent {
-    /// Request to show the panel, payload: a PanelProtocol instance
-    static let requestShow = "panel.requestShow"
-    /// Request to close the panel, payload: a PanelProtocol instance
-    static let requestClose = "panel.requestClose"
-    /// Request to paste and close, payload: a PanelProtocol instance
-    /// PanelManager gets originatingApp → schedulePaste → close the panel
-    static let requestPaste = "panel.requestPaste"
+    static let requestShow = EventKey<PanelShowRequest>("panel.requestShow")
+    static let requestClose = EventKey<PanelProtocol>("panel.requestClose")
+    static let requestPaste = EventKey<PanelProtocol>("panel.requestPaste")
 }

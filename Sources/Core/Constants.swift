@@ -1,4 +1,4 @@
-import Cocoa
+import Foundation
 
 // MARK: - App Paths
 
@@ -145,18 +145,4 @@ enum EnvKeys {
     /// Offscreen renderer command for the gateway `read_url` render tier (JSON).
     /// Injected by both the service process and `.sh` tasks.
     static let gatewayRenderProvider = "GATEWAY_RENDER_PROVIDER"
-}
-
-// MARK: - Shared Pasteboard Types
-
-/// Unified image type set (shared by clipboard + stage drag-in)
-enum PasteboardImageTypes {
-    static let all: [NSPasteboard.PasteboardType] = [
-        .tiff, .png,
-        .init("public.jpeg"),
-        .init("public.heic"),
-        .init("com.compuserve.gif"),
-        .init("public.webp"),
-        .init("public.bmp"),
-    ]
 }

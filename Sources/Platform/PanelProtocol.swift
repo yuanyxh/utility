@@ -1,5 +1,10 @@
 import Cocoa
 
+struct PanelShowRequest {
+    let panel: PanelProtocol
+    var context: [String: Any]?
+}
+
 protocol PanelProtocol: AnyObject {
     var panelID: String { get }
     var panelWindow: NSWindow? { get }
@@ -20,9 +25,5 @@ extension PanelProtocol {
 
     var restoreTargetApplication: NSRunningApplication? {
         nil
-    }
-
-    func handleKeyEvent(_: NSEvent) -> Bool {
-        false
     }
 }

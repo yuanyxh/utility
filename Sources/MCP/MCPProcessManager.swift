@@ -19,7 +19,7 @@ final class MCPProcessManager {
             guard oldValue != state else { return }
             MCPMenuManager.shared.updateState(state)
             // Broadcast for menu bar integration (P4)
-            EventBus.shared.publish("mcp_state_changed", payload: state.rawValue)
+            EventBus.shared.publish(AppEvent.mcpStateChanged, payload: state.rawValue)
         }
     }
 

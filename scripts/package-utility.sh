@@ -31,6 +31,8 @@ ls Sources/Gateway/*.whl >/dev/null 2>&1 || { echo "错误: wheel 构建失败: 
 PYTHONPATH="$GATEWAY_REPO/src" "$PYTHON" -m agent_gateway.cli.minod --export-contracts --contracts-out "$PWD/Sources/Gateway" >/dev/null
 python3 scripts/check-gateway-entries.py --entries Sources/Gateway/entries.json
 python3 scripts/check-graph-contract.py --contract Sources/Gateway/graph.json
+python3 scripts/check-data-contract.py --contract Sources/Gateway/data.json
+python3 scripts/check-architecture.py
 # 依赖快照：首启按这份 constraints 装，上游发新版也不会改掉已发布 app 的依赖树
 "$PYTHON" -m pip freeze --exclude-editable | grep -vi '^agent[-_]gateway' > Sources/Gateway/constraints.txt
 [ -s Sources/Gateway/constraints.txt ] || { echo "错误: constraints 快照为空"; exit 1; }

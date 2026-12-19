@@ -140,7 +140,7 @@ MiniLM 384，产生新的混维数据。
 - 提示词：`agent-gateway/src/agent_gateway/prompts/` 是唯一事实源，`package-utility.sh`
   会先删后拷到 `Sources/Gateway/prompts/`；仓内副本必须与源一致（含 `entity_extract.md`、
   `replay_sequence.md`）。
-- 契约：`Sources/Gateway/{env,entries,graph}.json` 由打包脚本从 gateway 仓导出，
+- 契约：`Sources/Gateway/{env,entries,graph,data}.json` 由打包脚本从 gateway 仓导出，
   `scripts/check-gateway-entries.py` 校验入口一致。
 - 配置：`mcp.neuron.*` 与 `mcp.brain.*` 都由宿主写入 `agent-gateway.yaml`；
   `brain` 键（`pairMode`/`sparseFloor`/`attractor`/`forgetting`/`buffer`/`replay`/`semantic`）

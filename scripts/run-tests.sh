@@ -5,19 +5,34 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "=== 1/7 Examples parity ==="
+echo "=== 1/8 Examples parity ==="
 python3 scripts/check-examples-parity.py
 
 echo ""
-echo "=== 2/7 i18n catalog ==="
+echo "=== 2/8 i18n catalog ==="
 python3 scripts/gen-l10n.py --check
 
 echo ""
-echo "=== 3/7 i18n contract ==="
+echo "=== 3/8 i18n contract ==="
 python3 scripts/check-l10n-contract.py
 
 echo ""
-echo "=== 4/7 入口契约 ==="
+echo "=== 4/8 架构与数据契约 ==="
+python3 scripts/check-architecture.py
+DATA_CONTRACT=""
+if [ -f "${GATEWAY_REPO:-$(cd .. && pwd)/agent-gateway}/contracts/data.json" ]; then
+    DATA_CONTRACT="${GATEWAY_REPO:-$(cd .. && pwd)/agent-gateway}/contracts/data.json"
+elif [ -f Sources/Gateway/data.json ]; then
+    DATA_CONTRACT="Sources/Gateway/data.json"
+fi
+if [ -n "$DATA_CONTRACT" ]; then
+    python3 scripts/check-data-contract.py --contract "$DATA_CONTRACT"
+else
+    echo "跳过数据契约（未找到 data.json）"
+fi
+
+echo ""
+echo "=== 5/8 入口契约 ==="
 ENTRIES=""
 if [ -f Sources/Gateway/entries.json ]; then
     ENTRIES="Sources/Gateway/entries.json"
@@ -43,7 +58,7 @@ else
 fi
 
 echo ""
-echo "=== 5/7 workspace-check ==="
+echo "=== 6/8 workspace-check ==="
 BIN=".build/debug/utility"
 if [ ! -x "$BIN" ]; then
     swift build >/dev/null
@@ -70,7 +85,7 @@ echo "$ROUNDTRIP_OUT" | grep -qx "roundtrip: ok"
 echo "[workspace-check] ok"
 
 echo ""
-echo "=== 6/7 archive-check ==="
+echo "=== 7/8 archive-check ==="
 ARCHIVE_OUT="$("$BIN" archive-check --roundtrip)"
 echo "$ARCHIVE_OUT" | grep -qx "roundtrip: ok"
 echo "[archive-check] ok"
@@ -80,7 +95,7 @@ echo "$SETUP_OUT" | grep -q "^gateway:"
 echo "[setup-check] ok"
 
 echo ""
-echo "=== 7/7 Swift tests ==="
+echo "=== 8/8 Swift tests ==="
 swift test
 
 echo ""

@@ -150,7 +150,7 @@ GATEWAY_HOME="$HOME_DIR/.config/utility" PYTHONPATH="$GATEWAY_REPO/src" \
     "$PYTHON" - "$PROJECT" <<'PY'
 import sys
 
-from agent_gateway.services.mcp.graph_tools import tool_project_impact, tool_project_lookup
+from agent_gateway.services.graph.tools import tool_project_impact, tool_project_lookup
 
 project = sys.argv[1]
 lookup = tool_project_lookup(project, "delta")
@@ -172,14 +172,22 @@ set -e
 RUNNER=""
 [ "$RC" -eq 0 ] || { echo "agent mode exited with $RC"; false; }
 grep -q "Agent exited (exit code: 0)" "$LOG" || { echo "missing agent exit banner"; false; }
-"$PYTHON" - "$MARKER" <<'PY'
+for _ in $(seq 1 20); do
+    EMPTY="$("$PYTHON" - "$MARKER" <<'PY'
 import json, os, sys
 path = sys.argv[1]
-if os.path.exists(path):
+if not os.path.exists(path):
+    print("yes")
+else:
     entries = json.load(open(path, encoding="utf-8"))["indexers"]
-    assert entries == [], entries
-print("indexer registry: stopped")
+    print("yes" if entries == [] else "no")
 PY
+)"
+    [ "$EMPTY" = "yes" ] && break
+    sleep 0.25
+done
+[ "$EMPTY" = "yes" ] || { echo "indexer registry not cleared: $(cat "$MARKER")"; false; }
+echo "indexer registry: stopped"
 
 echo ""
 echo "=== E2E passed ==="

@@ -89,8 +89,7 @@ final class WorkspaceManager {
     }
 
     private init() {
-        EventBus.shared.subscribe(AppEvent.terminalOpenSession) { [weak self] payload in
-            guard let id = payload as? String else { return }
+        EventBus.shared.subscribe(AppEvent.terminalOpenSession) { [weak self] id in
             Task { @MainActor in self?.reveal(sessionID: id) }
         }
         notificationTap.onNotification = { [weak self] sessionID, title, body in
@@ -99,8 +98,7 @@ final class WorkspaceManager {
         mesh.onRegistered = { [weak self] _, _ in
             self?.syncInboxDirectories()
         }
-        EventBus.shared.subscribe("mcp_state_changed") { [weak self] payload in
-            let raw = payload as? String ?? ""
+        EventBus.shared.subscribe(AppEvent.mcpStateChanged) { [weak self] raw in
             let state = MCPProcessManager.State(rawValue: raw) ?? .stopped
             Task { @MainActor in
                 guard let self else { return }
@@ -935,11 +933,15 @@ final class WorkspaceManager {
 
     /// The CLI edits protocol fields on disk; merge them so a running app follows.
     private func reloadProtocolsFromDisk() {
-        let url = AppPaths.configDir.appendingPathComponent("workspaces.json")
-        guard didLoad, !isShuttingDown,
-            let data = try? Data(contentsOf: url),
-            let disk = try? WorkspaceJSON.decode(data)
-        else { return }
+        guard didLoad, !isShuttingDown else { return }
+        let disk: WorkspaceDocument
+        do {
+            guard let loaded = try store.load() else { return }
+            disk = loaded
+        } catch {
+            debugLog("[Mesh] reload workspaces failed: \(error)")
+            return
+        }
         var changed = false
         for workspace in disk.workspaces {
             guard

@@ -27,10 +27,10 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
             self, selector: #selector(onLanguageChanged),
             name: L10n.languageDidChange, object: nil,
         )
-        EventBus.shared.subscribe(AppEvent.openConfigEditor) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.openConfigEditor) { [weak self] in
             MainActor.assumeIsolated { self?.openConfigEditor() }
         }
-        EventBus.shared.subscribe(AppEvent.configReloaded) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.configReloaded) { [weak self] in
             MainActor.assumeIsolated { self?.finishConfigReload() }
         }
     }
@@ -337,15 +337,14 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
     // MARK: - EventBus subscription
 
     private func startMCPSateMonitor() {
-        EventBus.shared.subscribe("mcp_state_changed") { [weak self] payload in
+        EventBus.shared.subscribe(AppEvent.mcpStateChanged) { [weak self] raw in
             guard let self else { return }
-            let raw = payload as? String ?? ""
             let state = MCPProcessManager.State(rawValue: raw) ?? .stopped
             DispatchQueue.main.async {
                 self.mcpMenuItem?.title = self.mcpTitleText(state)
             }
         }
-        EventBus.shared.subscribe("token_proxy_state_changed") { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.tokenProxyStateChanged) { [weak self] _ in
             guard let self else { return }
             DispatchQueue.main.async {
                 self.proxyMenuItem?.title = self.proxyTitleText()
@@ -404,9 +403,8 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
 
     private func startNetworkMonitor() {
         EventBus.shared.subscribe(AppEvent.networkSpeedUpdated) { [weak self] payload in
-            guard let (up, down) = payload as? (String, String) else { return }
             guard let view = self?.statusItem.value(forKey: "view") as? NetworkSpeedView else { return }
-            view.update(up: up, down: down)
+            view.update(up: payload.up, down: payload.down)
         }
         NetworkSpeedMonitor.shared.start()
     }

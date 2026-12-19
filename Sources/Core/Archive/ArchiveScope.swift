@@ -63,6 +63,7 @@ extension ArchiveScope {
         case .memory:
             append("memory_graph.sqlite", as: "data/memory_graph.sqlite", kind: .sqliteBackup)
             append("cold_sync.sqlite", as: "data/cold_sync.sqlite", kind: .sqliteBackup)
+            append("summarize_last_run", as: "data/summarize_last_run", kind: .copy)
             append(
                 "consolidation_state.json",
                 as: "data/consolidation_state.json",

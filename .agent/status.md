@@ -12,6 +12,7 @@
 
 ## 进行中
 
+- 2026-12-19 架构整改已完成并验证：Core 去 UI（UI 移入 App/UI，平台适配与协议移入 Platform，`check-architecture.py` 守卫）、`workspaces.json` flock 串行与 protocol 合并（损坏先隔离）、`EventBus` 类型化 `EventKey<Payload>`、gateway `contracts/data.json` 双向校验、隔离 E2E 回归。
 - 待用户 L3：设置窗口真实交互与保存生效（12-16 全配置可视化设置，136/136 键覆盖）。
 - 12-02 审查遗留观察项：recall p95 4,144.73 ms（已加埋点，待归因）；冷层 1,023 条空正文（暂不动）；RSS 285 条无 `created_at`。
 - 待办：Dock 退出误报（exit 0 后仍显示「在后台运行」）；换机迁移剩余「真实依赖安装与 Homebrew 拉起」L3。
@@ -25,6 +26,10 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-19 | `swift build` | Build complete |
+| 2026-12-19 | `bash scripts/run-tests.sh` | 通过（172 tests，含架构、数据契约、l10n、workspace、archive、setup 检查） |
+| 2026-12-19 | `bash scripts/e2e-isolated.sh` | 通过（初始同步、增量、lookup/impact、registry 清空） |
+| 2026-12-19 | `bash scripts/e2e-settings.sh` | 通过（138/138、roundtrip ok、14 渲染目录） |
 | 2026-12-18 | `swift build` | Build complete |
 | 2026-12-18 | `bash scripts/run-tests.sh` | 通过（165 tests，含 l10n、契约、workspace、archive、setup 检查） |
 | 2026-12-16 | `bash scripts/e2e-settings.sh` | 136/136、roundtrip ok、14 渲染 PNG |

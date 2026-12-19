@@ -26,6 +26,11 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 ## 核心架构
 
+- 目录分层：`Sources/Core` 仅 Foundation 与共享契约（`scripts/check-architecture.py` 禁止 UI 框架）；平台适配与 UI 契约（`PanelProtocol`/`AppWindowRegistry`/`WindowPositioning`/`PasteHelper`/`SelectedTextService`/`HotkeyManager`）在 `Sources/Platform`，UI 与装配在 `Sources/App`
+- `workspaces.json` 由 `WorkspaceStore` 用 `flock` 串行：App `save` 合并磁盘最新 `protocolConfig`（磁盘损坏先隔离再抛错，不覆盖），CLI 只走 `updateProtocol` 改 `protocol`，`WorkspaceManager` 轮询也经 `store.load()`
+- gateway 持久化文件清单以 `contracts/data.json` 为契约（含 `mesh/`、`summarize_last_run`、`runtime/*.json` 的归档标记）；宿主 `scripts/check-data-contract.py` 校验 `ArchiveScope` 双向一致
+- `EventBus` 使用 `EventKey<Payload>` 类型化键（`AppEvent`/`PanelEvent`），禁止字符串键与 `Any?` 载荷；handler 在发布线程同步执行
+
 **修改某个模块前，先读对应的架构文档**（逐字保留实现细节、踩坑过程与验证数据）：
 
 | 模块 | 文档 |

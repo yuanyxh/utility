@@ -10,7 +10,7 @@ public final class TaskScheduler {
     private(set) var internalTasks: [TaskConfig] = []
 
     private init() {
-        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
             self?.reschedule()
         }
         installWakeObserver()

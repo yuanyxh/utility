@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         TaskScheduler.shared.start()
 
         // Subscribe to config reload to re-evaluate the MCP service + summary task
-        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
             self?.onConfigReloaded()
         }
 
@@ -301,12 +301,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
 
         hotkeyManager.register(hotkey: config.clipboard.hotkey, id: "clip") { [weak self] in
             guard let self else { return }
-            EventBus.shared.publish(PanelEvent.requestShow, payload: clipboardPanel)
+            EventBus.shared.publish(
+                PanelEvent.requestShow, payload: PanelShowRequest(panel: clipboardPanel))
         }
 
         hotkeyManager.register(hotkey: config.translation.hotkey, id: "tran") { [weak self] in
             guard let self else { return }
-            EventBus.shared.publish(PanelEvent.requestShow, payload: translationPanel)
+            EventBus.shared.publish(
+                PanelEvent.requestShow, payload: PanelShowRequest(panel: translationPanel))
         }
 
         if config.terminal.enabled {
@@ -324,10 +326,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
                     await MainActor.run {
                         EventBus.shared.publish(
                             PanelEvent.requestShow,
-                            payload: [
-                                "panel": self.translationPanel,
-                                "text": text,
-                            ],
+                            payload: PanelShowRequest(
+                                panel: self.translationPanel,
+                                context: ["text": text],
+                            ),
                         )
                     }
                 }

@@ -10,19 +10,14 @@ public final class PanelManager {
     private let lock = NSLock()
 
     private init() {
-        EventBus.shared.subscribe(PanelEvent.requestShow) { [weak self] payload in
-            let dict = payload as? [String: Any]
-            let panel = dict?["panel"] as? PanelProtocol ?? payload as? PanelProtocol
-            guard let self, let panel else { return }
-            onRequestShow(panel, context: dict)
+        EventBus.shared.subscribe(PanelEvent.requestShow) { [weak self] request in
+            self?.onRequestShow(request.panel, context: request.context)
         }
-        EventBus.shared.subscribe(PanelEvent.requestClose) { [weak self] payload in
-            guard let self, let panel = payload as? PanelProtocol else { return }
-            onRequestClose(panel)
+        EventBus.shared.subscribe(PanelEvent.requestClose) { [weak self] panel in
+            self?.onRequestClose(panel)
         }
-        EventBus.shared.subscribe(PanelEvent.requestPaste) { [weak self] payload in
-            guard let self, let panel = payload as? PanelProtocol else { return }
-            onRequestPaste(panel)
+        EventBus.shared.subscribe(PanelEvent.requestPaste) { [weak self] panel in
+            self?.onRequestPaste(panel)
         }
     }
 

@@ -23,7 +23,9 @@ swift build
 python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py          # 加 --python-root ../agent-gateway/src/agent_gateway 连 Python 侧一起查
 python3 scripts/check-examples-parity.py
+python3 scripts/check-architecture.py
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
+python3 scripts/check-data-contract.py --contract ../agent-gateway/contracts/data.json
 bash scripts/run-tests.sh
 bash scripts/e2e-isolated.sh                    # 临时 HOME 跑真实 agent 模式 + 图库增量
 bash scripts/e2e-settings.sh                    # 临时 HOME 跑真实二进制 settings-check（覆盖 + 保存往返）

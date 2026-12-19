@@ -27,7 +27,7 @@ public final class ClipboardPanelController: NSWindowController {
         setupUI()
         clipboardWatcher.start()
 
-        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] _ in
+        EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
             self?.clipboardWatcher.stop()
             self?.clipboardWatcher.start()
         }
