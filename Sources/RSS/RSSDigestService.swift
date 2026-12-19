@@ -289,9 +289,12 @@ final class RSSDigestService {
             if summary.isEmpty {
                 debugLog("[RSS] summary fallback \(entry.link)")
             }
-            let translation =
+            let rawTranslation =
                 (payload?.titleTranslation ?? "").isEmpty
                 ? entry.titleTranslation : (payload?.titleTranslation ?? "")
+            let translation = Self.acceptedTitleTranslation(
+                rawTranslation, for: entry.title, target: translationTarget
+            )
             let keepReason =
                 (payload?.keepReason ?? "").isEmpty
                 ? entry.keepReason : (payload?.keepReason ?? "")
@@ -359,9 +362,14 @@ final class RSSDigestService {
         cfg: RSSDailyConfig
     ) async -> String {
         guard !text.isEmpty else { return "" }
+        guard
+            let effectiveSource = previewSourceLanguage(
+                text: text, configured: source, target: target
+            )
+        else { return text }
         let prompt = PromptManager.shared.prompt(
             for: "translate",
-            variables: ["source": source, "target": target],
+            variables: ["source": effectiveSource, "target": target],
         )
         guard !prompt.isEmpty else { return text }
         do {
@@ -378,11 +386,34 @@ final class RSSDigestService {
             )
             let trimmed = translated.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return text }
-            return RSSDigestRender.previewMarkdown(trimmed, limit: cfg.previewChars)
+            let accepted = preferredTranslation(trimmed, original: text, target: target)
+            if accepted != trimmed {
+                debugLog("[RSS] preview translation rejected: output is not \(target)")
+            }
+            return RSSDigestRender.previewMarkdown(accepted, limit: cfg.previewChars)
         } catch {
             debugLog("[RSS] preview translation failed: \(error)")
             return text
         }
+    }
+
+    static func previewSourceLanguage(text: String, configured: String, target: String) -> String? {
+        if TextLanguage.isTargetLanguage(text, target: target) { return nil }
+        let configuredCode = configured.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !configuredCode.isEmpty, configuredCode != "auto" {
+            if TextLanguage.baseCode(configuredCode) == TextLanguage.baseCode(target) {
+                return nil
+            }
+            return configured
+        }
+        return TextLanguage.dominantBaseCode(of: text) ?? "auto"
+    }
+
+    static func preferredTranslation(_ output: String, original: String, target: String) -> String {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return original }
+        if TextLanguage.isDifferentLanguage(trimmed, target: target) { return original }
+        return trimmed
     }
 
     private var translationSource: String {
@@ -493,11 +524,7 @@ final class RSSDigestService {
                 continue
             }
             if let type = RSSQualitySelection.hardType(result, configured: configured) {
-                filtered.append(
-                    filteredEntry(
-                        entry,
-                        RSSQualitySelection.typeReason(type, result: result)
-                    ))
+                filtered.append(filteredEntry(entry, type))
                 continue
             }
             let outcome = RSSQualitySelection.outcome(
@@ -518,12 +545,16 @@ final class RSSDigestService {
                     keptEntry.keepReason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
                 kept.append(keptEntry)
-            case .filter(let reason):
-                let isScoreFailure = results[index]?.ok != true
-                let text =
-                    isScoreFailure
-                    ? L10n.RSS.filterScoreFailed
-                    : (reason.isEmpty ? fallback : reason)
+            case .filter:
+                let result = results[index]
+                let text: String
+                if result?.ok != true {
+                    text = L10n.RSS.filterScoreFailed
+                } else if let mapped = RSSQualitySelection.signalReason(result) {
+                    text = mapped
+                } else {
+                    text = L10n.RSS.filterLowQuality
+                }
                 filtered.append(filteredEntry(entry, text))
             }
         }
@@ -665,13 +696,17 @@ final class RSSDigestService {
                             .trimmingCharacters(in: .whitespaces),
                         !translation.isEmpty
                     else { continue }
+                    let accepted = Self.acceptedTitleTranslation(
+                        translation, for: chunk[offset].title, target: translationTarget
+                    )
+                    guard !accepted.isEmpty else { continue }
                     switch chunk[offset].slot {
                     case .article(let index):
-                        articles[index].titleTranslation = translation
+                        articles[index].titleTranslation = accepted
                     case .filtered(let index):
-                        filtered[index].titleTranslation = translation
+                        filtered[index].titleTranslation = accepted
                     case .failed(let index):
-                        failed[index].titleTranslation = translation
+                        failed[index].titleTranslation = accepted
                     }
                 }
             }
@@ -680,8 +715,27 @@ final class RSSDigestService {
     }
 
     private func needsTranslation(_ title: String) -> Bool {
-        guard translationTarget.hasPrefix("zh") else { return true }
+        Self.needsTitleTranslation(title, target: translationTarget)
+    }
+
+    static func needsTitleTranslation(_ title: String, target: String) -> Bool {
+        guard !TextLanguage.isTargetLanguage(title, target: target) else { return false }
+        if let detected = TextLanguage.dominantBaseCode(of: title) {
+            return detected != TextLanguage.baseCode(target)
+        }
+        guard target.hasPrefix("zh") else { return true }
         return !TranslationRetryPolicy.containsCJK(title)
+    }
+
+    static func acceptedTitleTranslation(
+        _ translation: String, for title: String, target: String
+    ) -> String {
+        let trimmed = translation.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != title,
+            needsTitleTranslation(title, target: target)
+        else { return "" }
+        if TextLanguage.isDifferentLanguage(trimmed, target: target) { return "" }
+        return trimmed
     }
 
     private func chatJSON(

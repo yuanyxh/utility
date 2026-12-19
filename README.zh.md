@@ -85,7 +85,7 @@ UTILITY_GATEWAY_USE_WHEEL=1 .build/debug/utility
 
 `rss.daily.enabled: true` 时注册内部任务 `rss-daily`。一次运行依次完成：抓取订阅源、按归一化 URL 去重、抓取正文并按预算降级（本地抓取 → 代理 → 离屏渲染）、通过 gateway 质量评分器评分、把索引页（`kind=digest`）拆成外链文章、为保留条目生成摘要，最后写入 `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`。日报分三部分：保留文章（标题、保留理由、Markdown 围栏包裹的正文预览）、按原因分组的已过滤条目、失败条目。
 
-`rss.daily.filterTypes` 是传给评分器的自定义过滤文本；评分结果 `types` 命中时过滤该条目。类别 `media`、`document`、`other` 一律过滤。条目只按 URL 去重，已归档链接不会再出现。
+`rss.daily.filterTypes` 是传给评分器的自定义过滤文本；评分结果 `types` 命中且给出正文逐字引文时过滤该条目。类别 `media`、`document`、`other` 一律过滤。条目只按 URL 去重，已归档链接不会再出现。预览与标题已是目标语言时保持原文不翻译，译文语言不符目标语言时回退原文。
 
 常用配置（完整列表见 `default-config.yaml` 与设置窗口）：
 

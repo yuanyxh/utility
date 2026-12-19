@@ -47,7 +47,7 @@
 - 主条目：`## [标题(译名)](url)` + `> 保留理由`+ 空行 + 以 ```markdown 围栏包裹的正文预览；正文含反引号时围栏自动加长（最长连续反引号 +1，最小 3）
 - `## 已过滤条目`：按过滤原因分组的连续区块，`### {过滤原因}` + 空行 + `- [标题(译名)](url)`（组内不加空行，组间空行，组序按首次出现）；不再输出来源名与行内原因
 - `## 失败条目`：`- [标题(译名)](url)` + 下一行缩进 `  > 失败类型`；仅在有失败时输出
-- 正文预览按 `rss.daily.previewChars` 截断（默认 800）；预览、标题、理由统一按 `translation.sourceLang` → `translation.firstLang` 翻译
+- 正文预览按 `rss.daily.previewChars` 截断（默认 800）；预览、标题、理由统一按 `translation.sourceLang` → `translation.firstLang` 翻译；预览与标题翻译前经 `TextLanguage` 判断，已是目标语言则跳过，译文语言不符目标语言时回退原文（auto 源语言解析为检测到的实际语言）
 - 保留理由优先取 `rss_summary.keep_reason`，缺失时回退质量评分首条 `reasons`；文章、过滤与失败条目标题由 `rss_titles` 批量补翻
 - 同日重跑：`parseArticles` 支持新围栏格式与旧 blockquote 格式；`parseFiltered` 支持分组 `###` 标题与旧行内 `  > 原因` 两种列表格式，`parseFailed` 支持新旧列表格式；合并后重新按原因分组渲染；合并优先级 article > failed > filtered，按 URL 归一化去重
 - 旧归档不迁移；旧版程序读到新格式时正文围栏被忽略，重跑会用新版本重写当天文件
@@ -56,10 +56,10 @@
 
 - 质量评分是 RSS 日报唯一的筛选路径：由 gateway `/api/quality/score_batch` 评分决定保留/过滤；原 `rss_filter` 路径、提示词与专用原因文案已移除
 - 流程：全部候选先抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、`maxItems` 条上限（0 = 不限，默认），请求携带 `filter_types`）→ 评分器返回 `kind`；`digest` 条目拆出外链后抓正文并再次评分 → `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
-- 正文超预算时宿主记录并随评分项传 `truncated=true`；gateway 将 `truncated` 作为规则信号交给提示词，禁止模型因截断扣分或标记 `shallow`
-- 类型过滤统一使用质量评分返回的 `types`：`filterTypes` 每项是自定义文本，配置原样进入评分提示词并在命中时原样写入 `types`，评分后按归一化文本匹配过滤并附质量分 `rss.filter_type_with_score`；没有枚举、别名表或白名单校验
+- 正文超预算时宿主记录并随评分项传 `truncated=true`；gateway 将 `truncated` 作为规则信号交给提示词，禁止模型因截断或节选扣分
+- 类型过滤统一使用质量评分返回的 `types`：`filterTypes` 每项是自定义文本，配置原样进入评分提示词并仅在命中且给出正文逐字引文时原样写入 `types`，评分后按归一化文本匹配过滤；过滤原因只显示配置的原样文本（不再附质量分），没有枚举、别名表或白名单校验
 - `category` 过滤覆盖 `media` / `document` / `other`；`other` 包括仓库主页、PR 页、工具页、列表页与流水账式结果页，理由为 `rss.filter_other`
-- 过滤理由优先使用评分器 `deduction`（专项扣分依据），缺失时回退 `reasons` 首条；类型过滤显示 `标签（质量分 N）`
+- 阈值过滤理由按稳定信号映射：`too_short` / `reference_like` / `little_prose` / `non_article_form` / `gate_incomplete` 对应固定文案，其余显示 `rss.filter_low_quality`；不再用 `deduction` / `reasons` 作为分组标题，也不再显示质量分
 - 索引/汇总页由评分器依据页面结构返回 `kind=digest`（不依赖标题/来源关键词，日报/周报/月报/年报一致），拆出的外链生成独立条目逐条评分；拆不出外链记 `rss.filter_digest_no_links`
 - 已移除 `RSSPreclassifier` / `RSSFilterType`：内容形态与过滤类型统一由评分器判定，`rss_digest` 提示词不限定发布周期
 - 全量评分失败且存在可评分正文时抛 `RSSDigestError.qualityUnavailable` 中止日报；`dryRun` 只做预筛计数，不抓正文不评分
@@ -67,8 +67,8 @@
 
 ## 内容类别与过滤（2026-12-16）
 
-- 质量评分器在 `dimensions`/`reasons`/`deduction` 之外返回 `kind`（`article` / `digest`）、`category`（`text` / `media` / `document` / `other`）与 `types` 数组（内置体裁 + 用户配置过滤文本），缓存与接口响应一并保留
-- `gateway` 校验：`deduction` 为必填字符串；`types` 接受任意规范化文本并去重；`types` 含 `shallow` 且加权分 ≥ 可配置矛盾阈值（默认 60）视为矛盾输出，重试并最终按 `invalid_response` 处理
+- 质量评分器在 `dimensions`/`reasons`/`deduction` 之外返回 `kind`（`article` / `digest`）、`category`（`text` / `media` / `document` / `other`）、`form`（`article` / `announcement` / `reference` / `news_brief` / `aggregation` / `other`）、`gates` 与 `evidence`，`types` 只包含已配置过滤类型命中项（需正文逐字引文）；缓存与接口响应一并保留
+- `gateway` 校验：`deduction` 为必填字符串；`form` 与 `gates` 字段必须完整，任一真门槛必须有可在正文逐字匹配的 `evidence` 引文（缺失或改写时该门槛不成立并重试）；`type_checks` 必须覆盖请求配置的全部过滤类型，`type_hits` 中的类型与正文引文必须与真值一一对应，缺失、多余或引文无法匹配按 `invalid_response` 重试
 - `rss.daily.filterTypes` 为任意自定义文本列表，设置页使用通用列表编辑器；评分请求携带该列表，命中后按大小写/空白归一化匹配过滤
 - `RSSQualitySelection.hardType` 按 `types` 匹配任意已配置文本并在阈值判定前过滤
 - `RSSQualitySelection.excludedCategory` 识别 `media`、`document`、`other`，在分数阈值判定前一律过滤，原因文案 `rss.filter_media` / `rss.filter_document` / `rss.filter_other`
@@ -89,3 +89,11 @@
 - 抓取入库时，`date_known = 1` 且 `pub_date < now - maxAgeDays` 的新条目直接以已读状态入库并记日志（`maxAgeDays = 0` 或未知日期不处理）
 - 目的：避免「今天新抓到但发布时间早于窗口」的条目永远不进日报、也不被 `markAsRead(items)` 消化而在未读计数中长期残留
 - 判据统一由 `RSSManager.isOutsideDigestWindow(_:maxAgeDays:now:)` 提供，与 `unread(maxAgeDays:)` 的下界保持一致
+
+## 质量判别收紧（2026-12-19）
+
+- 结构硬门槛在 gateway `rules` 引擎按原始正文确定性计算，先于 LLM 短路：`too_short`（`minChars`）、`reference_like`（代码/表格/链接占比 ≥ `referenceRatio` 且连续正文占比 < `referenceProseCeiling`）、`little_prose`（成段正文 < `minProseChars` 或占比 < `minProseRatio`）。命中时 score=0 并带对应 signal，仓库说明/README、大纲与列表堆砌不再依赖模型主观打分
+- LLM 评分改为证据约束的形态与门槛判定：`form`（`article`/`announcement`/`reference`/`news_brief`/`aggregation`/`other`）、`gates`（`analysis`/`mechanism`/`evidence`/`value`）与 `evidence` 逐字引文；引文必须能在正文中逐字匹配（`missing`/改写即该门槛不成立，真门槛缺引文时重试一次，末次仍缺按不成立计）
+- 最终分数由 gateway 程序化计算：非 `article` 形态封顶 `nonArticleCap`（默认 45）并带 `non_article_form`；`article` 形态已验证门槛少于 3 项封顶 `gateDeficientCap`（默认 55），少于 4 项带 `gate_incomplete`；`types` 只接受配置过滤类型且同样需要正文逐字引文
+- utility 过滤原因改为稳定信号映射：`too_short`/`little_prose`/`reference_like`/`non_article_form`/`gate_incomplete` 分别映射到固定文案，类型过滤直接显示配置文本，阈值过滤统一显示 `rss.filter_low_quality`；不再把 LLM `deduction` 作为分组标题，也不再出现 `类型（质量分 N）` 分组
+- 提示词副本同步：`Sources/Gateway/prompts/{zh-Hans,en}/quality_score.md`

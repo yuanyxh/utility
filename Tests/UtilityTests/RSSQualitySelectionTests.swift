@@ -169,15 +169,38 @@ final class RSSQualitySelectionTests: XCTestCase {
         XCTAssertNil(RSSQualitySelection.hardType(builtinOnly, configured: configured))
     }
 
-    func testTypeReasonIncludesScoreWhenAvailable() {
-        let reason = RSSQualitySelection.typeReason(
-            "工具展示",
-            result: result(score: 70.6)
+    func testSignalReasonMapsStableSignalsInPriorityOrder() {
+        let reference = result(score: 0, category: "other", types: nil)
+        var withSignals = QualityScoreResult(
+            id: reference.id, ok: true, score: 0, dimensions: nil, reasons: nil,
+            deduction: nil, signals: ["link_heavy", "reference_like"], category: "other",
+            kind: nil, types: nil, engine: "rules", degraded: nil, truncated: nil,
+            cached: nil, errorCode: nil, chars: nil, elapsedMs: nil, traceId: nil
         )
-        XCTAssertTrue(reason.contains("71"))
         XCTAssertEqual(
-            RSSQualitySelection.typeReason("工具展示", result: nil),
-            "工具展示"
+            RSSQualitySelection.signalReason(withSignals), L10n.RSS.filterReferenceLike
+        )
+        withSignals = QualityScoreResult(
+            id: reference.id, ok: true, score: 0, dimensions: nil, reasons: nil,
+            deduction: nil, signals: ["too_short"], category: nil, kind: nil,
+            types: nil, engine: "rules", degraded: nil, truncated: nil, cached: nil,
+            errorCode: nil, chars: nil, elapsedMs: nil, traceId: nil
+        )
+        XCTAssertEqual(RSSQualitySelection.signalReason(withSignals), L10n.RSS.filterTooShort)
+        let nonArticle = result(score: 45, types: nil)
+        let nonArticleWithSignals = QualityScoreResult(
+            id: nonArticle.id, ok: true, score: 45, dimensions: nil, reasons: nil,
+            deduction: nil, signals: ["non_article_form", "gate_incomplete"],
+            category: "text", kind: nil, types: nil, engine: "llm", degraded: nil,
+            truncated: nil, cached: nil, errorCode: nil, chars: nil, elapsedMs: nil,
+            traceId: nil
+        )
+        XCTAssertEqual(
+            RSSQualitySelection.signalReason(nonArticleWithSignals),
+            L10n.RSS.filterNonArticle
+        )
+        XCTAssertNil(
+            RSSQualitySelection.signalReason(result(ok: false, score: nil, types: nil))
         )
     }
 

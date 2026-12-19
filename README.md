@@ -85,7 +85,7 @@ Drag a file, text selection or URL into the bottom-left staging window, then dra
 
 The built-in daily digest runs as internal task `rss-daily` when `rss.daily.enabled: true`. One run fetches feeds, deduplicates by normalized URL, fetches and budget-degrades article bodies (local fetch → proxy → offscreen render), scores content through the gateway quality scorer, expands index pages (`kind=digest`) into linked articles, summarizes each kept item, and writes `<outputDir>/YYYY/<quarter>/YYYY-MM-DD.md`. The digest has three sections: kept articles (title, keep reason, Markdown-fenced body preview), filtered items grouped by reason, and failed items.
 
-`rss.daily.filterTypes` contains custom filter texts passed to the scorer; an item is filtered when the scorer returns a matching entry in `types`. Categories `media`, `document` and `other` are always filtered. Rows are deduplicated by URL only; already-archived links never reappear.
+`rss.daily.filterTypes` contains custom filter texts passed to the scorer; an item is filtered when the scorer returns a matching entry in `types` backed by a verbatim body quote. Categories `media`, `document` and `other` are always filtered. Rows are deduplicated by URL only; already-archived links never reappear. Previews and titles already in the target language are left untranslated, and translations in the wrong language fall back to the original.
 
 Key settings (full list in `default-config.yaml` and the settings window):
 

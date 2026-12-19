@@ -40,15 +40,15 @@ enum RSSQualitySelection {
         return nil
     }
 
-    static func typeReason(
-        _ type: String,
-        result: QualityScoreResult?
-    ) -> String {
-        guard let result, result.ok, let score = result.score else { return type }
-        return L10n.RSS.filterTypeWithScore(
-            type: type,
-            score: Int(score.rounded())
-        )
+    static func signalReason(_ result: QualityScoreResult?) -> String? {
+        guard let result, result.ok else { return nil }
+        let signals = result.signals ?? []
+        if signals.contains("too_short") { return L10n.RSS.filterTooShort }
+        if signals.contains("reference_like") { return L10n.RSS.filterReferenceLike }
+        if signals.contains("little_prose") { return L10n.RSS.filterLittleProse }
+        if signals.contains("non_article_form") { return L10n.RSS.filterNonArticle }
+        if signals.contains("gate_incomplete") { return L10n.RSS.filterGateIncomplete }
+        return nil
     }
 
     private static func normalizeType(_ value: String) -> String {
