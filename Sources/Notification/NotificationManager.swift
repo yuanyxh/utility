@@ -44,8 +44,8 @@ public final class NotificationManager: NSObject {
 
     private func subscribeToEvents() {
         EventBus.shared.subscribe(AppEvent.notify) { [weak self] payload in
-            guard let self, let note = payload as? NotificationPayload else { return }
-            post(title: note.title, body: note.body, sessionID: note.sessionID)
+            guard let self else { return }
+            post(title: payload.title, body: payload.body, sessionID: payload.sessionID)
         }
     }
 
