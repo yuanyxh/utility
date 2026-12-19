@@ -179,7 +179,7 @@ modelProxy:
 
 **2.4 的直接产出（检查器首次运行即抓到真问题）**：`PythonScripts.prepareArticle` / `genArticle` 指向的两个脚本**在仓库中不存在**——`8031dcb chore: 移除文章生成管线相关代码`（HEAD 祖先）已删 `prepare_article_source.py` / `gen_article_generic.py` / `article_pipeline.py` / `llm_judge.py`，Swift 侧残留未清。运行期无故障（`article.enabled` 默认 `false`，且 config.yaml 与 default-config.yaml 均无 `article` 段，任务在第一个 guard 即退出），属**死代码**。经用户确认按「清理残留」处理，本次一并删除：`updateArticleTask()` 及其 2 处调用、`ArticleConfig`（含 `AppConfig.article` 属性与解码分支）、`PythonScripts` 两常量、`MenuBarManager` 的 gen-article 专用 debug 分支、`CLAUDE.md` 的「gen-article 文章管线」整节；`.claude/rules/internal-task-registration.md` 的**全路径坑保留**（坑与任务无关），仅去掉已不存在的任务名。
 
-**验证（本轮实测）**：契约正向 EXIT=0（router+providers+client 41 键 / env 1 个 / 脚本 4 个 / 服务名 `mino-brain`）；`--selftest` 12/12；`swift build` Build complete；`py_compile` 五脚本通过；venv Python 实测导入链 `config.ai_api_key()` → `summary_llm.AI_API_KEY` / `proxy_usage.LLM_API_KEY` 均取到值；`strings .build/debug/utility | grep -c AI_API_KEY` = 1、`DEEPSEEK_API_KEY` = 0。
+**验证（本轮实测）**：契约正向 EXIT=0（router+providers+client 41 键 / env 1 个 / 脚本 4 个 / 服务名 `demo-mcp`）；`--selftest` 12/12；`swift build` Build complete；`py_compile` 五脚本通过；venv Python 实测导入链 `config.ai_api_key()` → `summary_llm.AI_API_KEY` / `proxy_usage.LLM_API_KEY` 均取到值；`strings .build/debug/utility | grep -c AI_API_KEY` = 1、`DEEPSEEK_API_KEY` = 0。
 **⚠️ 生效前提**：新 env 名随**新二进制**注入；用户当前运行的 Utility 是旧二进制（注入旧名），而 `.build` bundle 里的 Python 已换成读新名的版本——此窗口内若 Python 子进程重启（配置重载触发 `forceRestart`），会读到空 key（总结/用量解析降级，不崩溃）。**需重启 Utility.app**。
 **未验证项**：`server.py` 未做导入实测——其模块级 `_cleanup_qdrant_locks()` 会删运行中 Qdrant 的锁文件，故只做静态校验（`py_compile` + 改名 grep + 契约校验）；计划中的「触发一次真实 mcp-summary」未执行（会写知识库），待用户确认后再跑。
 
@@ -349,7 +349,7 @@ output: {json_keys: [judge]}
 
 - **阶段 0.3 不采用「去掉客户端前置」**：会改变所有短请求的行为（含真实单轮问答），收益不可验证；采用可配置白名单 + 明确的重评触发条件。
 - **P6 Swift 侧 Anthropic 原生客户端不做**：Swift 层 AI 功能经 OpenAI 兼容协议已可用；新增客户端需同步改 `ConfigManager` 配置面与 `PromptManager`，且 `CLAUDE.md` 明确「`OpenAIClient`/`CustomClient` 保持不动」。重评触发条件：需要直连 Anthropic 原生上游且无兼容网关可用。
-- **`SERVER_NAME` 不配置化**：`MCPProcessManager.swift:248` 用 `service: "mino-brain"` 硬校验做端口复用探测，改则探测永久失败；护栏是 2.4 的契约校验。
+- **`SERVER_NAME` 不配置化**：`MCPProcessManager.swift:248` 用 `service: "demo-mcp"` 硬校验做端口复用探测，改则探测永久失败；护栏是 2.4 的契约校验。
 - **`DESCRIPTIONS.md` 不换 YAML**：真实格式是 `### name` + 段落（`server.py:525-545`）；本版只加语言变体。
 - **工具描述不做参数级覆盖**：参数描述直接决定 agent 是否/如何传参（属触发与执行契约），风险高于收益。
 - **v1 §二.3 classifier 超时 env 化**：config.yaml 通路已存在（`ConfigTypes.swift:309-334`），该节整节删除。

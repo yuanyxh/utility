@@ -1,6 +1,6 @@
 # 2026-11-16 审查后续行动任务清单
 
-两仓路径：utility 为 `/Users/yuanyxh/Documents/selfdata/projects/utility`，gateway 为 `/Users/yuanyxh/Documents/selfdata/projects/agent-gateway`。验证命令默认在 gateway 仓根执行时写 `cd gateway`，在 utility 仓根执行时省略。
+两仓路径：utility 为 `/Users/<user>/Documents/demo-workspace/projects/utility`，gateway 为 `/Users/<user>/Documents/demo-workspace/projects/agent-gateway`。验证命令默认在 gateway 仓根执行时写 `cd gateway`，在 utility 仓根执行时省略。
 
 ## 批次 A：gateway 运行时与索引
 
@@ -239,7 +239,7 @@
 
 **验证**
 
-- 命令：`swift build && .build/debug/utility graph --sync --root /Users/yuanyxh/Documents/selfdata/projects/utility`
+- 命令：`swift build && .build/debug/utility graph --sync --root /Users/<user>/Documents/demo-workspace/projects/utility`
 - 命令：`python3 scripts/gen-l10n.py --check && python3 scripts/check-l10n-contract.py`
 - 期望：退出码 0，输出 `files`、`symbols`、`elapsedMs`；l10n 双检查通过
 
@@ -336,7 +336,7 @@
 
 **验收**
 
-- [ ] `mcp.qdrantPath` 指向 `~/Documents/selfdata/database/qdrant_data`
+- [ ] `mcp.qdrantPath` 指向 `~/Documents/<data>/database/qdrant_data`
 - [ ] 迁移后 MCP `/health` 返回 `ok`
 - [ ] 配置目录体积从 1.3 GB 下降
 
@@ -353,8 +353,8 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/.agent/status.md`（当前目标改为 1.2.15 与本期计划）
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/.agent/status.md`（当前目标与进行中补 v3）
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/.agent/status.md`（当前目标改为 1.2.15 与本期计划）
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/.agent/status.md`（当前目标与进行中补 v3）
 
 **验收**
 
@@ -363,7 +363,7 @@
 
 **验证**
 
-- 命令：`head -12 /Users/yuanyxh/Documents/selfdata/projects/{utility,agent-gateway}/.agent/status.md`
+- 命令：`head -12 /Users/<user>/Documents/demo-workspace/projects/{utility,agent-gateway}/.agent/status.md`
 - 期望：两仓目标段落与当前版本一致
 
 - [x] T13 8 个零调用工具评估（依赖：无，规模：S）

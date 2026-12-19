@@ -43,7 +43,7 @@ enum PythonScriptRunner {
         return "\(venvDir)/bin/python3"
     }
 
-    /// Detect the system Python version number (e.g. "12"); returns nil on failure
+    /// Detect the system Python version number (e.g. "3.12"); returns nil on failure
     private static func detectPythonVersion() -> String? {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -55,9 +55,9 @@ enum PythonScriptRunner {
         guard task.terminationStatus == 0 else { return nil }
         let data = (task.standardOutput as! Pipe).fileHandleForReading.readDataToEndOfFile()
         let output = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // Parse "Python 3.12.1" -> "12"
         let components = output.components(separatedBy: " ").last?.components(separatedBy: ".")
-        return components?.first
+        guard let components, components.count >= 2 else { return nil }
+        return "\(components[0]).\(components[1])"
     }
 
     /// True when the gateway can be imported: a sibling checkout provides sources, or the venv
@@ -108,7 +108,8 @@ enum PythonScriptRunner {
     /// Common base environment variables: AI config + data directory + notes directory + unbuffered output + username + timeout config.
     /// Script-specific variables (MCP_PORT / MODEL_PROXY_* / QDRANT_PATH, etc.) are appended by callers via
     /// `environment(overrides:)`, keeping "Swift-side env consolidation".
-    static func baseEnvironment() -> [String: String] {
+    static func baseEnvironment(selfManaged: Bool? = nil) -> [String: String] {
+        let managed = selfManaged ?? isSelfManaged
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
         // Forbid writing __pycache__: scripts ship inside the .app bundle and are signed; generating .pyc at
@@ -134,7 +135,7 @@ enum PythonScriptRunner {
         }
 
         // `runtime.selfManaged` hands config reading to the Python side (`config_loader`).
-        if !isSelfManaged {
+        if !managed {
             // ai config + language (values share the same source as the `.sh` tasks, see aiEnvironment())
             for (key, value) in aiEnvironment() {
                 env[key] = value
@@ -145,9 +146,6 @@ enum PythonScriptRunner {
             for (key, value) in memoryEnvironment() {
                 env[key] = value
             }
-            for (key, value) in rerankEnvironment() {
-                env[key] = value
-            }
             for (key, value) in logEnvironment() {
                 env[key] = value
             }
@@ -156,6 +154,9 @@ enum PythonScriptRunner {
             if let notesDir = resolvedNotesDir() {
                 env["NOTES_DIR"] = notesDir
             }
+        }
+        for (key, value) in rerankEnvironment() {
+            env[key] = value
         }
         for (key, value) in languageEnvironment() {
             env[key] = value
@@ -350,9 +351,11 @@ enum PythonScriptRunner {
     static func taskEnvironmentOverrides(
         memoryServerURL: String,
         excludeTags: String,
+        selfManaged: Bool? = nil,
     ) -> [String: String] {
+        let managed = selfManaged ?? isSelfManaged
         var overrides: [String: String] = [:]
-        if !isSelfManaged {
+        if !managed {
             overrides = aiEnvironment()
             for (key, value) in noteEnvironment() {
                 overrides[key] = value
@@ -360,14 +363,14 @@ enum PythonScriptRunner {
             for (key, value) in memoryEnvironment() {
                 overrides[key] = value
             }
-            for (key, value) in rerankEnvironment() {
-                overrides[key] = value
-            }
             for (key, value) in logEnvironment() {
                 overrides[key] = value
             }
             if let notesDir = resolvedNotesDir() { overrides["NOTES_DIR"] = notesDir }
             overrides["SUMMARY_EXCLUDE_TAGS"] = excludeTags
+        }
+        for (key, value) in rerankEnvironment() {
+            overrides[key] = value
         }
         for (key, value) in languageEnvironment() {
             overrides[key] = value
@@ -425,10 +428,10 @@ enum PythonScriptRunner {
             // (`["a","b"]` -> `[a,b]`) and splits values containing spaces.
             parts.append("\(key)=\(shellQuote(environmentOverrides[key] ?? ""))")
         }
-        parts.append(pythonVenvPath)
+        parts.append(shellQuote(pythonVenvPath))
         parts.append("-c")
         parts.append(shellQuote(bootstrapCode(for: entry)))
-        parts.append(contentsOf: arguments)
+        parts.append(contentsOf: arguments.map(shellQuote))
         return parts.joined(separator: " ")
     }
 

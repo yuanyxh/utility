@@ -1,6 +1,6 @@
 # Agent Mesh 任务清单
 
-仓库约定：`G = /Users/yuanyxh/Documents/selfdata/projects/agent-gateway`，`U = /Users/yuanyxh/Documents/selfdata/projects/utility`。
+仓库约定：`G = /Users/<user>/Documents/demo-workspace/projects/agent-gateway`，`U = /Users/<user>/Documents/demo-workspace/projects/utility`。
 
 - [x] T1 gateway 模型与校验（依赖：无，规模：S）
 - [x] T2 文件注册表（依赖：T1，规模：S）

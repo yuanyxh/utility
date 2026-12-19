@@ -21,7 +21,7 @@
 `tools/list` = 28 = 15 内置 + 13 用户技能。
 
 - 内置：`build_tools()` 返回 15。
-- 技能：`server_skills.scan_skills()` 扫描 `/Users/yuanyxh/Documents/selfdata/notes/MCP/Skills`，得到 `proj_init`、`proj_mem`、`skill_creator`、`token_analysis`、`devflow_start` 等 13 个。
+- 技能：`server_skills.scan_skills()` 扫描 `/Users/<user>/Documents/demo-workspace/notes/MCP/Skills`，得到 `proj_init`、`proj_mem`、`skill_creator`、`token_analysis`、`devflow_start` 等 13 个。
 - 结论：此前「旧 wheel 残留」判断错误，已在 `tool-review.md` 更正。
 
 ## 待办

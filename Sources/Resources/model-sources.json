@@ -1,0 +1,12 @@
+{
+  "embedder": {
+    "defaultModel": "sentence-transformers/all-MiniLM-L6-v2", "overfit-allow: external model manifest": true
+  },
+  "reranker": {
+    "baseURL": "https://huggingface.co/Xenova/bge-reranker-base/resolve/main", "overfit-allow: external model manifest": true,
+    "sha256": {
+      "tokenizer.json": "48564c5c7d3fa64d85d95e65414a542385f88b0f128fd8d4163fd7a57f2be05c",
+      "onnx/model_int8.onnx": "2059d8ef0b6e935b4845e11b38c9af9e9e2e7b91f69fc99efe03254e0a7da8d3"
+    }
+  }
+}

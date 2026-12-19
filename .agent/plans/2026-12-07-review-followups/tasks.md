@@ -185,7 +185,7 @@
 接口：行数检查同时遍历 `.agent/rules` 与 `.claude/rules`，阈值 120，超限写入 `warnings` 并标注文件与行数。
 
 验收：
-- [ ] `yjzt-app-framework` 三份、`yjzt-wms-app` 一份超限被列出
+- [ ] `demo-project-framework` 三份、`sample-wms-app` 一份超限被列出
 - [ ] 现有 aligned 项目结论不受影响
 - [ ] `--self-check-only` 不新增失败项
 

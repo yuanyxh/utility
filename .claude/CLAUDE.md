@@ -94,7 +94,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 含 tool_result 的消息必须插到**最后一个 tool_result 之后**，禁止 `insert(0)`
 - 响应注记会被模型复述，请求侧必须剥离 assistant 消息里的注记行
 - 响应注记不得追加到**结构化回复**：最终文本是单个 JSON 对象时跳过（`/goal` evaluator 严格解析，尾部多一行即报 `JSON validation failed`）
-- **分类器请求必须跳过全部内容改写并改路由到配置的分类器模型**：`proxy_request_profiles` 的 `claude-classifier` profile（客户端白名单 + 非流式 + 无 tools + messages≤2）令 `skip_rewrites=true` 并按 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，默认 `deepseek-flash`，空值不覆盖）改写 model，跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE 与 JSON 路径都跳过，协议转换与记录保留；新请求类型只加 profile，不在核心阶段写分支；纯文本/XML verdict 被改写污染会触发 automode-parsing-error
+- **分类器请求必须跳过全部内容改写并改路由到配置的分类器模型**：`proxy_request_profiles` 的 `claude-classifier` profile（客户端白名单 + 非流式 + 无 tools + messages≤2）令 `skip_rewrites=true` 并按 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，无宿主默认；设置界面在启用代理时要求必填，空值不覆盖）改写 model，跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE 与 JSON 路径都跳过，协议转换与记录保留；新请求类型只加 profile，不在核心阶段写分支；纯文本/XML verdict 被改写污染会触发 automode-parsing-error
 - 协议判据优先取入口路径，路径不表明协议时才回退请求体启发式
 - `finish_reason → stop_reason` 映射是单一常量 `FINISH_REASON_MAP`，转换层兜底、记录层保留原样；反向映射用 `STOP_REASON_MAP_REVERSE`
 - **上游端点路径必须按 provider 协议映射**（`PROVIDER_PATH_MAP` / `_provider_path`），不能直接拿客户端入口路径拼 URL——否则转换后的 body 打到对方协议不存在的端点上，上游 404；anthropic provider 缺 `anthropic-version` 时补默认值
@@ -132,14 +132,14 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 ### 记忆神经网（memory brain）
 - `neurons.centroid` 必须与 `EMBEDDER_MODEL` 同源同维；换模型先跑 `memory_centroids.py`（VACUUM INTO 备份）再 `--sparse --force`，否则图按维度分裂
-- 建边写入权重用原始余弦、门槛由 gateway `retrieval.network.minSynapseWeight` 配置（默认 0.62）；高置信自动接受只是全量回填的临时策略，已回滚，禁止恢复为默认
+- 建边写入权重用原始余弦、门槛由 gateway `retrieval.network.minSynapseWeight` 配置；高置信自动接受只是全量回填的临时策略，已回滚，禁止恢复为默认
 - 桥接边 `kind='bridge'` 绕过门槛、归档后可复活；`llm_skipped` 时必须告警
 - 提示词副本必须与 gateway 源仓一致；facts 按 evidence 幂等，同一证据不重复计 support
-- 分组继承 = 近邻多数投票、阈值 0.65；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
+- 分组继承 = 近邻多数投票，阈值由 gateway 配置/标定；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区，禁止把 naive 当 UTC
 - 冷层摘要 `importance` 取源记忆最高值（无源回退 5），禁止固定写 5 让重要事实降级
-- 记忆锚点：v6 schema 在 `anchors`/`entity_aliases` 之外给 `memory_edges(type='fact')` 加 `category`/`slot`/`polarity`/`confidence` 四列、部分索引与 `entity_merges` 审计表；单一隐式自我锚点规范名 `用户`，`我` 与 `用户` 必须归一到同一实体；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥0.55；事实抽取与矛盾判定只用原始 content，禁止把检索用 Context 送进抽取；单值 slot 关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计；画像返回全量但 recall 只注入 personal/非 negative/有证据事实并按 `profile_sort_key` 排序，recall 自我锚点只认第一人称别名，相关性判定 `recall.relevance`（默认 true）与条数上限 `recall.maxFacts`（默认 8）均为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键；历史回填用 `scripts/backfill_memory_facts.py`
-- recall 词面兜底与别名匹配在 gateway 仓：`LexicalMemoryArm` 全量扫描活跃 `memory_nodes`（IDF 加权原始关键词 + CJK bigram，分数封顶 0.60），reranker 判负的词面命中按 `rerank_rescued` 保留（状态 `weak_match`）；`SemanticArm` 同时查 `entity_aliases`，命中仍经 `entity_hit` 边界校验
+- 记忆锚点：v8 schema 在 v7 基础上给 `anchors.role`、`entity_aliases.role/source` 加列（启动 pre-v8 备份），v7 给 `memory_edges(type='fact')` 加 `anchor_worthy`/`anchor_reason`/`functional` 与部分索引（启动 pre-v7 备份）；单一隐式自我锚点对任意语种、任意国家用户成立：规范名 `self`、`role='self'`，任意语言第一人称自指必须经跨语种抽取契约归一到同一实体（`aliases` 保留原文表面形式并标 `role='self_ref'`），禁止用中英文代词词表硬编码，历史分裂锚点与身份别名由 `scripts/migrate_memory_self.py` 迁移归并；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥ `recall.fuzzyFloor`（按模型标定）；事实抽取与矛盾判定只用原始 content，禁止把检索用 Context 送进抽取；单值 slot 按 `functional` 判定关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计；锚点强相关按事实是否属于主体稳定个人画像属性判定：来源须直接以主体为陈述对象而非仅作附带例子，脱离当前会话仍成立且对未来无关会话有画像价值；维度开放、无白名单，来源体裁不决定真假，指令/规则与系统元数据不是画像；独立 `anchor_validate` 复核 `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/`stable_general`/`profile_value` 全部通过且理由非空，失败/缺失闭合清除；画像与 recall 只展示 `anchor_worthy=1` 且有证据事实（negative 偏好可保留），按 `profile_sort_key` 排序，recall 自我锚点只认 `role='self_ref'` 自指别名，相关性判定 `recall.relevance` 与条数上限 `recall.maxFacts` 均为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键；旧库升级后执行 `scripts/backfill_memory_facts.py --rejudge-anchors --anchor self --active-only --anchor-worthy-only` 回填，未回填只计入 `unjudged_count`
+- recall 词面兜底与别名匹配在 gateway 仓：`LexicalMemoryArm` 全量扫描活跃 `memory_nodes`（IDF 加权原始关键词 + CJK bigram，分数封顶由 gateway 配置），reranker 判负的词面命中按 `rerank_rescued` 保留（状态 `weak_match`）；`SemanticArm` 同时查 `entity_aliases`，命中仍经 `entity_hit` 边界校验
 
 ## 设计原则
 
@@ -170,6 +170,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 体检与隔离：`.agent/agent-health.md`、`.agent/sandbox.md`；钩子 `.claude/hooks/agent-maintenance.sh`（SessionStart）
 
 ## 维护约束
+- 改动须通过 `python3 scripts/check-overfitting.py`；过拟合定义与程序化检查见 `.claude/rules/overfitting.md`
 - 修复、发布、重构或用户纠正后运行 `learn`，无新事实不记录
 - 体检报告过期或增删 agent 资产前运行 `steward`，不触碰业务代码
 - 集成与端到端验证前用 `sandbox` 建一次性环境，禁用生产凭据与数据

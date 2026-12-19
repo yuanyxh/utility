@@ -281,7 +281,16 @@ public final class OpenAIClient {
         func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
             if let error {
                 complete(.failure(error))
+                return
             }
+            if !hasCompleted {
+                parser.flush(
+                    onToken: onToken,
+                    onComplete: { [weak self] in
+                        self?.complete(.success(()))
+                    })
+            }
+            complete(.success(()))
         }
 
         private func complete(_ result: Result<Void, Error>) {
@@ -312,11 +321,11 @@ public enum OpenAIError: Error, LocalizedError {
             return L10n.Error.invalidResponse
         case .emptyData:
             return L10n.Error.emptyResponse
-        case let .httpError(code, body):
+        case .httpError(let code, let body):
             return "HTTP \(code): \(body.prefix(200))"
-        case let .encodeFailed(error):
+        case .encodeFailed(let error):
             return L10n.Error.encodeFailed(message: error.localizedDescription)
-        case let .decodeFailed(error, data):
+        case .decodeFailed(let error, let data):
             let preview = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
             return L10n.Error.parseFailed(message: "\(error.localizedDescription)\n\(preview)")
         }

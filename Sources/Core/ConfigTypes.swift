@@ -433,9 +433,9 @@ public struct ModelProxyConfig: Codable {
     /// Append "what the proxy rewrote this round" at the end of the response (on by default)
     var responseAnnotationEnabled: Bool = true
     /// Context-size threshold in tokens: above it the appended line suggests starting a new session (0 = never suggest)
-    var contextWarnTokens: Int = 300_000
+    var contextWarnTokens: Int = 0
     /// Model override for safety-classifier requests (empty = keep the requested model)
-    var classifierModel: String = "deepseek-flash"
+    var classifierModel: String = ""
     /// Shell tool output slimming: trim head/tail of overly long output + lossless JSON minify (on by default)
     var outputFilter: OutputFilterConfig = OutputFilterConfig()
 
@@ -453,11 +453,11 @@ public struct ModelProxyConfig: Codable {
                 decoder, Bool.self, keys: ["toolOutputDedup", "skillDedupEnabled"],
             ) ?? true
         responseAnnotationEnabled = decodeOr(c, .responseAnnotationEnabled, true)
-        contextWarnTokens = decodeOr(c, .contextWarnTokens, 300_000)
+        contextWarnTokens = decodeOr(c, .contextWarnTokens, 0)
         classifierModel =
             decodeAny(
                 decoder, String.self, keys: ["classifierModel", "classifier_model"],
-            ) ?? "deepseek-flash"
+            ) ?? ""
         outputFilter =
             decodeAny(
                 decoder, OutputFilterConfig.self, keys: ["outputFilter", "output_filter"],
@@ -572,12 +572,11 @@ public struct ClientTextConfig: Codable {
 
 /// Shell tool output slimming (config.yaml `modelProxy.outputFilter`).
 ///
-/// Two safe actions: trimming the head/tail of overly long output (with a self-evidencing marker) and lossless JSON minify. The per-command
-/// `rules` default to an empty table — measured on this project, shell output ≤4KB is 61%, and >8KB is all content-type,
-/// with no templatable noise to rule-ify; hardcoding rules would only manufacture deletion risk out of thin air.
+/// Trims head/tail of long output with a marker and minifies JSON losslessly.
+/// Command rules default to an empty table; users add only what they need.
 public struct OutputFilterConfig: Codable {
     var enabled: Bool = true
-    var maxBytes: Int = 12000
+    var maxBytes: Int = 0
     var formatCompress: Bool = true
     /// Fold consecutive repeated lines. **Not lossless** (the line count changes), hence off by default.
     var foldRepeatedLines: Bool = false
@@ -589,7 +588,7 @@ public struct OutputFilterConfig: Codable {
     public init() {}
     public init(from decoder: Decoder) throws {
         enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
-        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 12000
+        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 0
         formatCompress =
             decodeAny(
                 decoder, Bool.self, keys: ["formatCompress", "format_compress"],
@@ -806,7 +805,7 @@ public struct RSSQualityConfig: Codable {
     var maxChars: Int = 12000
     var timeout: Int = 180
     var batchSize: Int = 20
-    var maxItems: Int = 100
+    var maxItems: Int = 0
     var onError: String = "keep"
 
     public init() {}
@@ -817,7 +816,7 @@ public struct RSSQualityConfig: Codable {
         maxChars = try c.decodeIfPresent(Int.self, forKey: .maxChars) ?? 12000
         timeout = try c.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
         batchSize = try c.decodeIfPresent(Int.self, forKey: .batchSize) ?? 20
-        maxItems = try c.decodeIfPresent(Int.self, forKey: .maxItems) ?? 100
+        maxItems = try c.decodeIfPresent(Int.self, forKey: .maxItems) ?? 0
         onError = try c.decodeIfPresent(String.self, forKey: .onError) ?? "keep"
     }
 }

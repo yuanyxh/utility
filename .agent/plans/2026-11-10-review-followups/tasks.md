@@ -42,7 +42,7 @@
 
 - [x] T15 `tms-app` 初始化 `.agent` 基座到 1.5.0（检测结果 aligned，缺失 0、告警 0）
   - 验收：`check_agent_vibe.py` 该状态从 `unversioned` 变为 `aligned` 或 `aligned_with_warnings`
-- [x] T16 `yjzt-wms-app` 压缩契约到 200 行内并清理 `{{`（CLAUDE.md 92 行、无占位符；检测 aligned）
+- [x] T16 `sample-wms-app` 压缩契约到 200 行内并清理 `{{`（CLAUDE.md 92 行、无占位符；检测 aligned）
   - 验收：`CLAUDE.md` ≤200 行；无 `{{`；内容迁入 `.agent/rules/` 或既有 `.claude/rules/`
 - [ ] T17 补齐上期检查点 A/B/C 与 P3-8 评测隔离验证（本轮只验证：`episode_sandbox.py` 仍请求运行中服务，未设独立缓存）
   - 验收：三项检查点有实跑证据；`episode_sandbox.py` 写独立缓存目录

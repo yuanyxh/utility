@@ -93,7 +93,7 @@
 ### T6 自检脚本漂移
 
 - 文件：
-  - Modify `~/Documents/selfdata/notes/MCP/Skills/projects_review/scripts/collect_metrics.py`
+  - Modify `~/Documents/<data>/notes/MCP/Skills/projects_review/scripts/collect_metrics.py`
     - `knowledge.sqlite 可读`：主文件与 WAL/SHM 均不存在时 `not_applicable`
     - gateway 日志根：优先 `GATEWAY_CACHE`，回退 `~/.cache/utility`，旧根仅作残留单列
 - 验收：
@@ -126,7 +126,7 @@
 - 动作（全部移动，不删除）：
   1. `~/.config/utility/knowledge.sqlite-wal`、`-shm` → `~/.Trash/knowledge-residue-20261214/`
   2. `~/.cache/utility/knowledge_refill.log` → 同上
-  3. `~/Documents/selfdata/database/qdrant_data/collection/knowledge_base` → 先复制到废纸篓，再移动；MCP 重启后确认集合消失
+  3. `~/Documents/<data>/database/qdrant_data/collection/knowledge_base` → 先复制到废纸篓，再移动；MCP 重启后确认集合消失
 - 回滚：移回原路径并重启 MCP
 - 验收：`ls ~/.config/utility/knowledge.sqlite*` 无输出；Qdrant 集合列表无 `knowledge_base`；MCP health 200
 - 依赖：无

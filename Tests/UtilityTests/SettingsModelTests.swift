@@ -46,7 +46,7 @@ final class SettingsModelTests: XCTestCase {
         let defaults = try YAMLDecoder().decode(
             AppConfig.self, from: Data("modelProxy: {}".utf8),
         )
-        XCTAssertEqual(defaults.modelProxy?.classifierModel, "deepseek-flash")
+        XCTAssertEqual(defaults.modelProxy?.classifierModel, "")
         let yaml = """
             modelProxy:
               classifierModel: custom-model
@@ -137,12 +137,58 @@ final class SettingsModelTests: XCTestCase {
         let config = ConfigManager.readConfigOrDefault(in: directory)
 
         XCTAssertNotNil(config.mcp)
-        XCTAssertEqual(config.mcp?.toolDefaults["recall"]?["limit"], 6)
+        XCTAssertTrue(config.mcp?.toolDefaults.isEmpty == true)
         XCTAssertEqual(config.mcp?.excludeTags, ["consolidated"])
         XCTAssertEqual(config.mcp?.embedderIdleUnloadSeconds, 600)
-        XCTAssertEqual(config.modelProxy?.outputFilter.maxBytes, 12000)
+        XCTAssertEqual(config.modelProxy?.outputFilter.maxBytes, 0)
         XCTAssertEqual(config.stage.moveOnDragOut, true)
         XCTAssertEqual(SettingsModel(config: config).validate(), [])
+    }
+
+    func testValidateRequiresClassifierModelWhenProxyEnabled() {
+        var config = AppConfig()
+        var proxy = ModelProxyConfig()
+        proxy.enabled = true
+        config.modelProxy = proxy
+        let errors = SettingsModel(config: config).validate()
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorEmpty(field: L10n.Settings.fieldProxyClassifierModel)))
+        proxy.classifierModel = "custom-model"
+        config.modelProxy = proxy
+        XCTAssertEqual(SettingsModel(config: config).validate(), [])
+    }
+
+    func testProxyClassifierConfigGuardRejectsEnabledEmptyModel() {
+        var proxy = ModelProxyConfig()
+        XCTAssertNil(TokenProxyManager.classifierConfigError(proxy))
+        proxy.enabled = true
+        XCTAssertNotNil(TokenProxyManager.classifierConfigError(proxy))
+        proxy.classifierModel = "custom-model"
+        XCTAssertNil(TokenProxyManager.classifierConfigError(proxy))
+    }
+
+    func testGatewayConfigWriterDropsRemovedDynamicMapEntries() {
+        var config = AppConfig()
+        var mcp = MCPConfig()
+        mcp.synonyms = ["new": "value"]
+        mcp.toolDefaults = ["recall": ["limit": 2]]
+        config.mcp = mcp
+        let existing: [String: Any] = [
+            "mcp": [
+                "unknownSibling": true,
+                "synonyms": ["old": "gone"],
+                "toolDefaults": ["old_tool": ["limit": 9]],
+            ]
+        ]
+        let payload = GatewayConfigWriter.serverPayload(config, existing: existing)
+        let serverMCP = payload["mcp"] as? [String: Any]
+        XCTAssertEqual(serverMCP?["unknownSibling"] as? Bool, true)
+        XCTAssertEqual(serverMCP?["synonyms"] as? [String: String], ["new": "value"])
+        XCTAssertEqual(
+            (serverMCP?["toolDefaults"] as? [String: [String: Int]])?["old_tool"],
+            nil,
+        )
     }
 
     func testValidateAllowsNegativeAiLlmTimeout() {

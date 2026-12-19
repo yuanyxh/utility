@@ -563,7 +563,7 @@
     "settings.help_proxy_restart_delay": "How long to wait before restarting the proxy after an unexpected exit, in milliseconds.",
     "settings.help_proxy_tool_output_dedup": "In one session, byte-identical tool output from the second occurrence onward becomes a short note while the first full output is kept. Applies to all tools and saves tokens.",
     "settings.help_proxy_response_annotation": "Appends one summary line to each final text reply showing the model, context size and rewrites applied. Not added to tool-call turns or plain JSON replies.",
-    "settings.help_proxy_classifier_model": "Model used for safety-classifier requests from allowlisted clients; those requests skip all content rewrites. Leave empty to keep the requested model.",
+    "settings.help_proxy_classifier_model": "Model used for safety-classifier requests from allowlisted clients; those requests skip all content rewrites. Required when the proxy is enabled; saving fails when empty.",
     "settings.help_proxy_context_warn_tokens": "Shows context size in the reply summary and suggests starting a new session above this token count; 0 disables the suggestion.",
     "settings.hint_proxy_providers": "Routes requests by model name: an exact match to a provider models list selects that provider; otherwise the first provider is used.",
     "settings.help_provider_name": "Display name used to identify this provider; can be customized.",
@@ -635,7 +635,7 @@
     "settings.help_mcp_note_exclude_dirs": "Notes under these directories are skipped; matches directory names or path fragments, e.g. Private excludes any Private folder at any depth.",
     "settings.help_mcp_note_extensions": "File extensions to scan, e.g. md or txt. Leave empty to scan common text and code files. md, .md and *.md are accepted, case-insensitive.",
     "settings.hint_mcp_embedder": "Converts memories and notes into vectors for semantic search. The model runs locally and is downloaded and cached on first use.",
-    "settings.help_mcp_embedder_model": "Model name used to generate semantic vectors; leave empty for the built-in sentence-transformers/all-MiniLM-L6-v2. Rebuild existing vectors after changing it.",
+    "settings.help_mcp_embedder_model": "Model name used to generate semantic vectors; leave empty to use the gateway's built-in default. Rebuild existing vectors after changing it.",
     "settings.help_mcp_fastembed_cache_dir": "Directory where the embedding model is downloaded and cached; leave empty for the default cache directory.",
     "settings.help_mcp_embedder_idle_unload": "Unloads the embedding model to free memory after this many seconds without requests; the next query reloads it in 1-2 seconds. 0 keeps it resident.",
     "settings.hint_mcp_memory": "Controls how long AI memories are kept, how important memories are protected and how summary memories are folded when there are too many.",
@@ -688,5 +688,6 @@
     "settings.field_client_accel_replace_defaults": "Replace built-in client fingerprints",
     "settings.help_client_accel_replace_defaults": "When on, built-in matchers are not loaded; only the client list below is used.",
     "settings.field_client_text_replace_defaults": "Replace built-in injected text",
-    "settings.help_client_text_replace_defaults": "When on, built-in prefix and tag tables are not loaded; only the lists below are used."
+    "settings.help_client_text_replace_defaults": "When on, built-in prefix and tag tables are not loaded; only the lists below are used.",
+    "settings.placeholder_model_id": "model id"
 }

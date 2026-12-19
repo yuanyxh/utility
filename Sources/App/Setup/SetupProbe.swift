@@ -51,13 +51,14 @@ enum SetupProbe {
         let directory = rerankerModelDirectory()
         let tokenizer = directory.appendingPathComponent("tokenizer.json")
         let model = directory.appendingPathComponent("onnx/model_int8.onnx")
+        let version = directory.lastPathComponent
         if FileManager.default.fileExists(atPath: tokenizer.path),
             FileManager.default.fileExists(atPath: model.path)
         {
             return SetupItem(
                 id: .reranker,
                 state: .ok,
-                version: "bge-reranker-base-int8",
+                version: version,
                 path: directory.path,
                 isRequired: false,
             )
@@ -65,7 +66,7 @@ enum SetupProbe {
         return SetupItem(
             id: .reranker,
             state: required ? .missing : .optional,
-            version: "bge-reranker-base-int8",
+            version: version,
             path: directory.path,
             detail: required
                 ? L10n.Setup.rerankerDownloadHint
@@ -85,31 +86,56 @@ enum SetupProbe {
     }
 
     static func embedderModelName(config: AppConfig) -> String {
-        let raw = (config.mcp?.embedderModel ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return raw.isEmpty ? "sentence-transformers/all-MiniLM-L6-v2" : raw
+        (config.mcp?.embedderModel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func defaultEmbedderModel() -> String? {
+        guard let url = Bundle.module.url(forResource: "model-sources", withExtension: "json"),
+            let data = try? Data(contentsOf: url),
+            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let embedder = root["embedder"] as? [String: Any],
+            let model = embedder["defaultModel"] as? String,
+            !model.isEmpty
+        else { return nil }
+        return model
     }
 
     static func embedderModelDirectory(config: AppConfig) -> URL {
         let cache = embedderCacheDirectory(config: config)
-        let name = embedderModelName(config: config)
+        let configured = embedderModelName(config: config)
+        let name = configured.isEmpty ? (Self.defaultEmbedderModel() ?? "") : configured
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: cache.path)) ?? []
+        if name.isEmpty {
+            return cache.appendingPathComponent("models--unconfigured", isDirectory: true)
+        }
         let exact = cache.appendingPathComponent(
             "models--\(name.replacingOccurrences(of: "/", with: "--"))",
             isDirectory: true,
         )
         if FileManager.default.fileExists(atPath: exact.path) { return exact }
-        // fastembed resolves aliases: sentence-transformers/all-MiniLM-L6-v2
-        // is cached as models--Qdrant--all-MiniLM-L6-v2-onnx.
         let leaf = (name.split(separator: "/").last.map(String.init) ?? name).lowercased()
-        let entries = (try? FileManager.default.contentsOfDirectory(atPath: cache.path)) ?? []
         for entry in entries where entry.hasPrefix("models--") {
             let directoryLeaf = (entry.split(separator: "--").last.map(String.init) ?? entry)
                 .lowercased()
-            if directoryLeaf.hasPrefix(leaf) {
+            if directoryLeaf == leaf || directoryLeaf == "\(leaf)-onnx" {
                 return cache.appendingPathComponent(entry, isDirectory: true)
             }
         }
         return exact
+    }
+
+    private static func containsModelFile(_ directory: URL) -> Bool {
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: directory, includingPropertiesForKeys: [.isRegularFileKey],
+            )
+        else { return false }
+        for case let file as URL in enumerator {
+            if ["onnx", "bin", "safetensors"].contains(file.pathExtension.lowercased()) {
+                return true
+            }
+        }
+        return false
     }
 
     private static func xcodeItem() -> SetupItem {
@@ -200,11 +226,18 @@ enum SetupProbe {
     private static func embedderItem(config: AppConfig) -> SetupItem {
         let required = config.mcp?.enabled == true
         let directory = embedderModelDirectory(config: config)
-        if FileManager.default.fileExists(atPath: directory.path) {
+        let name = embedderModelName(config: config)
+        let version = name.isEmpty ? directory.lastPathComponent : name
+        let installed =
+            name.isEmpty
+            ? directory.lastPathComponent.hasPrefix("models--")
+                && directory.lastPathComponent != "models--unconfigured"
+            : FileManager.default.fileExists(atPath: directory.path)
+        if installed {
             return SetupItem(
                 id: .embedder,
                 state: .ok,
-                version: embedderModelName(config: config),
+                version: version,
                 path: directory.path,
                 isRequired: required,
             )
@@ -212,7 +245,7 @@ enum SetupProbe {
         return SetupItem(
             id: .embedder,
             state: required ? .missing : .optional,
-            version: embedderModelName(config: config),
+            version: version,
             path: directory.path,
             detail: required ? "Downloaded on first use" : "MCP is disabled in Settings",
             isRequired: required,

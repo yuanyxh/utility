@@ -182,7 +182,8 @@ public final class ConfigManager {
     /// Encodes the current config back to the config file (persists runtime changes).
     public func save() throws {
         let encoder = YAMLEncoder()
-        let yaml = Self.decimalized(try encoder.encode(config))
+        let encoded = try encoder.encode(config)
+        let yaml = Self.decimalized(try mergedWithUnknownKeys(encoded))
         let content = """
         \(L10n.Config.headerComment)
         \(yaml)

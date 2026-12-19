@@ -230,7 +230,7 @@ final class TmuxBackend: Sendable {
     /// Agent TUIs absorb the newline of a send-keys batch as pasted text.
     @discardableResult
     func sendCommand(_ command: String, to id: String) -> Bool {
-        let text = tmux(["send-keys", "-t", name(id), command])
+        let text = tmux(["send-keys", "-l", "-t", name(id), command])
         guard text.status == 0 else {
             debugLog("[Terminal] send-keys failed id=\(id): \(text.output)")
             return false

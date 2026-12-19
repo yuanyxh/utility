@@ -320,6 +320,7 @@ final class PythonDaemon: @unchecked Sendable {
                     state = .restarting
                     DispatchQueue.main.asyncAfter(deadline: .now() + config.restartDelaySec) {
                         self.lifecycleQueue.async {
+                            guard !self.isStopping, self.process === p else { return }
                             // Probe the port once before restarting: if a healthy process is already
                             // running, this "crash" is most likely the new process colliding with an
                             // occupied port, and spawning again would just collide repeatedly. Adopt it

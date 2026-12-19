@@ -1,11 +1,11 @@
 # 审查遗留项修复实施计划
 
 **目标：** 关闭 2026-11-09 项目审查中用户指定的 10 项待办，重点修复知识补货截断、重排器失效、归档导入不回滚与输出完整性标记。
-**背景：** 审查报告 `/Users/yuanyxh/Documents/selfdata/notes/Review/2026-11-09/` 列出 4 个 P2 与 6 个 P3；用户逐项确认要处理，其中第 2 项明确为「无 project 时忽略 project 维度」，第 3 项明确要下载模型并接线，第 8 项明确要统一隔离所有评测脚本。
+**背景：** 审查报告 `/Users/<user>/Documents/demo-workspace/notes/Review/2026-11-09/` 列出 4 个 P2 与 6 个 P3；用户逐项确认要处理，其中第 2 项明确为「无 project 时忽略 project 维度」，第 3 项明确要下载模型并接线，第 8 项明确要统一隔离所有评测脚本。
 **架构：** 跨 `utility`（Swift）与 `agent-gateway`（Python）两仓；检索/知识链路改 gateway，归档/进程/发布改 utility，发布提交信息由脚本输出，记忆与 skill 假设清单单独维护。
 **技术栈：** Swift 5.9 / macOS 14 / SPM；Python 3（gateway `.venv`）；ONNX Runtime；SQLite。
 **计划状态：** 已执行，待用户测试
-**依据：** `/Users/yuanyxh/Documents/selfdata/notes/Review/2026-11-09/{03,08,10,12,16}.md`；用户 2026-11-09 指令。
+**依据：** `/Users/<user>/Documents/demo-workspace/notes/Review/2026-11-09/{03,08,10,12,16}.md`；用户 2026-11-09 指令。
 
 ## 非目标
 
@@ -123,7 +123,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && .venv/bin/pytest -q tests/test_knowledge_expand_budget.py`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && .venv/bin/pytest -q tests/test_knowledge_expand_budget.py`
 - 期望：3 passed
 
 **依赖 / 规模**：无 / S
@@ -154,7 +154,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && .venv/bin/pytest -q tests/test_recall_dimensions.py`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && .venv/bin/pytest -q tests/test_recall_dimensions.py`
 - 期望：3 passed
 
 **依赖 / 规模**：无 / XS
@@ -184,7 +184,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && .venv/bin/python -c "from agent_gateway.services.retrieval.rerank import get_reranker; print(get_reranker())"`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && .venv/bin/python -c "from agent_gateway.services.retrieval.rerank import get_reranker; print(get_reranker())"`
 - 期望：输出 `CrossEncoderReranker` 实例而非 None
 
 **依赖 / 规模**：无 / S
@@ -233,7 +233,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/utility && swift test --filter ArchiveRollbackTests`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/utility && swift test --filter ArchiveRollbackTests`
 - 期望：全部通过
 
 **依赖 / 规模**：无 / M
@@ -250,7 +250,7 @@ flowchart TD
 
 **文件**
 
-- 修改：mino-brain 记忆节点 `25210769-f19d-4531-8c03-f03f9b6d9f0f`
+- 修改：demo-mcp 记忆节点 `25210769-f19d-4531-8c03-f03f9b6d9f0f`
 
 **接口**
 
@@ -288,7 +288,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/utility && bash -n scripts/package-utility.sh`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/utility && bash -n scripts/package-utility.sh`
 - 期望：退出码 0
 
 **依赖 / 规模**：无 / XS
@@ -316,7 +316,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/utility && swift test --filter ProcessRunnerTests`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/utility && swift test --filter ProcessRunnerTests`
 - 期望：全部通过
 
 **依赖 / 规模**：T4（复用 testTarget）/ XS
@@ -344,7 +344,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && .venv/bin/python scripts/group_governance_eval.py --help >/dev/null && ls tests/eval/.cache`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && .venv/bin/python scripts/group_governance_eval.py --help >/dev/null && ls tests/eval/.cache`
 - 期望：退出码 0，出现隔离目录
 
 **依赖 / 规模**：无 / S
@@ -371,7 +371,7 @@ flowchart TD
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && .venv/bin/pytest -q tests/test_usage_retention.py`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && .venv/bin/pytest -q tests/test_usage_retention.py`
 - 期望：2 passed
 
 **依赖 / 规模**：无 / XS
@@ -384,7 +384,7 @@ flowchart TD
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/notes/MCP/Skills/projects_review/references/assumptions.md:3,21,67-80`
+- 修改：`/Users/<user>/Documents/demo-workspace/notes/MCP/Skills/projects_review/references/assumptions.md:3,21,67-80`
 
 **接口**
 

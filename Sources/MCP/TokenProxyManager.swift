@@ -242,8 +242,15 @@ final class TokenProxyManager {
         // context-size warning threshold: always injected, so changing it takes effect on reload
         // without the Python side keeping its own copy of the default
         overrides[Self.contextWarnEnvKey] =
-            String(proxyConfig?.contextWarnTokens ?? 300_000)
+            String(proxyConfig?.contextWarnTokens ?? ModelProxyConfig().contextWarnTokens)
         return PythonScriptRunner.environment(overrides: overrides)
+    }
+
+    /// Non-nil when the proxy is enabled without a classifier model override.
+    static func classifierConfigError(_ proxy: ModelProxyConfig?) -> String? {
+        guard let proxy, proxy.enabled else { return nil }
+        let model = proxy.classifierModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.isEmpty ? "modelProxy.enabled requires modelProxy.classifierModel" : nil
     }
 
     // MARK: - Public
@@ -252,6 +259,10 @@ final class TokenProxyManager {
         guard state == .stopped || state == .crashed else { return }
         guard proxyConfig?.enabled == true else {
             debugLog("[TokenProxy] Disabled by config")
+            return
+        }
+        if let error = Self.classifierConfigError(proxyConfig) {
+            debugLog("[TokenProxy] Refusing to start: \(error)")
             return
         }
         guard !upstreamURL.isEmpty else {
@@ -277,6 +288,10 @@ final class TokenProxyManager {
 
     func forceRestart() {
         guard proxyConfig?.enabled == true else { return }
+        if let error = Self.classifierConfigError(proxyConfig) {
+            debugLog("[TokenProxy] Refusing to restart: \(error)")
+            return
+        }
         guard !upstreamURL.isEmpty else { return }
         guard let daemon = ensureDaemon() else {
             state = .crashed

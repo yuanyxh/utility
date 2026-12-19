@@ -75,18 +75,18 @@ modelProxy:
   # That line also reports the context size and, past this many tokens, suggests starting a
   # new session (0 = never suggest). The default is a starting point; tune it for the model
   # and machine in use.
-  contextWarnTokens: 300000
+  contextWarnTokens: 0
   # Model override for safety-classifier requests from allowlisted clients; those requests skip
-  # all content rewrites. Empty string keeps the requested model.
-  classifierModel: deepseek-flash
+  # all content rewrites. Required in Settings when modelProxy.enabled is true; no host default.
+  classifierModel: ''
   # Shell tool output slimming: trim head/tail of overlong output (with a self-evident
   # marker) + lossless JSON minify. Only applies to shell-like tools — Read/Edit etc.
   # return file content the model explicitly asked for, truncating it is corruption.
   outputFilter:
     enabled: true
-    # Only outputs larger than this many bytes are trimmed; raise it if normal tool output
-    # is being shortened.
-    maxBytes: 12000
+    # Only outputs larger than this many bytes are trimmed; 0 = gateway default
+    # (lower than the former host default, so trimming starts earlier after upgrade).
+    maxBytes: 0
     formatCompress: true
     # Folding consecutive repeated lines changes the line count (not lossless), so off by default.
     foldRepeatedLines: false
@@ -166,7 +166,7 @@ mcp:
 
   # fastembed model cache (empty string = default ~/.cache/utility/fastembed/)
   fastembedCacheDir: ''
-  # Empty string = use the built-in default model sentence-transformers/all-MiniLM-L6-v2
+  # Empty string = use the gateway's built-in default model
   embedderModel: ''
   # Release the embedding model after this many seconds without a request.
   # 0 = keep it resident. The first query after release reloads it (1-2 s).
@@ -247,20 +247,8 @@ mcp:
   # same name overrides a built-in; write only what you want to change (the built-in table
   # is in agent-gateway 仓 src/agent_gateway/core/tool_defaults.py). These defaults directly decide how much each
   # tool call returns (token cost). Restart the MCP service for changes to take effect.
-  toolDefaults:
-    recall:
-      limit: 6
-    project_lookup:
-      limit: 50
-    project_impact:
-      limit: 30
-      depth: 2
-    websearch_engine:
-      limit: 5
-      fetch_top: 0
-      max_chars: 6000
-    read_url:
-      max_chars: 0              # 0 = unlimited; positive = explicit cap
+  toolDefaults: {}
+    # example: "recall": { "limit": 6 }
 
   # Process supervision
   maxRestarts: 3
@@ -391,5 +379,5 @@ rss:
       maxChars: 12000
       timeout: 180
       batchSize: 20
-      maxItems: 100
+      maxItems: 0          # 0 = no per-run cap; batchSize chunks every item
       onError: keep        # keep | filter

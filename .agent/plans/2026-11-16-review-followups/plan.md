@@ -5,13 +5,13 @@
 **架构：** 分四段：gateway 运行时与索引修复（热层退避、external 分类、边类型 v4、进度 future），utility 编辑器与配置入口修复，提交打包与配置迁移，数据清理与文档同步。每段结束有检查点。
 **技术栈：** Swift 6 / AppKit / SPM（utility）、Python 3.12 / mem0 / Qdrant / tree-sitter（agent-gateway）、SQLite / GRDB。
 **计划状态：** 已作废（2026-11-19 用户拍板；由 `.agent/plans/2026-11-19-review-fixes/` 取代）
-**依据：** `~/Documents/selfdata/notes/Review/2026-11-16/README.md` 与 01~17 分域明细；`/Users/yuanyxh/Documents/selfdata/projects/utility/.agent/status.md`；两仓 `CLAUDE.md`。
+**依据：** `~/Documents/<data>/notes/Review/2026-11-16/README.md` 与 01~17 分域明细；`/Users/<user>/Documents/demo-workspace/projects/utility/.agent/status.md`；两仓 `CLAUDE.md`。
 
 ## 非目标
 
 - **RSS 未知日期 494 条不回填**：上期计划 T11 用户已决定不处理，本期只保留遗留记录。
 - **`read_url` 5/24 失败与 `websearch_engine` p95 13.9 s 不修**：审查 08 未列为建议动作，需要按 `fetch_top` 分层重新取证后才能定方案。
-- **9 个项目缺基座、`yjzt-wms-app` 路径规则对齐失败不处理**：不在 README 的 10 条建议动作内，用户选择「10 条全做」即未纳入本期。
+- **9 个项目缺基座、`sample-wms-app` 路径规则对齐失败不处理**：不在 README 的 10 条建议动作内，用户选择「10 条全做」即未纳入本期。
 - **冷层 `source_memory_ids`、`search: 0.35` 消费方、note 层写入方不复核**：连续两期无查询入口，列入下期审查。
 - **MCP RSS 2 GiB 判定不追**：审查已明确进程启动不足 6 分钟，需要同一生命周期 30 分钟后复采。
 

@@ -5,7 +5,7 @@
 **架构：** utility 侧改翻译面板目标应用捕获与重试判定、RSS 抓取结果状态；gateway 侧加 402 告警、promoted 口径字段、主题预算扣减、跳目录诊断；记忆与基座侧 supersede 冲突条目、补 seed 安全规则、扩检查器覆盖。
 **技术栈：** Swift 5.9 + AppKit + XCTest；Python 3.12 + aiohttp + unittest；agent-vibe seed 1.6.1
 **计划状态：** 待批准
-**依据：** `~/Documents/selfdata/notes/Review/2026-12-07/README.md` 与 03/04/08/09/10/12/14/15/16 分域报告
+**依据：** `~/Documents/<data>/notes/Review/2026-12-07/README.md` 与 03/04/08/09/10/12/14/15/16 分域报告
 
 ## 非目标
 

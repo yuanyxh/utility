@@ -486,7 +486,7 @@ agent-gateway：
 ## 真实业务仓验证（2026-11-02）
 
 - wms-front（Vue2，1219 文件）：26237 符号 / 17364 边 / 7.9 s。
-- yjzt-wms-app（Vue3+TS，156 文件）：2055 符号 / 205 边；自有代码少，组件多经 node_modules 符号链接引入。
+- sample-wms-app（Vue3+TS，156 文件）：2055 符号 / 205 边；自有代码少，组件多经 node_modules 符号链接引入。
 - 修复：JS/TS/Vue 的 `this.xxx()` 接收者此前未跳过（只跳过 self/super），全部落 unresolved；跳过 this/cls 后 wms-front 边数 7493 → 17364，local 1277 → 8818。
 - 修复：`@/`、`~/` 别名导入与带扩展名路径映射；wms-front import 边 445 → 1081。
 - 剩余 unresolved 主要是框架注入（`$t`、`$nextTick`、mapActions、Vuex get/push），属静态解析边界。

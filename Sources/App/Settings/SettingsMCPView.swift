@@ -62,7 +62,7 @@ struct MCPSettingsView: View {
                 SettingsTextField(
                     title: L10n.Settings.fieldMcpEmbedderModel,
                     text: model.mcpBinding(\.embedderModel),
-                    prompt: "sentence-transformers/all-MiniLM-L6-v2",
+                    prompt: L10n.Settings.placeholderModelId,
                     help: L10n.Settings.helpMcpEmbedderModel,
                 )
                 SettingsPathField(

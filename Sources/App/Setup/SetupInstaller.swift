@@ -41,8 +41,9 @@ enum SetupInstaller {
         let script = """
             #!/bin/bash
             set -u
-            if [ -n "\(proxyURL?.absoluteString ?? "")" ]; then
-              export http_proxy="\(proxyURL?.absoluteString ?? "")" https_proxy="\(proxyURL?.absoluteString ?? "")"
+            PROXY_URL='\(proxyURL?.absoluteString.replacingOccurrences(of: "'", with: "'\\''") ?? "")'
+            if [ -n "$PROXY_URL" ]; then
+              export http_proxy="$PROXY_URL" https_proxy="$PROXY_URL"
               export HTTP_PROXY="$http_proxy" HTTPS_PROXY="$https_proxy"
             fi
             URL="\(homebrewScriptURL)"
@@ -64,7 +65,7 @@ enum SetupInstaller {
             read -n 1 -s -r -p "Press any key to close..."
             """
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("utility-install-homebrew.command")
+            .appendingPathComponent("utility-install-homebrew-\(UUID().uuidString).command")
         do {
             try Data(script.utf8).write(to: url, options: .atomic)
             try FileManager.default.setAttributes(
@@ -169,10 +170,25 @@ enum SetupInstaller {
         return candidates.first { FileManager.default.fileExists(atPath: $0) }
     }
 
-    private static let rerankerSHA256 = [
-        "tokenizer.json": "48564c5c7d3fa64d85d95e65414a542385f88b0f128fd8d4163fd7a57f2be05c",
-        "onnx/model_int8.onnx": "2059d8ef0b6e935b4845e11b38c9af9e9e2e7b91f69fc99efe03254e0a7da8d3",
-    ]
+    private struct ModelSources: Decodable {
+        struct Reranker: Decodable {
+            var baseURL: String
+            var sha256: [String: String]
+        }
+        var reranker: Reranker
+    }
+
+    private static func rerankerSource() -> ModelSources.Reranker? {
+        let override = ProcessInfo.processInfo.environment["RERANK_MODEL_MANIFEST"] ?? ""
+        let url =
+            override.isEmpty
+            ? Bundle.module.url(forResource: "model-sources", withExtension: "json")
+            : URL(fileURLWithPath: override)
+        guard let url, let data = try? Data(contentsOf: url),
+            let decoded = try? JSONDecoder().decode(ModelSources.self, from: data)
+        else { return nil }
+        return decoded.reranker
+    }
 
     /// First launch has no config.yaml, so `proxyEnabled` is the template default while the
     /// system proxy may exist; use the system proxy until the user has made a choice.
@@ -195,16 +211,25 @@ enum SetupInstaller {
         config: AppConfig,
         log: @escaping (String) -> Void,
     ) -> Bool {
+        guard let source = rerankerSource(), !source.baseURL.isEmpty else {
+            log("[Setup] reranker source manifest missing")
+            debugLog("[Setup] reranker source manifest missing")
+            return false
+        }
         let directory = SetupProbe.rerankerModelDirectory()
         let onnx = directory.appendingPathComponent("onnx", isDirectory: true)
         try? FileManager.default.createDirectory(at: onnx, withIntermediateDirectories: true)
-        let base = "https://huggingface.co/Xenova/bge-reranker-base/resolve/main"
+        let base = source.baseURL
         let files = [
             ("tokenizer.json", directory.appendingPathComponent("tokenizer.json")),
             ("onnx/model_int8.onnx", onnx.appendingPathComponent("model_int8.onnx")),
         ]
         for (remote, target) in files {
-            if sha256(of: target) == rerankerSHA256[remote] { continue }
+            guard let expected = source.sha256[remote] else {
+                log("[Setup] reranker checksum missing for \(remote)")
+                return false
+            }
+            if sha256(of: target) == expected { continue }
             let temporary = target.appendingPathExtension("download")
             log("[Setup] curl \(base)/\(remote)")
             let arguments = [
@@ -223,7 +248,7 @@ enum SetupInstaller {
                 debugLog("[Setup] reranker \(remote) failed exit=\(result.exitCode) timeout=\(result.timedOut)")
                 return false
             }
-            guard sha256(of: temporary) == rerankerSHA256[remote] else {
+            guard sha256(of: temporary) == expected else {
                 log("[Setup] checksum mismatch for \(remote)")
                 debugLog("[Setup] reranker \(remote) checksum mismatch")
                 try? FileManager.default.trashItem(at: temporary, resultingItemURL: nil)
@@ -262,10 +287,12 @@ enum SetupInstaller {
         let code = """
             import sys
             from fastembed import TextEmbedding
-            TextEmbedding(model_name=sys.argv[1], cache_dir=sys.argv[2])
-            print("model-ready")
+            from agent_gateway.core.models import configured_model_id
+            model = sys.argv[1] or configured_model_id()
+            TextEmbedding(model_name=model, cache_dir=sys.argv[2])
+            print("model-ready", model)
             """
-        log("[Setup] \(python) -c <download embedder \(model)>")
+        log("[Setup] \(python) -c <download embedder \(model.isEmpty ? "gateway default" : model)>")
         var environment = downloadEnvironment(config: config)
         environment["FASTEMBED_CACHE_PATH"] = cache.path
         environment["HF_HUB_DISABLE_TELEMETRY"] = "1"

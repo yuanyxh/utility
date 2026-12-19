@@ -24,12 +24,12 @@
 | VM `utility-sandbox` | macOS Tahoe 预设，用于导入验证 | 约 50 GB |
 | SSH 传输 | 主机 `scp` 传入 `Utility.app` 与归档 ZIP | 无持久占用 |
 
-实际 VM 用户为 `yuanyxh`，密码由用户手动设置；VM 内已启用 Remote Login，宿主用 `expect` 走密码认证。
+实际 VM 用户为 `demo-user`，密码由用户手动设置；VM 内已启用 Remote Login，宿主用 `expect` 走密码认证。
 
 ### 输入
 
 - `Utility.app`：本机打包产物。
-- 归档 ZIP：`/Users/yuanyxh/Downloads/Utility-1.1.109-20261109-2151.zip`，由用户在本机导出。
+- 归档 ZIP：`/Users/<user>/Downloads/Utility-1.1.109-20261109-2151.zip`，由用户在本机导出。
 - 用户显式要求保留生产密钥（`includesSecrets: true`），理由是导入后需要真实 LLM 才能跑通。
 - 风险缓解：VM 一次性、验证后立即删除；VM 内不登录账号、不装其他软件；密钥只存在于 VM 磁盘。
 - VM 内路径与主机不同，导入时正好验证「目标路径缺失 → 改选新路径」分支。
@@ -255,7 +255,7 @@
 
 - Level: virtual-machine（L3）。复用 `utility-env`，真实记忆副本：Qdrant 140M（热层 `mem0_jinazh768` + 冷层）、图库 128M（5774 神经元 / 18884 突触）、notes 274M、reranker 模型 293M。端口 19001 基线（master `f63702e`）/ 19002 正式版；宿主经 SSH 隧道访问 19002。
 - 数据隔离：`~/recall-ab/data` 给基线，`~/recall-ab/data-exp` + `exp-home` 给正式版（embedded Qdrant 不能双开同一目录）；`GATEWAY_CACHE` 分开；LLM key 清空，`AI_API_KEY=sk-dummy` 仅供 mem0 初始化。
-- 环境缺陷与修复：首轮两台服务都缺 `GATEWAY_USER_ID`，`dense_hot` 报 `Invalid user_id`（server.log 1017/916 次），hot 行实际来自 SemanticArm。补 `GATEWAY_USER_ID=yuanyxh` 后同一查询 `dense_hot raw=80 kept=17`、top1 命中「记忆神经单元」。**后续 VM 检索测试必须带该 env。**
+- 环境缺陷与修复：首轮两台服务都缺 `GATEWAY_USER_ID`，`dense_hot` 报 `Invalid user_id`（server.log 1017/916 次），hot 行实际来自 SemanticArm。补 `GATEWAY_USER_ID=demo-user` 后同一查询 `dense_hot raw=80 kept=17`、top1 命中「记忆神经单元」。**后续 VM 检索测试必须带该 env。**
 - A/B（249 条 gold，补齐 `GATEWAY_USER_ID` 后）：anchors precision 8.9% vs 6.7%，入口覆盖 35.7% vs 32.9%（anchors 非空子集 10.0% vs 7.5%、入口覆盖 39.8% vs 36.7%），基线已命中 82 条零丢失，p50 3316ms vs 3978ms；28 条空 anchors 全部有 candidates（基线同批平均 5.43 条、仅 1 条命中）；基线 trace 63.6% 返回行为 rerank 判负后复活。
 - 两轮独立审查：首轮 8 条发现，修复 project_notes 结果丢失、project_lookup 状态波及、candidates 绕过 max_chars、trace 与返回 status 不一致；复审发现 candidates 跨尺度排序挤掉 rerank_rejected，改为来源优先级（rerank_rejected > below_floor > filter_miss）。898→901 单测、ruff 全过。
 - 真实长任务（3 个独立 agent，非模拟）：①短查询 rerank 评估，判负行约 60% 实际相关，推荐「判定与排序分离」，词面救援精度 0.837/召回 0.947；②治理离线增量落盘方案（run.json + batches.jsonl + 断点键）；③SwiftPM 依赖审计方案（check-deps.py，OSV SwiftURL）。
@@ -286,7 +286,7 @@
 
 - Level: virtual-machine（L3）。Lume `utility-env`，复制生产 `memory_graph.sqlite`（SQLite 只读 backup，v4）与 `qdrant_data` 到 VM `~/anchors-e2e`；未复制生产配置/凭据，使用隔离 `GATEWAY_HOME`/`GATEWAY_CACHE`、`MCP_PORT=19021`、`AI_API_KEY=sk-dummy`。
 - 回填：dry-run 与真实运行摘要完全一致（aliases_added 39966、promoted 200、demoted 0、embeddings_updated 201、merged_self_entities 1）；第二次运行幂等；备份 `pre-anchor-backfill-*.sqlite` 为 v4，迁移后 `user_version=5`。
-- MCP：真实服务调用 `anchor_list`、`anchor_get("我")`（用户锚点 356 facts / 129 memories / 3 related）、`recall("我在龙华")`（status ok、3 results、anchors 含 用户/我 alias）；服务日志 0 ERROR/Traceback。
+- MCP：真实服务调用 `anchor_list`、`anchor_get("我")`（用户锚点 356 facts / 129 memories / 3 related）、`recall("我在示例区")`（status ok、3 results、anchors 含 用户/我 alias）；服务日志 0 ERROR/Traceback。
 - 清理：VM 临时目录移入 `~/.Trash`，服务停止，VM 已 `lume stop`；宿主生产库 mtime/大小未变，未生成新备份文件。
 - 证据：`agent-gateway/.agent/plans/2026-12-16-memory-anchors/evidence/vm-e2e.md` 与 `vm-mcp-server.log`。
 

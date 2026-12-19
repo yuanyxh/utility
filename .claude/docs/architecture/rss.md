@@ -55,7 +55,7 @@
 ## 质量评分接入（2026-12-15）
 
 - 质量评分是 RSS 日报唯一的筛选路径：由 gateway `/api/quality/score_batch` 评分决定保留/过滤；原 `rss_filter` 路径、提示词与专用原因文案已移除
-- 流程：全部候选先抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、最多 `maxItems` 条，请求携带 `filter_types`）→ 评分器返回 `kind`；`digest` 条目拆出外链后抓正文并再次评分 → `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
+- 流程：全部候选先抓正文并预算降级 → 按 `batchSize` 分批评分（总预算 `timeout`、`maxItems` 条上限（0 = 不限，默认），请求携带 `filter_types`）→ 评分器返回 `kind`；`digest` 条目拆出外链后抓正文并再次评分 → `score >= threshold` 保留；结果缺失或失败按 `onError`（`keep` 默认放行，`filter` 记 `rss.filter_score_failed`）
 - 正文超预算时宿主记录并随评分项传 `truncated=true`；gateway 将 `truncated` 作为规则信号交给提示词，禁止模型因截断扣分或标记 `shallow`
 - 类型过滤统一使用质量评分返回的 `types`：`filterTypes` 每项是自定义文本，配置原样进入评分提示词并在命中时原样写入 `types`，评分后按归一化文本匹配过滤并附质量分 `rss.filter_type_with_score`；没有枚举、别名表或白名单校验
 - `category` 过滤覆盖 `media` / `document` / `other`；`other` 包括仓库主页、PR 页、工具页、列表页与流水账式结果页，理由为 `rss.filter_other`

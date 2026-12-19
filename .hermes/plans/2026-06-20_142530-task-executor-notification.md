@@ -156,7 +156,7 @@ public struct NotificationConfig: Codable {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && rm -rf .build && swift build
+cd ~/Documents/demo-workspace/projects/utility && rm -rf .build && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -184,7 +184,7 @@ static let taskState: URL = {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -249,7 +249,7 @@ final class TaskStateStore {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -337,7 +337,7 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -439,7 +439,7 @@ public final class TaskExecutor {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -624,7 +624,7 @@ private func parseRange(_ s: String, min: Int, max: Int) -> ClosedRange<Int>? {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -679,7 +679,7 @@ notifications:
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && swift build
+cd ~/Documents/demo-workspace/projects/utility && swift build
 ```
 
 Expected: BUILD SUCCESS
@@ -719,7 +719,7 @@ func applicationDidFinishLaunching(_ notification: Notification) {
 **Step 2: Build 验证**
 
 ```bash
-cd ~/Documents/it/project/utility && rm -rf .build && swift build
+cd ~/Documents/demo-workspace/projects/utility && rm -rf .build && swift build
 ```
 
 Expected: BUILD SUCCESS, 检查二进制包含 scheduler 字符串：

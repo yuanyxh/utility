@@ -6,7 +6,7 @@ tags: [article, SOUL, gen_article, deepseek, 写作管线, prompt-engineering]
 # 分享文章生成管线（SOUL.md + gen_article_generic.py）
 
 ## 背景
-从作者 61 篇 mdx 博客提炼风格规范 SOUL.md，驱动独立脚本调 DeepSeek API（deepseek-v4-flash, temperature 0.8, max_tokens 16384, stream=False）生成技术分享文章。用脚本而非 agent 直写，避免 agent 上下文干扰。
+从作者 61 篇 mdx 博客提炼风格规范 SOUL.md，驱动独立脚本调 DeepSeek API（deepseek-v4-flash, temperature 0.8, max_tokens 16384, stream=False）生成技术分享文章。<!-- overfit-allow: historical record -->用脚本而非 agent 直写，避免 agent 上下文干扰。
 
 ## 关键文件
 - `SOUL.md`：写作风格规范（61 篇 mdx 提炼），全文全角标点、第一人称骨架、架构师抽象、严谨硬朗正文
@@ -45,7 +45,7 @@ tags: [article, SOUL, gen_article, deepseek, 写作管线, prompt-engineering]
 - v20：扫描器文章最终版达标
 
 ## 经验教训
-- deepseek-v4-flash 对自然语言软风格约束执行不稳定（第一人称 v2=9.3/v3=2.2 波动大），硬规则+示范句比软约束有效
+- deepseek-v4-flash 对自然语言软风格约束执行不稳定（第一人称 v2=9.3/v3=2.2 波动大），硬规则+示范句比软约束有效<!-- overfit-allow: historical record -->
 - 标点靠 SOUL.md 全文样例引导比规则文字有效
 - 失真残留靠「真实落地 vs 泛化设计」区分清单治理（虚构/失真/未并入/未经统一验证/仅供参考/设计稿/泛化方案/历史方案一律不采用）
 - 用户偏好：英文标点（, "）预留空格；记忆 content 首行「有背景时才记背景」，不是每条记忆都有背景

@@ -26,7 +26,7 @@
 
 见 `tasks.md`。验证命令：
 
-1. `cd /Users/yuanyxh/Documents/selfdata/projects/utility && swift build`
+1. `cd /Users/<user>/Documents/demo-workspace/projects/utility && swift build`
 2. `python3 scripts/gen-l10n.py --check && python3 scripts/check-l10n-contract.py`
 3. `python3 scripts/check-gateway-entries.py --entries Sources/Gateway/entries.json`（打包前）；源契约同步 `agent-gateway/contracts/entries.json`
 4. agent-gateway 仓：`python3 -m unittest discover -s tests -p 'test_*.py'` 或仓内既定测试命令

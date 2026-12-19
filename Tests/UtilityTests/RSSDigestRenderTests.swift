@@ -414,4 +414,13 @@ final class RSSDigestRenderTests: XCTestCase {
         )
         XCTAssertTrue(text.contains("> \(long)\n"))
     }
+
+    func testNormalizeURLOnlyTrimsPathTrailingSlash() {
+        XCTAssertEqual(RSSDigestRender.normalizeURL("https://example.com/a/"), "https://example.com/a")
+        XCTAssertEqual(
+            RSSDigestRender.normalizeURL("https://example.com/search?q=foo/"),
+            "https://example.com/search?q=foo/",
+        )
+        XCTAssertEqual(RSSDigestRender.normalizeURL("https://example.com/?a=1#x"), "https://example.com?a=1")
+    }
 }

@@ -236,6 +236,7 @@ enum SettingsCheckSample {
         var taskName = "settings-check"
         var neuronDepth = 4
         var providerName = "p1"
+        var classifierModel = "classifier-model"
         var qualityThreshold = 70
     }
 
@@ -336,6 +337,7 @@ enum SettingsCheckSample {
         model.proxyBinding(\.toolOutputDedup).wrappedValue = false
         model.proxyBinding(\.responseAnnotationEnabled).wrappedValue = false
         model.proxyBinding(\.contextWarnTokens).wrappedValue = 12345
+        model.proxyBinding(\.classifierModel).wrappedValue = expected.classifierModel
         model.proxyBinding(\.outputFilter.enabled).wrappedValue = false
         model.proxyBinding(\.outputFilter.maxBytes).wrappedValue = 4096
         model.proxyBinding(\.outputFilter.formatCompress).wrappedValue = false
@@ -441,6 +443,7 @@ enum SettingsCheckSample {
             config.mcp?.synonyms == ["部署": "deploy"],
             config.mcp?.toolDefaults == ["recall": ["limit": 3]],
             config.mcp?.noteExcludeDirs == ["Private"],
+            config.modelProxy?.classifierModel == expected.classifierModel,
             config.modelProxy?.providers.first?.name == expected.providerName,
             config.modelProxy?.providers.first?.models == ["m1", "m2"],
             config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],

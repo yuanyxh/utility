@@ -8,7 +8,7 @@
 ### server.py（MCP Python 服务）
 - mem0 热层（`Memory.from_config`）使用 Qdrant 本地存储 + fastembed 嵌入
 - Qdrant 冷层独立集合 `knowledge_base`
-- **embedder 维度由 fastembed 元数据解析**（`server_embed.resolve_embedder_dims()` 读 `TextEmbedding.list_supported_models()` 条目的 `dim` 字段；实测 `all-MiniLM-L6-v2` → 384、`BAAI/bge-base-en` → 768），查不到/字段不可用才回退 `384` + warning。**Swift 不参与注入维度**：维度是模型固有属性，另建一份「模型名 → 维度」映射必然与真实值漂移。元数据字段名（`model`/`dim`）提为常量——那是**外部库的字段名**，库改名时要一处红，而不是各处静默取不到、全体回退兜底
+- **embedder 维度由 fastembed 元数据解析**（`server_embed.resolve_embedder_dims()` 读 `TextEmbedding.list_supported_models()` 条目的 `dim` 字段；不同模型维度不同），查不到/字段不可用才回退 `384` + warning。**Swift 不参与注入维度**：维度是模型固有属性，另建一份「模型名 → 维度」映射必然与真实值漂移。元数据字段名（`model`/`dim`）提为常量——那是**外部库的字段名**，库改名时要一处红，而不是各处静默取不到、全体回退兜底
 - **启动时校验冷层集合维度**：集合维度**首次创建即固定**，换模型后旧向量与新查询向量不可比，Qdrant 报 dimension 错误，而 `search_cold_layer` 把异常吞成一条 warning → 表现为「冷层检索静默失效、用户只觉得结果变少」。现在不一致即 `logger.error` + 处置建议（改回原模型 / 删集合按新维度重建并全量重扫）并**禁用冷层**（`qdrant = None`；其余 qdrant 用法均有 `if qdrant` 守卫，热层与项目检索照常）。降级而非拒绝启动：MCP 服务还承载热层记忆与项目检索，为一个冷层维度不符让整体不可用，损失大于收益
 - 热层初始化含 PostHog 遥测 SSL 握手，双重禁用：模块级 `posthog.disabled = True` + 环境变量 `MEM0_TELEMETRY=False`（后者更关键——mem0 的 `AnonymousTelemetry` 创建独立 PostHog 实例，不受 `posthog.disabled` 影响）
 - 热层惰性初始化：不在模块加载阶段执行，由 `_ensure_hot_memory()` 在首次工具调用时触发
@@ -21,7 +21,7 @@
 - **请求级 trace_id（2026-11-20）**：`_dispatch_tool` 生成 `rt_…` 并绑定 contextvar，既有 `tool_call ... trace_id=` 日志行；检索 pipeline 必须用 `trace.current_or_new()` 继承，禁止在 pipeline 内另生成——否则同一次工具调用的日志与 retrieval JSONL 无法 join。`websearch_engine`/`read_url` 走 `_record_web_trace`，返回值里的 `trace_id` 与日志同源。
 - **级联硬超时与并行是通用配置**（`search.runtime`，env 覆盖 `GATEWAY_SEARCH_RUNTIME`）：`timeoutSeconds` 是整轮搜索的硬上限，每次 HTTP/subprocess 调用的 timeout 都 clamp 到剩余预算，超时引擎记 `skipped_budget`；`parallel` 打开后按 `concurrency` 并发调度全部引擎。规则对所有引擎与外部 provider 一视同仁，代码里不得按 provider 名特判（`all_failed` 的 known 集合也走 `_PARSERS`/`_PROVIDERS`）
 - **Google 是外部 provider，不在代码里**：Google 由配置 `search.providers.google`（命令模板，`_run_provider` 执行）注入，代码中无 `utility websearch` 子命令、无 `UTILITY_BIN` 定位。`google.com/url?q=` 跳转仍由 `_resolve_google_jump` 解析：先取 `q`，否则发一个不跟随重定向的 GET 读 `Location`
-- CJK 查询按 bigram 匹配，覆盖本就低于 ASCII 词，故阈值单列 `search.cjkMinScore`(0.15)，与 `search.minScore`(0.25) 并用；两者读取 `agent-gateway.yaml` 的 `retrieval.*` 配置
+- CJK 查询按 bigram 匹配，覆盖本就低于 ASCII 词，故阈值单列 `search.cjkMinScore`，与 `search.minScore` 并用（默认值由标定/配置提供）；两者读取 `agent-gateway.yaml` 的 `retrieval.*` 配置
 - **三层拆分**：`services/search/engines.py`（引擎与排序）→ `services/fetch/http.py`（UA/代理/限流/重试/解压）→ `services/markdown/html.py`（纯 HTML→Markdown）。`web_search.py` 只保留兼容 facade，`scripts/check-web-search.py` 直接调用 `engines._min_score()` 等层内入口；新增调用应直接依赖具体层
 - **`read_url` 内置工具**（取代已移除的 `read` skill）：本地抓取 + 转换优先，`use_proxy=true` 才依次尝试 defuddle.md / r.jina.ai；GitHub blob 自动改写 raw。失败返回 `{ok:false, error_code, message, attempts[], hint}`，成功返回 `{ok:true, markdown, tier, truncated, warnings?}`——错误必须让 agent 能区分「网络失败 / 登录壳 / 空页 / 不支持格式」。PDF（`unsupported_format`）显式拒绝；拒绝站点来自 `read.unsupportedHosts`（env `READ_UNSUPPORTED_HOSTS`，默认空）返回 `unsupported_site`，不静默返回二进制
 - **引擎挑战页与普通页面分开判定**：`http.get_text(detect_challenge=True)` 给搜索引擎用（命中 marker 即 `Blocked`）；页面读取传 `false`，否则 Wikipedia 的 `<noscript>Enable JavaScript</noscript>` 会让整篇文章被判成挑战页。登录壳由 `read_service._assess()` 在**转换后的 Markdown** 上判断
@@ -29,12 +29,12 @@
 - 百度广告位在解析层整块丢弃（标题链接含 `baidu.php`，或 `mu` 指向 `e.baidu.com` / `nourl.ubs` / `recommend_list`）；自然结果优先用 `mu` 真实地址，跳过 `baidu.com/link` 跳转解析。块内嵌广告不影响该自然结果保留
 - 百度新版卡片的摘要位于 `<!--s-data:{...}-->` 注释的 `summaryData.generalLines[].data[].text`，`_baidu_summary` 优先解析它；`_text` 统一剔除 HTML 注释，避免 JSON 混入摘要。找不到容器时返回空摘要，不用整块文本兜底
 - 搜狗摘要容器实际是 `div.space-txt`（旧正则只认 `p`，导致摘要全空）；`_text` 同时剔除 `script`/`style` 内容，避免 CSS 文本混入摘要
-- 相关性改为「候选合并 + 打分排序」：各引擎解析结果全部进入候选池（仅过滤广告/空标题），按查询 token（ASCII 词 + 中文 bigram，无需分词/词表）的 IDF 加权覆盖率排序，分数低于 `retrieval.search.minScore`（默认 0.25）丢弃，取 `retrieval.search.candidateTarget` 候选。**不再做 matched 二元过滤**——同义/词序/繁简等变体只影响排名，不会被直接删除。旧 `_matches` 的连续子串判据会让「网络NAT」因结果写成「网络地址转换（NAT）」而全灭
+- 相关性改为「候选合并 + 打分排序」：各引擎解析结果全部进入候选池（仅过滤广告/空标题），按查询 token（ASCII 词 + 中文 bigram，无需分词/词表）的 IDF 加权覆盖率排序，分数低于 `retrieval.search.minScore`（可配置）丢弃，取 `retrieval.search.candidateTarget` 候选。**不再做 matched 二元过滤**——同义/词序/繁简等变体只影响排名，不会被直接删除。旧 `_matches` 的连续子串判据会让「网络NAT」因结果写成「网络地址转换（NAT）」而全灭
 - 解析后过滤搜索引擎自身的搜索结果页（`_is_engine_page`：`sogou.com/sogou`、`baidu.com/s`、`so.com/s`、`bing.com/search` 等）；`baike.baidu.com` 等内容页与 `baidu.com/link?url=` 跳转链接不受影响
 - `_scan_skills` 递归 os.walk：目录含 SKILL.md（Waza 式目录 skill）→ 跳过 `_SKILL_SKIP_DIRS` 子目录且只注册 SKILL.md 本身；无 SKILL.md 的普通目录 → 其内所有 .md（含附属子目录）照常注册
 - `_find_skill_dir` 按 normalize 后注册名定位 skill 目录；扁平 .md skill 不在目录注册表，定位失败返回 None → `"skill not found"`（设计使然非 bug）
 - **检索同义词表 = 仅用户配置**：`config.yaml` 的 `mcp.synonyms` 经 Swift `MCPProcessManager.synonymsJSON()` 按 `synonymsEnvKey`（`MCP_SYNONYMS`）注入；`core/synonyms.py` 无内置词表，`load_synonyms()` 解析并缓存用户 JSON 对象（env 在进程启动时固定，改配置要重启服务）。词面检索臂调用 `split_expanded_terms()` 追加同义词，覆盖率与救援仍用原始 `split_terms()`，扩展不稀释原始命中。**该 env 不进 `config.py`**，脚本单独交叉断言两侧常量同值（`find_synonym_env_violations`）
-- **工具参数默认值 = 内置默认 + 用户增量**（2026-10-10）：`tool_defaults.py` 的 `TOOL_ARG_DEFAULTS` 是内置，`config.yaml` 的 `mcp.toolDefaults` 是用户增量（**同名覆盖**，键结构 **tool name → args name → 值**）。Swift `MCPProcessManager.toolDefaultsJSON()` 序列化后按 `toolDefaultsEnvKey`（`MCP_TOOL_DEFAULTS`）注入，Python `load_defaults()` 合并缓存。**该 env 不进 `config.py`**，契约第 3 组同样覆盖不到——单独交叉断言（`find_tool_defaults_env_violations`）。默认值直接决定每次调用的**返回量即 token 消耗**，故做成配置面：`recall.limit=6`、`project_lookup.limit=50`、`project_impact.limit=30` / `depth=2`、`websearch_engine.limit=5` / `fetch_top=0` / `max_chars=6000`、`read_url.max_chars=6000`
+- **工具参数默认值 = 内置默认 + 用户增量**（2026-10-10）：`tool_defaults.py` 的 `TOOL_ARG_DEFAULTS` 是内置，`config.yaml` 的 `mcp.toolDefaults` 是用户增量（**同名覆盖**，键结构 **tool name → args name → 值**）。Swift `MCPProcessManager.toolDefaultsJSON()` 序列化后按 `toolDefaultsEnvKey`（`MCP_TOOL_DEFAULTS`）注入，Python `load_defaults()` 合并缓存。**该 env 不进 `config.py`**，契约第 3 组同样覆盖不到——单独交叉断言（`find_tool_defaults_env_violations`）。默认值直接决定每次调用的**返回量即 token 消耗**，故做成配置面；宿主默认模板不再重复内置值（单一来源为 `TOOL_ARG_DEFAULTS`），只在用户需要覆盖时写 `mcp.toolDefaults`
   - **schema 的 `default` 与 handler 兜底必须同源**：`DEFAULT_RECALL_LIMIT` / `LOOKUP_DEFAULT_LIMIT` / `IMPACT_DEFAULT_LIMIT` / `IMPACT_DEFAULT_DEPTH` 全部取自 `arg_default()`，两处各写一份字面量会漂移成「schema 声明 6、实际取 8」（recall 上次 10→8 踩过这个坑）
   - **项目图工具取代 `project_search`**：`project_lookup` / `project_impact` 必传项目根 `path`，读 `<path>/.agent-gateway/graph.sqlite`（不读环境变量，可查任意已扫描项目）；`project_search` 的 MCP/REST 入口、retrieval arm 与底层实现已于 2026-11-02 全部移除
   - `project_lookup` 已接入通用检索层：`Pipeline("project_lookup")` 单臂 + 位次分 + `PassThroughGate`，详见 `project-graph.md`
@@ -48,7 +48,7 @@
 - **关键词参数回归（2026-10-31 二次修订）**：`recall` 的 `keywords`（字符串数组，**必填**）成为主查询，`query` 改为**可选**的语义化描述；两者都传时双跑 + RRF 融合，只传 keywords 则单跑。推翻同日「关键词已移除」的结论，依据是新的 146 条真实样本对比：关键词 0.336 > 语义化描述 0.267 > 用户原话 0.199，双跑 RRF 0.377 高于关键词单跑 0.356
   - 两次结论冲突的原因：上一次把关键词当作「用户原话之外的第二次检索」，短标识符单独做向量查询召回极差；这一次关键词由模型从用户原话构造，本身就承担了改写职责
   - 未变的教训：schema 文案必须与实际行为一致（文案写 “each is searched separately” 会让模型过度传参）；`Stage` 若允许自带 `subqueries`/`fusion`/`scope`，就必须保证融合能读到过滤后的结果
-- **交叉编码器重排（2026-11-09 起 recall 默认启用）**：`Pipeline(reranker=...)` 是可选钩子，`rerank.py` 的 `get_reranker()` 懒加载 `bge-reranker-base-int8`（`RERANK_MODEL_DIR` 可覆盖，缺模型返回 `None` 即不重排，60 秒后重试，不阻断检索）。`recall` 启用，`RECALL_RERANK=0` 可关闭。100 条 known-item 隔离评测（生产 embedder jinazh768）：hit@1 0.90→0.97、mrr 0.932→0.975、返回条数 393→305、字符/查询 1621.5→1238.7、p95 458→2552 ms；首次 ONNX 加载约 600 ms，recall 的构建与运行统一放在 `asyncio.to_thread`
+- **交叉编码器重排（2026-11-09 起 recall 默认启用）**：`Pipeline(reranker=...)` 是可选钩子，`rerank.py` 的 `get_reranker()` 懒加载清单配置的重排模型（`RERANK_MODEL_DIR` 可覆盖，缺模型返回 `None` 即不重排，60 秒后重试，不阻断检索）。`recall` 启用，`RECALL_RERANK=0` 可关闭。100 条 known-item 隔离评测（生产 embedder jinazh768）：hit@1 0.90→0.97、mrr 0.932→0.975、返回条数 393→305、字符/查询 1621.5→1238.7、p95 458→2552 ms；首次 ONNX 加载约 600 ms，recall 的构建与运行统一放在 `asyncio.to_thread`
   - 重排后**丢弃非正分**：交叉编码器输出的是相关性 logit，负分即「不是这条查询的段落」，留着只烧 token
 - **笔记向量缓存（2026-11-29 已下线）**：`project_notes` 整链移除，`note_vectors.sqlite` 不再读写；`recall` 的 `lexical_notes` 臂走 `NOTES_DIR`，独立于被删模块。`reranker`/`embedder` 仍由 `recall` 使用，常驻内存不因删除释放。
 - **MCP 层文案统一英文，重复的收敛为常量**：这一层（工具返回、HTTP 端点、`logger.*`）面向**模型与开发者**，不与 `GATEWAY_LANG` 联动——面向终端用户的文案在 Swift 侧由 `L10n` 覆盖。盘点时发现 `'Hot layer not initialized'` 硬编码了 **6 处**，`set_memory_processed` 的 3 条参数校验在 MCP handler 与 HTTP 端点**各写一份**且是中文（与其余英文错误混着）——现收敛为 `ERR_*` 常量与 `err_bit_out_of_range()` 共用。判定口径：**重复出现的文案必须走常量**（单处出现的抽常量没有收益，重复的才有漂移风险；同一状态在两条入口提示不同，调用方无从归纳怎么改参数）
@@ -84,4 +84,4 @@
   2. **机械兜底**：`_max_segment_similarity` 多级标题 `#{1,6}` 切段 + **覆盖率指标**（SequenceMatcher matched/len(new_content)），`SUMMARY_DUP_SIM_THRESHOLD=0.7` 超值判无增量跳过（0.8 ratio→0.7 覆盖率，实测 ScanTextUtil 重复 0.767）
   3. **LLM 语义判定**：`_gen_merge` prompt 第 8 条 no_increment——改写式重复（措辞不同但信息已被既有段覆盖）拦截
   - 契约：`_gen_merge` 正常返回 `{title,content,supersedes}` **不带 action**，仅 no_increment 带 `{"action":"no_increment","reason":...}`——防 `results.append({..., **item})` 中 action 覆盖局部变量污染 fallback_merge
-  - 纯 ratio 阈值不可分：真重复（0.55-0.75）与正常段（README 模板 0.7-1.0）区间重叠 → 覆盖率 + LLM 语义双判定
+  - 纯 ratio 阈值不可分：真重复与正常段区间重叠 → 覆盖率 + LLM 语义双判定

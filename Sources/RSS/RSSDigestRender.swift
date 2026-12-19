@@ -39,16 +39,20 @@ enum RSSDigestRender {
         }
     }
 
-    /// Dedup key: strip query/fragment and trailing slash.
+    /// Dedup key: strip fragment and trailing slash, keeping query parameters.
     static func normalizeURL(_ url: String) -> String {
         var value = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let range = value.range(of: "[?#].*$", options: .regularExpression) {
-            value.removeSubrange(range)
+        if let hash = value.firstIndex(of: "#") {
+            value = String(value[..<hash])
         }
-        while value.hasSuffix("/") {
-            value.removeLast()
+        let queryStart = value.firstIndex(of: "?")
+        let path = queryStart.map { String(value[..<$0]) } ?? value
+        let query = queryStart.map { String(value[$0...]) } ?? ""
+        var trimmedPath = path
+        while trimmedPath.hasSuffix("/"), !trimmedPath.hasSuffix("://") {
+            trimmedPath.removeLast()
         }
-        return value
+        return trimmedPath + query
     }
 
     /// Every URL already present in archived digests; used to skip repeat coverage.

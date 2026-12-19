@@ -34,7 +34,8 @@ MCP 配置，STANDARD+：
 - 如果 `~/.claude/projects/.../tool-results/*` 的拒绝表明出现故障，输出一条 `python3` 单行命令，追加最窄的缺失路径
 
 模型名验证，所有层级：
-- 检查 settings.local.json 中的 `model` 字段。合法的模型 ID 符合 `claude-*` 模式（例如 `claude-opus-4-6`、`claude-sonnet-4-6`、`claude-haiku-4-5-20251001`）。任何非 `claude-*` 的模型 ID（例如某 provider 专属别名或过时名称）都是 [!]——错误的模型名会静默浪费整个会话且没有任何输出。
+<!-- overfit-allow: example ids for client-specific field -->
+- 检查 settings.local.json 中的 `model` 字段。合法的模型 ID 符合 `claude-*` 模式（例如 `claude-opus-4-6`、`claude-sonnet-4-6`、`claude-haiku-4-5-20251001`）。任何非 `claude-*` 的模型 ID（例如某 provider 专属别名或过时名称）都是 [!]——错误的模型名会静默浪费整个会话且没有任何输出。 <!-- overfit-allow: model-id-pattern-example -->
 - 如果模型名看起来像第三方别名或包含异常字符，标记它以便手动核验。
 
 提示词缓存卫生，所有层级：

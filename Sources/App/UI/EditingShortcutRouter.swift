@@ -63,7 +63,11 @@ enum EditingShortcutRouter {
     }
 
     private static func send(_ selector: Selector, to responder: NSResponder) -> Bool {
-        NSApp.sendAction(selector, to: responder, from: nil)
+        if responder.responds(to: selector) {
+            return NSApp.sendAction(selector, to: responder, from: nil)
+        }
+        if responder.tryToPerform(selector, with: nil) { return true }
+        return NSApp.sendAction(selector, to: nil, from: nil)
     }
 
     /// ⌘←/⌘→ jump to the line edges; ⇧ extends the selection. Terminals handle

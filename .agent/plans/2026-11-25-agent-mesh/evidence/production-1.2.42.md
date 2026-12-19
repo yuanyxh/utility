@@ -2,7 +2,7 @@
 
 ## 环境
 
-- `/Applications/Utility.app` 1.2.42，网关 9001（`gw-yuanyxhdeMacBook-Pro`），`agent-gateway.yaml` 无 mesh 段（默认：启用、bind 回环、token 空）
+- `/Applications/Utility.app` 1.2.42，网关 9001（`gw-demo-userdeMacBook-Pro`），`agent-gateway.yaml` 无 mesh 段（默认：启用、bind 回环、token 空）
 
 ## 结果
 

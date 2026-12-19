@@ -331,7 +331,7 @@ final class GitStatusProvider {
 
 **验证**
 
-- 命令：`.build/debug/utility workspace-check --git /Users/yuanyxh/Documents/selfdata/projects/utility`
+- 命令：`.build/debug/utility workspace-check --git /Users/<user>/Documents/demo-workspace/projects/utility`
 - 期望：包含 `git: repository`、`branch:`、`ignored:` 行。
 - 命令：`.build/debug/utility workspace-check --git /tmp`
 - 期望：`git: not-repository`，退出码 0。

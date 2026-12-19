@@ -50,7 +50,7 @@ struct ProxySettingsView: View {
                 SettingsTextField(
                     title: L10n.Settings.fieldProxyClassifierModel,
                     text: model.proxyBinding(\.classifierModel),
-                    prompt: "deepseek-flash",
+                    prompt: L10n.Settings.placeholderModelId,
                     help: L10n.Settings.helpProxyClassifierModel,
                 )
                 SettingsHint(L10n.Settings.hintRestartRequired)

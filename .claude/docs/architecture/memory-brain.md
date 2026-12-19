@@ -9,7 +9,7 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v6 schema，`PRAGMA user_version=6`）。
+- 图存储：`memory_graph.sqlite`（v8 schema，`PRAGMA user_version=8`）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
   `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`replay_runs`（重放审计）、`activation_buffer`。
@@ -32,19 +32,21 @@
 - `graph.store.stats()` 的 `unresolved` 已排除 `external`，新增 `unresolved_external`；
   审查脚本换口径时以本版本为分界，前后期数据不可直接比较。
 
-## v5/v6 记忆锚点与事实
+## v5/v6/v7/v8 记忆锚点与事实
 
 - v4→v5 在 `store.connect` 内自动迁移：先按日 `VACUUM INTO` 备份为 `<db>.pre-v5-<时间戳>.sqlite`，
   建 `anchors`/`entity_aliases` 表并从 `entities.name`/`entities.aliases` 回填别名（`scope=''`）。
-- 单一隐式自我锚点：规范名 `用户`，别名 `我`/`用户`/`自己`/`me`/`i`/`user`，`protected=1`、`implicit=1`、
-  `priority=10`、`status='active'`，永不降级；写入与解析经 `canonical_entity_id` 把 `我` 与 `用户`
-  归并到同一实体，历史分叉实体由回填脚本 `merge_anchors` 合并（移动提及/别名、合并重复事实边）。
+- 单一隐式自我锚点对任意语种、任意国家用户成立：规范名 `self`、`role='self'`，实体 ID 沿用旧规范名「用户」
+  的确定性 uuid5 以兼容历史事实/提及；任意语言第一人称由 `entity_extract` 显式契约输出 `role="self"`/
+  `name="self"` 并把原文表面形式原样写入 aliases（`role='self_ref'`），代码不维护语种代词词表；
+  `protected=1`、`implicit=1`、`priority=10`、`status='active'`，永不降级；历史分裂锚点与身份别名由
+  `scripts/migrate_memory_self.py` 幂等合并（`--dry-run`、`VACUUM INTO` 备份、`--limit/--cursor` 分页）。
 - 锚点事实复用 `memory_edges(type='fact')`，证据记忆经 `metadata.evidence` 关联 `memory_nodes`；
   画像 facts/memories 不设数量上限，只在 recall 注入时按字符预算裁剪，`anchor_get` 返回全量。
 - 自动晋升：活跃记忆 mention ≥ `minMentions`（3）且（活跃事实 degree ≥ `minFactDegree`（2）或
   最高 importance ≥ `minImportance`（7））；活跃非隐式锚点上限 `autoMax`（200），超出按评分降级。
-- 解析顺序：别名精确优先（中文子串、ASCII 词边界、单字白名单仅「我」），不足名额时向量模糊补足；
-  模糊向量必须 `embedding_model == EMBEDDER_MODEL`、维度一致且余弦 ≥ `fuzzyFloor`（0.55），
+- 解析顺序：别名精确优先（ASCII 词边界、Hangul 前边界、CJK 单字 Han 分词/脚本边界、其余 Unicode 词边界），不足名额时向量模糊补足；
+  模糊向量必须 `embedding_model == EMBEDDER_MODEL`、维度一致且余弦 ≥ `fuzzyFloor`（按模型标定/配置），
   模型不匹配不自动重算，交回填脚本处理。
 - recall 注入预算：`min(recall.maxChars, max_chars/4)`（默认上限 2000，`<64` 跳过），先占锚点预算
   再裁剪普通结果；锚点异常只 warning 降级，不打断 recall。
@@ -70,7 +72,12 @@
 - 锚点画像：`anchor_profile` 每条事实带 `edge_id/category/slot/polarity/personal`，按 `profile_sort_key`
   （personal、有证据、confidence、supports、valid_from、edge_id）排序，不设拟合阈值；recall 注入前只保留
   personal、polarity != negative 且有证据的事实；`anchor_get` 仍返回全量。
-- recall 命中：隐式自我锚点只匹配第一人称别名 `RECALL_SELF_ALIASES`（我/自己/me/my/i/myself），
+- 锚点强相关复核：事实须属于主体自身的稳定个人画像属性并由来源直接以主体为陈述对象；来源体裁不决定
+  真假，维度开放无白名单，指令/规则与记忆系统/图谱元数据不是画像。独立 `anchor_validate` 逐项校验
+  `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/
+  `stable_general`/`profile_value` 且理由非空，来源缺失、校验失败/未知均 fail-closed 清除；写入与
+  `--rejudge-anchors` 共用同一契约。提示词只写通用原则，行为回归用合成中性数据。
+- recall 命中：隐式自我锚点只匹配 `role='self_ref'` 的自指别名（任意语种）；泛化标签与身份名只精确解析，
   `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse）直带最多 3 条，其余候选
   按排序取前 20 送 `anchor_relevance` 判定，超时/失败 `relevance_degraded=True` 并回退排序，结果缓存
   LRU 128 / TTL 600s。
@@ -81,7 +88,7 @@
 ## v3 建边
 
 - 候选：每个神经元与其它神经元的向量近邻；分数仅用于排序，**写入权重用原始余弦**，
-  门槛读取 `retrieval.network.minSynapseWeight`（默认 0.62）；同分时用稀疏码 Jaccard 排序（`sparse_floor` 默认 0）。
+  门槛读取 `retrieval.network.minSynapseWeight`（按模型标定/配置）；同分时用稀疏码 Jaccard 排序（`sparse_floor` 默认 0）。
 - LLM 复核：每次构建最多复核 `memory.neuron.llmPairs` 对，**未复核候选不落库**；
   全量回填时曾用「高置信自动接受」临时策略，已按用户要求回滚，不得恢复为默认。
 - 桥接：每个非主连通分量补 1 条 `kind='bridge'` 边（权重=最高余弦，绕过写入门槛），
@@ -124,11 +131,12 @@
 | `memory_network_rollback.py` | 从备份整库恢复（先 DELETE 再导入） |
 | `memory_centroids.py` | 用现役嵌入模型重算质心（`VACUUM INTO` 备份，`--dry-run`） |
 | `memory_brain_eval.py` | 拓扑评估（孤立率、分量、直径、检索延迟） |
-| `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、历史 `我`/`用户` 合并、晋升与向量回填（自动备份，`--dry-run`） |
+| `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、晋升与向量回填（自动备份，`--dry-run`） |
+| `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
 
 跑脚本必须显式注入 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`；否则会回退到
-MiniLM 384，产生新的混维数据。
+嵌入模型维度不一致时产生新的混维数据。
 
 ## 生产基线（2026-11-12）
 

@@ -13,7 +13,7 @@ final class RSSQualityTests: XCTestCase {
         XCTAssertEqual(cfg.quality.maxChars, 12000)
         XCTAssertEqual(cfg.quality.timeout, 180)
         XCTAssertEqual(cfg.quality.batchSize, 20)
-        XCTAssertEqual(cfg.quality.maxItems, 100)
+        XCTAssertEqual(cfg.quality.maxItems, 0)
         XCTAssertEqual(cfg.quality.onError, "keep")
     }
 

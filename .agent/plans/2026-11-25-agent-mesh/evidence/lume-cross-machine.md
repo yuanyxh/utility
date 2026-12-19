@@ -6,7 +6,7 @@
 真实 agent (claude -p, 宿主)
    └─ MCP http://127.0.0.1:9101/mcp → 宿主全量网关 gw-host (9101)
         ├─ peer gw-vm  http://192.168.64.14:19001  (Bearer e2e-token)
-        └─ peer gw-yuanyxhdeMacBook-Pro http://127.0.0.1:9004 (工作区网关)
+        └─ peer gw-demo-userdeMacBook-Pro http://127.0.0.1:9004 (工作区网关)
 ```
 
 - VM `utility-env`（macOS 26.4，IP 192.168.64.14）内运行新版 `services/mesh` 源码，venv 3.12.16
@@ -24,7 +24,7 @@
 服务列表（9101 聚合本机 + 两个 peer）：
 
 ```json
-[('vm-agent','gw-vm'), ('ws-l3','gw-yuanyxhdeMacBook-Pro')]
+[('vm-agent','gw-vm'), ('ws-l3','gw-demo-userdeMacBook-Pro')]
 ```
 
 | 动作 | 工具返回 | 落点证据 |

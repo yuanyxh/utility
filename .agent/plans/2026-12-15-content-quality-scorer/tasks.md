@@ -4,11 +4,11 @@
 
 **文件**
 
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/__init__.py`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/types.py`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/config.py`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/core/config.py:42-83`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/tests/test_quality_config.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/__init__.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/types.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/config.py`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/core/config.py:42-83`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/tests/test_quality_config.py`
 
 **接口**
 
@@ -48,10 +48,10 @@
 
 **文件**
 
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/engines.py`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/prompts/zh-Hans/quality_score.md`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/prompts/en/quality_score.md`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/tests/test_quality_engines.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/engines.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/prompts/zh-Hans/quality_score.md`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/prompts/en/quality_score.md`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/tests/test_quality_engines.py`
 
 **接口**
 
@@ -85,9 +85,9 @@
 
 **文件**
 
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/store.py`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/quality/service.py`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/tests/test_quality_service.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/store.py`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/quality/service.py`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/tests/test_quality_service.py`
 
 **接口**
 
@@ -124,9 +124,9 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/mcp/server_rest.py:8-86`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/src/agent_gateway/services/mcp/server.py:248-257`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/tests/test_quality_rest.py`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/mcp/server_rest.py:8-86`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/src/agent_gateway/services/mcp/server.py:248-257`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/tests/test_quality_rest.py`
 
 **接口**
 
@@ -161,11 +161,11 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/contracts/env.json`（由导出命令生成，不手改）
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/README.md`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/README.zh.md`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/CLAUDE.md`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/agent-gateway/tests/test_contracts.py`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/contracts/env.json`（由导出命令生成，不手改）
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/README.md`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/README.zh.md`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/CLAUDE.md`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/agent-gateway/tests/test_contracts.py`
 
 **接口**
 
@@ -196,10 +196,10 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/MCP/MCPClient.swift:22-115,117-182`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Core/ConfigTypes.swift:704-741`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Resources/default-config.yaml:365-387`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/utility/Tests/UtilityTests/RSSQualityTests.swift`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/MCP/MCPClient.swift:22-115,117-182`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Core/ConfigTypes.swift:704-741`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Resources/default-config.yaml:365-387`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/utility/Tests/UtilityTests/RSSQualityTests.swift`
 
 **接口**
 
@@ -237,10 +237,10 @@
 
 **文件**
 
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Resources/prompts/rss_meta.zh-Hans.md`
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Resources/prompts/rss_meta.en.md`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Resources/zh-Hans.json`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/Resources/en.json`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Resources/prompts/rss_meta.zh-Hans.md`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Resources/prompts/rss_meta.en.md`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Resources/zh-Hans.json`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/Resources/en.json`
 - 生成：`L10nKeys.swift` 由 `python3 scripts/gen-l10n.py` 生成，不手改
 
 **接口**
@@ -271,8 +271,8 @@
 
 **文件**
 
-- 新建：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/RSS/RSSQualitySelection.swift`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/utility/Tests/UtilityTests/RSSQualitySelectionTests.swift`
+- 新建：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/RSS/RSSQualitySelection.swift`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/utility/Tests/UtilityTests/RSSQualitySelectionTests.swift`
 
 **接口**
 
@@ -305,8 +305,8 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/Sources/RSS/RSSDigestService.swift:4-13,48-145,172-207,210-271,362-412,589-634,675-727,882-890`
-- 测试：`/Users/yuanyxh/Documents/selfdata/projects/utility/Tests/UtilityTests/RSSQualitySelectionTests.swift`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/Sources/RSS/RSSDigestService.swift:4-13,48-145,172-207,210-271,362-412,589-634,675-727,882-890`
+- 测试：`/Users/<user>/Documents/demo-workspace/projects/utility/Tests/UtilityTests/RSSQualitySelectionTests.swift`
 
 **接口**
 
@@ -344,8 +344,8 @@
 
 **文件**
 
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/.claude/docs/architecture/rss.md`
-- 修改：`/Users/yuanyxh/Documents/selfdata/projects/utility/README.md`、`AGENTS.md`（若配置说明需同步）
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/.claude/docs/architecture/rss.md`
+- 修改：`/Users/<user>/Documents/demo-workspace/projects/utility/README.md`、`AGENTS.md`（若配置说明需同步）
 - 核对：`agent-gateway/src/agent_gateway/prompts/{zh-Hans,en}/quality_score.md` 与打包副本 `utility/Sources/Gateway/prompts/{zh-Hans,en}/quality_score.md`
 
 **接口**
@@ -361,8 +361,8 @@
 
 **验证**
 
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway && PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -t . && ruff format --check src tests scripts && ruff check src tests scripts`
-- 命令：`cd /Users/yuanyxh/Documents/selfdata/projects/utility && swift build && bash scripts/run-tests.sh`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway && PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -t . && ruff format --check src tests scripts && ruff check src tests scripts`
+- 命令：`cd /Users/<user>/Documents/demo-workspace/projects/utility && swift build && bash scripts/run-tests.sh`
 - 端到端：隔离 `HOME` + 临时配置（`rss.daily.quality.mode: replace`、临时 `outputDir`）运行 dry-run；再用真实运行中的 gateway curl `POST /api/quality/score_batch` 样例断言 `trace_id/score/ok`，L3 真实日报由用户开启 replace 后验证
 - 期望：上述命令全部退出 0；dry-run 不写归档；REST 样例返回评分字段
 

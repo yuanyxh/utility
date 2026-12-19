@@ -2,12 +2,12 @@
 
 ## 目标
 
-把 `notes/Review/2026-11-10/` 的 P3 代码项落到两个仓的工作区，补齐上期计划的未勾检查点。不打包、不提交、不推送；基座初始化只做 `tms-app` 与 `yjzt-wms-app`。
+把 `notes/Review/2026-11-10/` 的 P3 代码项落到两个仓的工作区，补齐上期计划的未勾检查点。不打包、不提交、不推送；基座初始化只做 `tms-app` 与 `sample-wms-app`。
 
 ## 范围与约束
 
 - 用户已排除：重新打包安装 1.2.7（`/Applications` 覆盖动作）。
-- 用户已限定：基座只处理 `tms-app`、`yjzt-wms-app`。
+- 用户已限定：基座只处理 `tms-app`、`sample-wms-app`。
 - 硬规则：禁止提交；代码内注释、日志、测试名用英文；不改检索排序阈值（`retrieval-no-fitted-thresholds`）。
 - 生产数据写入（RSS 472 条回填、记忆维度回填）只产出脚本与预览，实际执行需再次授权。
 - MCP server 重启需单独授权，计划内只记录为待执行。
@@ -86,9 +86,9 @@ Yams 对 `Double` 固定输出科学计数法（`3e-1`、`1.2e+2`），PyYAML �
 ## 验证
 
 ```bash
-cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway
+cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway
 .venv/bin/python -m pytest tests/ -q
-cd /Users/yuanyxh/Documents/selfdata/projects/utility
+cd /Users/<user>/Documents/demo-workspace/projects/utility
 swift build
 swift test
 python3 scripts/check-gateway-entries.py

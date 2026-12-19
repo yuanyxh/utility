@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-A macOS menu-bar tool with a built-in AI agent layer: clipboard history, translation, OCR capture, drag-and-drop staging, RSS digest, scheduled tasks, network monitor, terminal workspace, and a local AI capability layer backed by [agent-gateway](https://github.com/yuanyxh/agent-gateway).
+A macOS menu-bar tool with a built-in AI agent layer: clipboard history, translation, OCR capture, drag-and-drop staging, RSS digest, scheduled tasks, network monitor, terminal workspace, and a local AI capability layer backed by [agent-gateway](https://github.com/demo-user/agent-gateway).
 
 The app is written in Swift + AppKit. All model calls, the MCP memory service, project graph indexing and HTTP proxying live in the Python `agent-gateway` package, which this app launches as subprocesses.
 
@@ -13,7 +13,7 @@ Requirements: macOS 14+, Swift 5.9+ (Xcode Command Line Tools). The AI layer add
 From source:
 
 ```bash
-git clone https://github.com/yuanyxh/utility.git
+git clone https://github.com/demo-user/utility.git
 cd utility
 swift build -c release
 .build/release/utility &
@@ -116,7 +116,7 @@ tasks:
 
 ### Network monitor
 
-The menu bar shows upload/download throughput for active interfaces (`0.00M` when offline). Hold `Cmd` and drag to reposition it.
+The menu bar shows upload/download throughput for physical interfaces (`0.00B` when offline). Hold `Cmd` and drag to reposition it.
 
 ### Terminal workspace
 
@@ -176,22 +176,22 @@ Routing matches `body.model` against each provider's `models`; an exact match ro
 | `modelProxy.enabled` / `port` | `false` / `0` | start the proxy; `0` auto-picks a free port |
 | `modelProxy.toolOutputDedup` | `true` | collapse byte-identical tool results into a short note |
 | `modelProxy.outputFilter.enabled` | `true` | trim oversized shell output and minify JSON losslessly |
-| `modelProxy.outputFilter.maxBytes` | `12000` | only outputs above this size are trimmed |
+| `modelProxy.outputFilter.maxBytes` | `0` | only outputs above this size are trimmed (`0` = gateway default, lower than the former host default) |
 | `modelProxy.responseAnnotationEnabled` | `true` | append a short line summarizing rewrites to final replies |
-| `modelProxy.contextWarnTokens` | `300000` | suggest a new session above this context size (`0` disables) |
-| `modelProxy.classifierModel` | `deepseek-flash` | model for safety-classifier requests; empty keeps the requested model |
+| `modelProxy.contextWarnTokens` | `0` | suggest a new session above this context size (`0` disables) |
+| `modelProxy.classifierModel` | `""` | model for safety-classifier requests; required by Settings when the proxy is enabled (empty keeps the requested model) |
 | `modelProxy.clientAccel` | `enabled: true` | allowlist of clients for the safety-classifier request profile |
 | `modelProxy.clientText` | `replaceDefaults: false` | client-injected continuation/summary text and tags |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | restart policy |
 
-Safety-classifier requests from allowlisted clients (non-streaming, no tools, ≤2 messages) skip every content rewrite (rule injection, tool-output dedup/compaction, note stripping, response annotation) and are rerouted to `modelProxy.classifierModel` (default `deepseek-flash`; empty keeps the requested model) so strict verdict output stays intact.
+Safety-classifier requests from allowlisted clients (non-streaming, no tools, ≤2 messages) skip every content rewrite (rule injection, tool-output dedup/compaction, note stripping, response annotation) and are rerouted to `modelProxy.classifierModel` so strict verdict output stays intact. Set `classifierModel` when enabling the proxy (Settings enforces it; the proxy refuses to start when it is empty).
 
 ### MCP memory service
 
 The memory service exposes MCP tools over Streamable HTTP at `http://127.0.0.1:<port>`. Register it with an MCP client:
 
 ```bash
-claude mcp add --transport http mino-brain http://127.0.0.1:<port>
+claude mcp add --transport http demo-mcp http://127.0.0.1:<port>
 ```
 
 Memory is layered:
@@ -244,7 +244,7 @@ Key settings (the full list and defaults are in `Sources/Resources/default-confi
 | `mcp.hotRetentionDays` / `archiveDays` | `180` / `90` | hot retention and archive age |
 | `mcp.summaryEnabled` / `summaryHour` | `true` / `17` | daily summary schedule |
 | `mcp.synonyms` | `{}` | user-defined search synonym expansion |
-| `mcp.toolDefaults` | see template | default result caps per tool |
+| `mcp.toolDefaults` | `{}` | empty = gateway built-in caps |
 | `mcp.neuron.*` / `mcp.brain.*` | see template | associative network and memory brain switches |
 | `search.runtime.timeoutSeconds` / `parallel` | `25` / `false` | web search cascade limits |
 

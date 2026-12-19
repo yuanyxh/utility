@@ -81,12 +81,12 @@ flowchart TD
 | Python | 候选解释器 `--version` ≥ 3.12，返回实际路径与版本 |
 | tmux | 可执行文件存在；`terminal.enabled` 为 false 时只作可选项 |
 | Python 依赖 | venv 内 `site-packages/agent_gateway` 存在且未写 broken 标记 |
-| 嵌入模型 | fastembed 缓存目录下存在匹配目录，`models--Qdrant--all-MiniLM-L6-v2-onnx` 这类别名也算命中 |
-| 重排模型 | `RERANK_MODEL_DIR` 或 `~/.cache/utility/models/bge-reranker-base-int8` 下 `tokenizer.json` 与 `onnx/model_int8.onnx` 同时存在 |
+| 嵌入模型 | fastembed 缓存目录下存在含模型文件的 `models--*` 目录，显式模型按完整 leaf 名匹配 |
+| 重排模型 | `RERANK_MODEL_DIR` 或 `~/.cache/utility/models/reranker` 下 `tokenizer.json` 与 `onnx/model_int8.onnx` 同时存在；新目录缺失时回退 `models/` 下已有的合法模型目录 |
 
 安装顺序：Homebrew → `brew install python@3.12` → `brew install tmux` → gateway wheel/extras → 嵌入模型 → 重排模型。Homebrew 缺失时，安装页先展示官方脚本 URL 与完整命令，用户点「开始安装」后写临时 `.command` 并用 `open -a Terminal` 执行，app 不阻塞；其余步骤必须由用户确认后执行，每步输出 `[Setup]` 日志与退出码。Xcode 命令行工具是可选提示项，由 Homebrew 安装脚本自行处理。
 
-下载走 `SetupInstaller.downloadEnvironment`：`proxyEnabled=true` 或首启（`config.yaml` 不存在）时读系统代理并注入 `HTTP(S)_PROXY`，curl 与 fastembed 共用。重排模型下载后校验 SHA256（`tokenizer.json` 与 `onnx/model_int8.onnx` 各一个常量），不匹配即移走临时文件并标记失败。
+下载走 `SetupInstaller.downloadEnvironment`：`proxyEnabled=true` 或首启（`config.yaml` 不存在）时读系统代理并注入 `HTTP(S)_PROXY`，curl 与 fastembed 共用。重排模型来源与校验值从 `Sources/Resources/model-sources.json` 清单读取（`RERANK_MODEL_MANIFEST` 可覆盖），SHA256 不匹配即移走临时文件并标记失败。
 
 ## 依赖与缓存清单
 
@@ -116,7 +116,7 @@ SwiftPM 依赖编译进 app，不需要用户单独安装。
 
 | 模型 | 默认位置 | 来源 |
 |---|---|---|
-| 重排 `bge-reranker-base-int8` | `~/.cache/utility/models/<name>` | HuggingFace `Xenova/bge-reranker-base` |
+| 重排模型 | `~/.cache/utility/models/reranker`（`RERANK_MODEL_DIR` 优先） | `model-sources.json` 清单 |
 | 嵌入 | `~/.cache/utility/fastembed`，可用 `mcp.fastembedCacheDir` 覆盖 | fastembed 按模型解析，目录名可能是 `Qdrant/<name>-onnx` |
 
 模型缓存可删除重建；重排模型缺失只让 recall 退回融合排序，不影响启动。

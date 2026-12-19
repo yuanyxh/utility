@@ -85,17 +85,17 @@ public final class TaskScheduler {
         for task in configs {
             guard let expr = CronExpression(task.trigger) else { continue }
 
-            // Use "the first cron match point after today 00:00" as the catch-up baseline:
-            // - That point has not yet arrived (today's trigger window not reached) → do not catch up, leave it to scheduleNext to wait
-            // - That point has passed and it has not fired today → catch up immediately for today
-            // No longer uses lastFire as the baseline, to avoid catching up point by point from old historical points when lastFire is days ago
-            // (e.g. a task at 10:00 daily that fired the day before yesterday would immediately re-run yesterday's when the app opens today at 09:00).
-            guard let todayPoint = nextCronDate(after: calendar.startOfDay(for: now), expr: expr),
-                  todayPoint <= now
-            else { continue }
-
-            // Already fired today (lastFire is not earlier than today's cron point), do not catch up again
-            if let lastFire = stateDB.lastFire(for: task.name), lastFire >= todayPoint { continue }
+            var cursor =
+                calendar.date(
+                    byAdding: .minute, value: -1, to: calendar.startOfDay(for: now)
+                ) ?? calendar.startOfDay(for: now)
+            var latest: Date?
+            while let point = nextCronDate(after: cursor, expr: expr), point <= now {
+                latest = point
+                cursor = point
+            }
+            guard let latest else { continue }
+            if let lastFire = stateDB.lastFire(for: task.name), lastFire >= latest { continue }
 
             fireTask(task)
             stateDB.setLastFire(now, for: task.name)
@@ -150,14 +150,18 @@ public final class TaskScheduler {
             if !result.success {
                 let reason = result.error.isEmpty ? "exit code != 0" : result.error
                 debugLog("[Task] \(task.name) failed:\(String(reason.prefix(2000)))")
-                EventBus.shared.publish(AppEvent.notify, payload: NotificationPayload(
-                    title: L10n.Notify.taskFailed(name: task.name), body: String(reason.prefix(200)),
-                ))
+                EventBus.shared.publish(
+                    AppEvent.notify,
+                    payload: NotificationPayload(
+                        title: L10n.Notify.taskFailed(name: task.name), body: String(reason.prefix(200)),
+                    ))
             } else {
                 debugLog("[Task] \(task.name) completed.")
-                EventBus.shared.publish(AppEvent.notify, payload: NotificationPayload(
-                    title: L10n.Notify.taskCompleted(name: task.name), body: "",
-                ))
+                EventBus.shared.publish(
+                    AppEvent.notify,
+                    payload: NotificationPayload(
+                        title: L10n.Notify.taskCompleted(name: task.name), body: "",
+                    ))
             }
         }
     }
@@ -192,21 +196,26 @@ public final class TaskScheduler {
         let days: Set<Int>
         let months: Set<Int>
         let weekdays: Set<Int>
+        let dayWildcard: Bool
+        let weekdayWildcard: Bool
 
         init?(_ expr: String) {
             let parts = expr.split(separator: " ").map(String.init)
             guard parts.count == 5 else { return nil }
             guard let m = parseField(parts[0], min: 0, max: 59),
-                  let h = parseField(parts[1], min: 0, max: 23),
-                  let d = parseField(parts[2], min: 1, max: 31),
-                  let mo = parseField(parts[3], min: 1, max: 12),
-                  let w = parseField(parts[4], min: 0, max: 6)
+                let h = parseField(parts[1], min: 0, max: 23),
+                let d = parseField(parts[2], min: 1, max: 31),
+                let mo = parseField(parts[3], min: 1, max: 12),
+                let w = parseField(parts[4], min: 0, max: 6)
             else { return nil }
             minutes = m
             hours = h
             days = d
             months = mo
             weekdays = w
+            // Leading '*' counts as wildcard for day/weekday OR vs AND selection.
+            dayWildcard = parts[2].hasPrefix("*")
+            weekdayWildcard = parts[4].hasPrefix("*")
         }
     }
 
@@ -215,19 +224,26 @@ public final class TaskScheduler {
         var comps = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         comps.second = 0
         guard var current = calendar.date(from: comps) else { return nil }
-        current = current.addingTimeInterval(60) // Start searching from the next minute
+        current = current.addingTimeInterval(60)  // Start searching from the next minute
 
         // Search at most 366 days
-        for _ in 0 ..< 527_040 {
+        for _ in 0..<527_040 {
             let c = calendar.dateComponents([.minute, .hour, .day, .month, .weekday], from: current)
             guard let min = c.minute, let hr = c.hour, let day = c.day,
-                  let mon = c.month, let wd = c.weekday
+                let mon = c.month, let wd = c.weekday
             else { break }
             let cronWD = wd - 1
 
+            let dayMatches = expr.days.contains(day)
+            let weekdayMatches = expr.weekdays.contains(cronWD)
+            let calendarDayMatches: Bool
+            if expr.dayWildcard || expr.weekdayWildcard {
+                calendarDayMatches = dayMatches && weekdayMatches
+            } else {
+                calendarDayMatches = dayMatches || weekdayMatches
+            }
             if expr.minutes.contains(min), expr.hours.contains(hr),
-               expr.days.contains(day), expr.months.contains(mon),
-               expr.weekdays.contains(cronWD)
+                expr.months.contains(mon), calendarDayMatches
             {
                 return current
             }
@@ -240,15 +256,22 @@ public final class TaskScheduler {
 // MARK: - Field parser
 
 private func parseField(_ s: String, min: Int, max: Int) -> Set<Int>? {
-    if s == "*" { return Set(min ... max) }
+    if s == "*" { return Set(min...max) }
     var result = Set<Int>()
     for part in s.split(separator: ",") {
         let p = String(part)
         if p.contains("/") {
             let sp = p.split(separator: "/")
             guard sp.count == 2, let step = Int(sp[1]), step > 0 else { return nil }
-            let range =
-                sp[0] == "*" ? min ... max : (parseRange(String(sp[0]), min: min, max: max) ?? min ... max)
+            let range: ClosedRange<Int>
+            if sp[0] == "*" {
+                range = min...max
+            } else if let start = Int(sp[0]), start >= min, start <= max {
+                range = start...max
+            } else {
+                guard let parsed = parseRange(String(sp[0]), min: min, max: max) else { return nil }
+                range = parsed
+            }
             for i in stride(from: range.lowerBound, through: range.upperBound, by: step) {
                 result.insert(i)
             }
@@ -266,7 +289,7 @@ private func parseField(_ s: String, min: Int, max: Int) -> Set<Int>? {
 private func parseRange(_ s: String, min: Int, max: Int) -> ClosedRange<Int>? {
     let sp = s.split(separator: "-")
     guard sp.count == 2, let lo = Int(sp[0]), let hi = Int(sp[1]),
-          lo >= min, hi <= max, lo <= hi
+        lo >= min, hi <= max, lo <= hi
     else { return nil }
-    return lo ... hi
+    return lo...hi
 }

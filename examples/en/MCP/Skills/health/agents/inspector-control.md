@@ -34,7 +34,8 @@ MCP configuration, STANDARD+:
 - If `~/.claude/projects/.../tool-results/*` denials show breakage, output a `python3` one-liner that appends the narrowest missing path
 
 Model name validation, ALL tiers:
-- Check settings.local.json for `model` fields. Valid model IDs follow the pattern `claude-*` (e.g., `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). Any non-`claude-*` model ID (e.g., a provider-specific alias or outdated name) is [!] -- a wrong model name silently wastes the entire session with no output.
+<!-- overfit-allow: example ids for client-specific field -->
+- Check settings.local.json for `model` fields. Valid model IDs follow the pattern `claude-*` (e.g., `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`). Any non-`claude-*` model ID (e.g., a provider-specific alias or outdated name) is [!] -- a wrong model name silently wastes the entire session with no output. <!-- overfit-allow: model-id-pattern-example -->
 - If a model name looks like a third-party alias or contains unusual characters, flag it for manual verification.
 
 Prompt cache hygiene, ALL tiers:

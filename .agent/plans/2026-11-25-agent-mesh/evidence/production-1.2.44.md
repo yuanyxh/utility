@@ -5,7 +5,7 @@
 ## 环境
 
 - `/Applications/Utility.app` 1.2.44，进程 pid 80229，22:48 启动
-- 网关 9001（`gw-yuanyxhdeMacBook-Pro`），`agent-gateway.yaml` 无 mesh 段
+- 网关 9001（`gw-demo-userdeMacBook-Pro`），`agent-gateway.yaml` 无 mesh 段
 - 生产 `~/.config/utility/config.yaml:345` 设 `workspace.agentCli: /opt/homebrew/bin/claude`
 - 默认模板 `default-config.yaml:391` 仍为空字符串
 

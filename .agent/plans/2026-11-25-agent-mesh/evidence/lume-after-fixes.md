@@ -6,7 +6,7 @@
 真实 agent (claude -p, 宿主)
   └─ MCP http://127.0.0.1:9101/mcp → gw-host (9101, 修复版)
        ├─ peer gw-vm  http://192.168.64.14:19001 (Bearer e2e-token, 修复版)
-       └─ peer gw-yuanyxhdeMacBook-Pro http://127.0.0.1:9002 (隔离 HOME 的修复版 utility)
+       └─ peer gw-demo-userdeMacBook-Pro http://127.0.0.1:9002 (隔离 HOME 的修复版 utility)
 ```
 
 ## 修复项实测（VM 网关）

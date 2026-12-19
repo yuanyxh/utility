@@ -181,8 +181,8 @@ enum AgentRunner {
 
         // Set environment for the agent
         var env = ProcessInfo.processInfo.environment
-        if let port = ConfigManager.shared.config.mcp?.port {
-            env["MCP_PORT"] = String(port)
+        if ConfigManager.shared.config.mcp != nil {
+            env["MCP_PORT"] = String(MCPProcessManager.shared.currentPort)
         }
         // `CLAUDE_CODE_EXTRA_TOOLS` is inspired from `claude_code_extra_tools` from Claude Code
         // This lets any CLI agent discover project tools automatically

@@ -9,7 +9,7 @@
   - ⚠️ **嵌套段必须用嵌套 struct 承接**：模板写 `mcp.neuron:` 而 struct 用平铺属性时，整块键静默失效；2026-11-11 实测 10 个 neuron 键从未生效，保存时嵌套块还会被丢弃。`readConfigOrDefault` 解码失败会回退到内置模板，进一步掩盖问题。新增段后补一条「值与默认值不同」的解码测试，默认值相等测不出来。
   - `modelProxy.clientAccel` / `clientText` 支持 `replaceDefaults`：为 true 时不再合并 Python 内置的客户端匹配/注入文本表，仅使用配置列表；默认 false 保持增量合并。
 - `modelProxy.clientAccel` / `clientText` 段例外：解码走 `ConfigTypes.decodeAny`（用 `Decoder.container(keyedBy: AnyKey.self)` 另开任意键名容器），每个键**同时登记 camelCase 与 snake_case 两种拼写**（修复上述历史失效且不破坏既有配置）
-- `modelProxy.classifierModel` 通过 `MODEL_PROXY_CLASSIFIER_MODEL` 注入（Swift 总是注入，空串表示不覆盖分类器请求模型），默认值 `deepseek-flash` 只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
+- `modelProxy.classifierModel` 通过 `MODEL_PROXY_CLASSIFIER_MODEL` 注入（Swift 总是注入，空串表示不覆盖分类器请求模型），默认值空串只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
     - ⚠️ 不要用 `K(stringValue:)` 去试探键名：合成 CodingKeys 的 `init?(stringValue:)` 只认 case 名，传 snake_case 恒返回 nil，回退分支会变成死代码（实测过）
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
 

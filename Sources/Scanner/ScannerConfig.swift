@@ -14,6 +14,8 @@ final class ScannerConfig {
     let resolvedIncludes: [String]
     /// `excludes` defaults to build/cache dirs.
     let resolvedExcludes: [String]
+    private let includeRegexes: [NSRegularExpression]
+    private let excludeRegexes: [NSRegularExpression]
 
     init(projectPath: String) {
         self.projectPath = projectPath
@@ -38,34 +40,33 @@ final class ScannerConfig {
             config.excludes ?? [
                 ".build/**", "build/**", "dist/**", "DerivedData/**",
                 "node_modules/**", "coverage/**", "__pycache__/**",
-                "Utility.app/**", ".git/**", ".agent-gateway/**", ".utility/**",
+                "**/*.app/**", ".git/**", ".agent-gateway/**", ".utility/**",
                 "Pods/**", ".venv/**",
             ]
+        includeRegexes = resolvedIncludes.compactMap {
+            try? NSRegularExpression(pattern: Self.globToRegex($0))
+        }
+        excludeRegexes = resolvedExcludes.compactMap {
+            try? NSRegularExpression(pattern: Self.globToRegex($0))
+        }
     }
 
     /// Directory names pruned before traversal. Only VCS metadata is pruned;
     /// build outputs are excluded at file level by `resolvedExcludes` so the
-    /// file tree can still show them. Indexing `Utility.app` once added
-    /// 120 files / 5996 symbols (75% of the DB), hence its exclude entry.
+    /// file tree can still show them.
     static let skippedDirNames: Set<String> = PathRules.skippedDirNames
 
     /// Returns true if a file with the given relative path should be processed.
     func shouldInclude(_ path: String) -> Bool {
         if containsSkippedDir(path) { return false }
-        for excl in resolvedExcludes {
-            if matchGlob(path, pattern: excl) { return false }
-        }
-        for incl in resolvedIncludes {
-            if matchGlob(path, pattern: incl) { return true }
-        }
-        return false
+        if excludeRegexes.contains(where: { matches($0, path) }) { return false }
+        return includeRegexes.contains(where: { matches($0, path) })
     }
 
     /// True when any path segment hits the skip list.
     ///
     /// File events carry only their own path (`isDir` false); without checking
-    /// ancestor directories, `Utility.app/x.py` would bypass the directory-level
-    /// skip check.
+    /// ancestor directories, nested files would bypass the directory-level skip.
     private func containsSkippedDir(_ path: String) -> Bool {
         PathRules.containsSkippedDir(path)
     }
@@ -75,18 +76,35 @@ final class ScannerConfig {
         PathRules.shouldSkip(name: name)
     }
 
-    private func matchGlob(_ path: String, pattern: String) -> Bool {
-        // **/*.swift → suffix .swift
-        if pattern.hasPrefix("**/*") {
-            let ext = String(pattern.dropFirst(4))
-            return path.hasSuffix(ext)
+    private func matches(_ regex: NSRegularExpression, _ path: String) -> Bool {
+        regex.firstMatch(in: path, range: NSRange(path.startIndex..., in: path)) != nil
+    }
+
+    private static func globToRegex(_ pattern: String) -> String {
+        var out = "^"
+        let chars = Array(pattern)
+        var index = 0
+        while index < chars.count {
+            let char = chars[index]
+            if char == "*" {
+                if index + 1 < chars.count, chars[index + 1] == "*" {
+                    index += 2
+                    if index < chars.count, chars[index] == "/" {
+                        out += "(?:.*/)?"
+                        index += 1
+                    } else {
+                        out += ".*"
+                    }
+                    continue
+                }
+                out += "[^/]*"
+            } else if char == "?" {
+                out += "[^/]"
+            } else {
+                out += NSRegularExpression.escapedPattern(for: String(char))
+            }
+            index += 1
         }
-        // .build/** → prefix .build/
-        if pattern.hasSuffix("/**") {
-            let prefix = String(pattern.dropLast(3))
-            return path == prefix || path.hasPrefix(prefix + "/")
-        }
-        // exact match
-        return path == pattern
+        return out + "$"
     }
 }

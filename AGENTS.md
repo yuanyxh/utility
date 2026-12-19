@@ -37,6 +37,8 @@
 11. **用户修正优先**：记忆内容不得覆盖用户后续修正；冲突时立即停止并确认。
 12. **阶段自检**：阶段完成不重复执行；阶段失败先排查原因再重试，禁止无排查直接重试。
 <!-- core:end -->
+- **禁过拟合**：禁止样本固化、词表硬编码、单例建模、浅层抽象、一刀切截断与环境假设；改动必须通过 `python3 scripts/check-overfitting.py`（规则 `.claude/rules/overfitting.md`）。
+- **完成汇报**：禁止空泛「遗留项与风险」清单；只写事实结果与真实未解决问题，需要用户操作的单独列「待你确认」，规则见 `.claude/rules/completion-report.md`。
 - **配置同步**：新增或修改配置键必须同步可视化设置（`SettingsCatalog` + 对应视图 + i18n）与文档契约（默认模板、`README` 双语、`.claude/CLAUDE.md`、`AGENTS.md`、`config.md`），并跑 `scripts/run-tests.sh` 与 `scripts/e2e-settings.sh`。
 
 ## 加载策略

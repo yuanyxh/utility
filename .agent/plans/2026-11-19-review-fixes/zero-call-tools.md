@@ -11,7 +11,7 @@
 | memory_expand | 已有 memory id 时沿神经元图快速跳转；纯内存遍历，不查 SQL、不嵌入、不调 LLM | memory_graph（走边取完整关系） | 保留观察 |
 | memory_graph | 围绕单个 memory id 取版本链、episode 组、矛盾、来源链、突触与联想路径 | memory_expand（低开销跳转）、memory_get（单条正文） | 保留观察 |
 | token_analysis | 分析当前会话上下文 token 构成（messages/记忆文件/MCP 工具/skills/工具输出），定位可压缩项 | 内置 `/context`；直接读会话 jsonl | 保留观察 |
-| user_output_style | 用户输出风格偏好 skill，2026-11-03 建于 `~/.claude`，非 mino-brain 注册工具 | 无（当前未注册） | 下线候选 |
+| user_output_style | 用户输出风格偏好 skill，2026-11-03 建于 `~/.claude`，非 demo-mcp 注册工具 | 无（当前未注册） | 下线候选 |
 | notice | 快照中登记的通知类工具，当前注册清单无同名工具，源码与已装包均无定义 | 无（当前未注册） | 下线候选 |
 | proj_mem | 用户说提交/总结/记录时，把会话洞察、架构决策与编码规范写入项目持久化文件 | remember/remember_batch（写共享记忆）；直接写 `.agent/` 文档 | 保留观察 |
 | proj_init | 进入新项目时初始化上下文：读项目文档、判定技术栈、生成规则目录、查历史记忆 | project_notes、project_lookup；直接读 CLAUDE.md/AGENTS.md | 合并 |
@@ -25,7 +25,7 @@
 ## 与 06 报告的差异
 
 - 06 报告基数 30 = 固定 schema 15 + 技能注册 13 + 快照残留 2（`user_output_style`、`notice`）。当前实际注册为 15 + 13 = 28。
-- `user_output_style` 是用户级 skill 的历史产物（见 `notes/Extracts/方法论与经验/用户输出风格偏好与_user_output_style_skill.md`），不属 mino-brain；`notice` 在 gateway 源码、已装 wheel、`notes/MCP/Skills` 中均无定义。
+- `user_output_style` 是用户级 skill 的历史产物（见 `notes/Extracts/方法论与经验/用户输出风格偏好与_user_output_style_skill.md`），不属 demo-mcp；`notice` 在 gateway 源码、已装 wheel、`notes/MCP/Skills` 中均无定义。
 - 按当前注册，真实零调用为 11 项；本表为对齐 06 报告保留 13 行，其中 2 项已标注未注册。两项建议下线候选，但本次不删注册。
 - `graph-eval` 实例的 6 项零调用属独立实例，不纳入本清单。
 - 建议不改注册清单：零调用不等于下线，06 报告的落点是评估懒加载，而非删工具。

@@ -41,7 +41,7 @@ enum AppPaths {
         return dir
     }()
 
-    /// ~/.cache/utility/models/bge-reranker-base-int8；RERANK_MODEL_DIR 覆盖。
+    /// ~/.cache/utility/models/reranker；RERANK_MODEL_DIR 覆盖，旧目录布局作回退。
     static var rerankerModelDir: URL {
         let override = (ProcessInfo.processInfo.environment["RERANK_MODEL_DIR"] ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,7 +51,22 @@ enum AppPaths {
                 isDirectory: true,
             )
         }
-        return cacheDir.appendingPathComponent("models/bge-reranker-base-int8", isDirectory: true)
+        let preferred = cacheDir.appendingPathComponent("models/reranker", isDirectory: true)
+        if hasRerankerModel(preferred) { return preferred }
+        let models = cacheDir.appendingPathComponent("models", isDirectory: true)
+        let entries =
+            ((try? FileManager.default.contentsOfDirectory(
+                at: models, includingPropertiesForKeys: [.isDirectoryKey],
+            )) ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for entry in entries where hasRerankerModel(entry) { return entry }
+        return preferred
+    }
+
+    static func hasRerankerModel(_ directory: URL) -> Bool {
+        let tokenizer = directory.appendingPathComponent("tokenizer.json")
+        let model = directory.appendingPathComponent("onnx/model_int8.onnx")
+        return FileManager.default.fileExists(atPath: tokenizer.path)
+            && FileManager.default.fileExists(atPath: model.path)
     }
 
     /// ~/.cache/utility/debug.log

@@ -13,12 +13,24 @@ public enum TaskExecutor {
 
         do {
             try pc.task.run()
+            let outBox = OutputBox()
+            let errBox = OutputBox()
+            let group = DispatchGroup()
+            group.enter()
+            DispatchQueue.global(qos: .utility).async {
+                outBox.set(pc.outputPipe.fileHandleForReading.readDataToEndOfFile())
+                group.leave()
+            }
+            group.enter()
+            DispatchQueue.global(qos: .utility).async {
+                errBox.set(pc.errorPipe.fileHandleForReading.readDataToEndOfFile())
+                group.leave()
+            }
             pc.task.waitUntilExit()
+            group.wait()
 
-            let outData = pc.outputPipe.fileHandleForReading.readDataToEndOfFile()
-            let errData = pc.errorPipe.fileHandleForReading.readDataToEndOfFile()
-            let output = String(data: outData, encoding: .utf8) ?? ""
-            let error = String(data: errData, encoding: .utf8) ?? ""
+            let output = String(data: outBox.get(), encoding: .utf8) ?? ""
+            let error = String(data: errBox.get(), encoding: .utf8) ?? ""
 
             return Result(success: pc.task.terminationStatus == 0, output: output, error: error)
         } catch {
@@ -104,5 +116,22 @@ public enum TaskExecutor {
         }
 
         return pc.task
+    }
+}
+
+private final class OutputBox {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func set(_ value: Data) {
+        lock.lock()
+        data = value
+        lock.unlock()
+    }
+
+    func get() -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        return data
     }
 }

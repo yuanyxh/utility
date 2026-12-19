@@ -3,7 +3,7 @@
 审查 06 报出 8 个七天零调用工具。本期核实源码与运行中服务的工具清单不一致，结论按源码口径给出。
 
 - 源码 `build_tools()` 15 个内置工具；运行中 `tools/list` 28 个 = 15 内置 + 13 用户技能。
-- 13 个技能由 `server_skills.scan_skills()` 扫描 `~/Documents/selfdata/notes/MCP/Skills` 生成，名字来自各 SKILL.md frontmatter，与内置工具无源码交集。
+- 13 个技能由 `server_skills.scan_skills()` 扫描 `~/Documents/<data>/notes/MCP/Skills` 生成，名字来自各 SKILL.md frontmatter，与内置工具无源码交集。
 - `proj_init`、`proj_mem`、`skill_creator`、`token_analysis` 在 `src/agent_gateway/` 检索为 0 命中，它们出现在 `tools/list` 中是因为技能目录里有同名技能，不是旧 wheel 残留（2026-11-16 部署后复核确认）。
 
 ## 结论

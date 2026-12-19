@@ -4,6 +4,7 @@ import Foundation
 enum RSSDigestError: LocalizedError {
     case fetchFailed(failed: Int, total: Int)
     case qualityUnavailable
+    case invalidDay(String)
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +12,8 @@ enum RSSDigestError: LocalizedError {
             "all \(total) feeds failed to fetch (\(failed) failed)"
         case .qualityUnavailable:
             "quality scoring unavailable; digest aborted"
+        case .invalidDay(let value):
+            "invalid digest date: \(value)"
         }
     }
 }
@@ -43,6 +46,7 @@ final class RSSDigestService {
         L10n.setup()
         let cfg = ConfigManager.shared.config.rss.daily
         let today = day ?? Self.dayString(Date())
+        guard Self.isValidDay(today) else { throw RSSDigestError.invalidDay(today) }
         let root = try outputRoot(cfg)
         let archive = RSSDigestRender.archivePath(root: root, day: today)
 
@@ -901,16 +905,22 @@ final class RSSDigestService {
             .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty && $0 != "unknown" } ?? ""
         let status = finalAttemptStatus(page)
-        if ["paywall", "login_shell", "blocked"].contains(code) || status == "paywall" {
+        let lowered = code.lowercased()
+        if lowered.contains("paywall") || lowered.contains("login") || lowered.contains("blocked")
+            || status == "paywall"
+        {
             return FetchFailure(errorCode: "paywall", detail: detail)
         }
-        if code == "truncated" || page.truncated == true || status == "truncated" {
+        if lowered.contains("truncat") || page.truncated == true || status == "truncated" {
             return FetchFailure(errorCode: "truncated", detail: detail)
         }
-        if ["too_short", "thin", "empty_content"].contains(code) || status == "thin"
-            || text.count < RSSBodyBudget.minBodyChars
+        if lowered.contains("short") || lowered.contains("thin") || lowered.contains("empty")
+            || status == "thin" || text.count < RSSBodyBudget.minBodyChars
         {
             return FetchFailure(errorCode: "too_short", detail: detail)
+        }
+        if !code.isEmpty {
+            return FetchFailure(errorCode: code, detail: detail)
         }
         return nil
     }
@@ -921,22 +931,24 @@ final class RSSDigestService {
 
     private static func failureText(_ failure: FetchFailure?) -> String {
         guard let failure else { return L10n.RSS.filterFetchFailed }
-        switch failure.errorCode {
-        case "http_404", "http_410", "unsupported_format":
-            return L10n.RSS.filterLinkGone
-        case "http_401", "http_403", "http_429", "login_shell", "blocked":
-            return L10n.RSS.filterBlocked
-        case "network_ssl", "network_error", "fetch_failed":
-            return L10n.RSS.filterNetwork
-        case "paywall":
-            return L10n.RSS.failurePaywall
-        case "too_short", "empty_content", "thin":
-            return L10n.RSS.failureTooShort
-        case "truncated":
-            return L10n.RSS.failureTruncated
-        default:
+        let code = failure.errorCode.lowercased()
+        if code.hasPrefix("http_") {
+            let status = Int(code.dropFirst(5)) ?? 0
+            if status == 404 || status == 410 { return L10n.RSS.filterLinkGone }
+            if status == 401 || status == 403 || status == 429 { return L10n.RSS.filterBlocked }
             return L10n.RSS.filterFetchFailed
         }
+        if code.contains("unsupported") { return L10n.RSS.filterLinkGone }
+        if code.contains("login") || code.contains("blocked") || code.contains("auth") {
+            return L10n.RSS.filterBlocked
+        }
+        if code.hasPrefix("network_") || code.contains("fetch") { return L10n.RSS.filterNetwork }
+        if code.contains("paywall") { return L10n.RSS.failurePaywall }
+        if code.contains("short") || code.contains("thin") || code.contains("empty") {
+            return L10n.RSS.failureTooShort
+        }
+        if code.contains("truncat") { return L10n.RSS.failureTruncated }
+        return L10n.RSS.filterFetchFailed
     }
 
     // MARK: - Helpers
@@ -1032,6 +1044,17 @@ final class RSSDigestService {
         } else {
             try FileManager.default.moveItem(at: tmp, to: archive)
         }
+    }
+
+    static func isValidDay(_ value: String) -> Bool {
+        guard value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else {
+            return false
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        return formatter.date(from: value) != nil
     }
 
     private static func dayString(_ date: Date) -> String {
@@ -1212,11 +1235,20 @@ final class RSSDigestService {
 /// Loads a bundled feature prompt and fills its `{name}` placeholders once.
 enum RSSPrompt {
     static func render(_ feature: String, _ variables: [String: String]) -> String? {
-        guard var text = raw(feature) else { return nil }
-        for (key, value) in variables {
-            text = text.replacingOccurrences(of: "{\(key)}", with: value)
+        guard let text = raw(feature),
+            let regex = try? NSRegularExpression(pattern: #"\{([A-Za-z_][A-Za-z0-9_]*)\}"#)
+        else { return raw(feature) }
+        let source = text as NSString
+        var result = ""
+        var cursor = 0
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            let literal = source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            let key = source.substring(with: match.range(at: 1))
+            result += literal + (variables[key] ?? source.substring(with: match.range))
+            cursor = match.range.location + match.range.length
         }
-        return text
+        result += source.substring(from: cursor)
+        return result
     }
 
     private static func raw(_ feature: String) -> String? {

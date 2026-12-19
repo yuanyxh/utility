@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-macOS 菜单栏工具，内置本地 AI Agent 能力层：剪贴板历史、翻译、OCR 取词、拖拽暂存、RSS 日报、定时任务、网速监控、终端工作区，以及由 [agent-gateway](https://github.com/yuanyxh/agent-gateway) 提供模型的本地 AI 能力。
+macOS 菜单栏工具，内置本地 AI Agent 能力层：剪贴板历史、翻译、OCR 取词、拖拽暂存、RSS 日报、定时任务、网速监控、终端工作区，以及由 [agent-gateway](https://github.com/demo-user/agent-gateway) 提供模型的本地 AI 能力。
 
 应用本身使用 Swift + AppKit 编写；所有模型调用、MCP 记忆服务、项目图索引与 HTTP 代理都由 Python 包 `agent-gateway` 提供，由应用以子进程方式启动。
 
@@ -13,7 +13,7 @@ macOS 菜单栏工具，内置本地 AI Agent 能力层：剪贴板历史、翻�
 从源码构建：
 
 ```bash
-git clone https://github.com/yuanyxh/utility.git
+git clone https://github.com/demo-user/utility.git
 cd utility
 swift build -c release
 .build/release/utility &
@@ -116,7 +116,7 @@ tasks:
 
 ### 网速监控
 
-菜单栏显示活动网卡的上传/下载速率（离线时为 `0.00M`）。按住 `Cmd` 拖动可调整位置。
+菜单栏显示物理网卡的上传/下载速率（离线时为 `0.00B`）。按住 `Cmd` 拖动可调整位置。
 
 ### 终端工作区
 
@@ -176,22 +176,22 @@ modelProxy:
 | `modelProxy.enabled` / `port` | `false` / `0` | 启动代理；`0` 自动选择空闲端口 |
 | `modelProxy.toolOutputDedup` | `true` | 把字节完全相同的工具结果折叠成短提示 |
 | `modelProxy.outputFilter.enabled` | `true` | 裁剪过长 shell 输出并无损压缩 JSON |
-| `modelProxy.outputFilter.maxBytes` | `12000` | 只有超过该大小的输出才裁剪 |
+| `modelProxy.outputFilter.maxBytes` | `0` | 只有超过该大小的输出才裁剪（`0` = 网关默认，低于旧宿主默认） |
 | `modelProxy.responseAnnotationEnabled` | `true` | 在最终回复末尾追加本轮改写摘要行 |
-| `modelProxy.contextWarnTokens` | `300000` | 超过该上下文大小时提示新开会话（`0` 关闭） |
-| `modelProxy.classifierModel` | `deepseek-flash` | 安全分类器请求使用的模型；留空保持请求原模型 |
+| `modelProxy.contextWarnTokens` | `0` | 超过该上下文大小时提示新开会话（`0` 关闭） |
+| `modelProxy.classifierModel` | `""` | 安全分类器请求使用的模型；启用代理时设置界面要求必填（留空保持请求原模型） |
 | `modelProxy.clientAccel` | `enabled: true` | 安全分类器请求 profile 的客户端白名单 |
 | `modelProxy.clientText` | `replaceDefaults: false` | 客户端注入的续写/摘要前缀与标签 |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | 进程重启策略 |
 
-白名单客户端的安全分类器请求（非流式、无 tools、≤2 条消息）会跳过全部内容改写（规则注入、工具输出去重/压缩、注记剥离、响应注记）并改路由到 `modelProxy.classifierModel`（默认 `deepseek-flash`；留空保持请求原模型），保证严格的裁决文本不被污染。
+白名单客户端的安全分类器请求（非流式、无 tools、≤2 条消息）会跳过全部内容改写（规则注入、工具输出去重/压缩、注记剥离、响应注记）并改路由到 `modelProxy.classifierModel`，保证严格的裁决文本不被污染。启用代理时必须配置该模型（设置界面强制校验，留空时代理拒绝启动）。
 
 ### MCP 记忆服务
 
 记忆服务通过 Streamable HTTP 在 `http://127.0.0.1:<端口>` 暴露 MCP 工具。接入 MCP 客户端：
 
 ```bash
-claude mcp add --transport http mino-brain http://127.0.0.1:<端口>
+claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 ```
 
 记忆分三层：
@@ -244,7 +244,7 @@ claude mcp add --transport http mino-brain http://127.0.0.1:<端口>
 | `mcp.hotRetentionDays` / `archiveDays` | `180` / `90` | 热层保留期与归档年龄 |
 | `mcp.summaryEnabled` / `summaryHour` | `true` / `17` | 每日总结计划 |
 | `mcp.synonyms` | `{}` | 用户自定义检索同义词扩展 |
-| `mcp.toolDefaults` | 见模板 | 各工具默认返回上限 |
+| `mcp.toolDefaults` | `{}` | 空表，内置默认由 gateway 提供 |
 | `mcp.neuron.*` / `mcp.brain.*` | 见模板 | 联想网络与记忆脑开关 |
 | `search.runtime.timeoutSeconds` / `parallel` | `25` / `false` | 网页搜索级联限制 |
 

@@ -364,6 +364,9 @@ final class SettingsModel: ObservableObject {
         }
 
         if let proxy = config.modelProxy {
+            if proxy.enabled {
+                required(L10n.Settings.fieldProxyClassifierModel, proxy.classifierModel)
+            }
             port(L10n.Settings.fieldModelProxyPort, proxy.port)
             nonNegative(L10n.Settings.fieldProxyMaxRestarts, proxy.maxRestarts)
             nonNegative(L10n.Settings.fieldProxyRestartDelay, proxy.restartDelayMs)

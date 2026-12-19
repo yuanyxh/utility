@@ -88,21 +88,23 @@ final class MCPProcessManager {
         // MCP path config (empty string = use the default path)
         if let mcp = mcpConfig {
             // Empty string = use the default path ~/.config/utility/data/qdrant/
-            let qdrantPath: String = if mcp.qdrantPath.isEmpty {
-                AppPaths.configDir
-                    .appendingPathComponent("data/qdrant").path
-            } else {
-                (mcp.qdrantPath as NSString).expandingTildeInPath
-            }
+            let qdrantPath: String =
+                if mcp.qdrantPath.isEmpty {
+                    AppPaths.configDir
+                        .appendingPathComponent("data/qdrant").path
+                } else {
+                    (mcp.qdrantPath as NSString).expandingTildeInPath
+                }
             overrides["QDRANT_PATH"] = qdrantPath
 
             // Empty string = use the default path ~/.cache/utility/fastembed/
-            let fastembedCachePath: String = if mcp.fastembedCacheDir.isEmpty {
-                FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent(".cache/utility/fastembed").path
-            } else {
-                (mcp.fastembedCacheDir as NSString).expandingTildeInPath
-            }
+            let fastembedCachePath: String =
+                if mcp.fastembedCacheDir.isEmpty {
+                    FileManager.default.homeDirectoryForCurrentUser
+                        .appendingPathComponent(".cache/utility/fastembed").path
+                } else {
+                    (mcp.fastembedCacheDir as NSString).expandingTildeInPath
+                }
             overrides["FASTEMBED_CACHE_PATH"] = fastembedCachePath
 
             // Empty string = use the built-in default model
@@ -142,8 +144,8 @@ final class MCPProcessManager {
     /// side falls back to built-in defaults).
     static func synonymsJSON(_ synonyms: [String: String]) -> String? {
         guard !synonyms.isEmpty,
-              let data = try? JSONEncoder().encode(synonyms),
-              let json = String(data: data, encoding: .utf8)
+            let data = try? JSONEncoder().encode(synonyms),
+            let json = String(data: data, encoding: .utf8)
         else {
             return nil
         }
@@ -159,8 +161,8 @@ final class MCPProcessManager {
     /// side falls back to built-in defaults).
     static func toolDefaultsJSON(_ defaults: [String: [String: Int]]) -> String? {
         guard !defaults.isEmpty,
-              let data = try? JSONEncoder().encode(defaults),
-              let json = String(data: data, encoding: .utf8)
+            let data = try? JSONEncoder().encode(defaults),
+            let json = String(data: data, encoding: .utf8)
         else {
             return nil
         }
@@ -281,7 +283,7 @@ final class MCPProcessManager {
                 self?.currentPort ?? PortProbe.Base.mcp
             },
             healthPath: "/health",
-            service: "mino-brain", // Validate the service field to avoid reusing another service on the same port
+            service: "demo-mcp",  // Validate the service field to avoid reusing another service on the same port
             readySignals: ["Application startup complete", "Uvicorn running on"],
             maxRestarts: maxRestarts,
             restartDelaySec: restartDelaySec,

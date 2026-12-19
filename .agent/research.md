@@ -34,7 +34,7 @@
 | 启动契约 | `CLAUDE.md` | 已存在且内容完整，**不覆盖**；仅追加基座索引 |
 | 项目规则 | `.claude/rules/*.md`（code-language、internal-task-registration、no-personal-path-fallbacks、verification-before-completion） | 采纳，保留原样；与种子 testing/engineering 规则互补 |
 | 技能 | 无 | 本次生成 `build` / `hunt` / `review` / `learn` / `upgrade` |
-| 记忆 | 外部 mino-brain MCP | 采纳为辅助；`.agent/` 文件保证无 MCP 时可恢复 |
+| 记忆 | 外部 demo-mcp MCP | 采纳为辅助；`.agent/` 文件保证无 MCP 时可恢复 |
 | 待生长 | UI 自动化入口、格式化工具、CI | 上下文未定，登记不生成 |
 
 ## 与种子默认值的差异

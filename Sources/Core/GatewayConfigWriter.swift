@@ -17,29 +17,37 @@ enum GatewayConfigWriter {
 
     static func write(_ config: AppConfig) throws {
         var root = existing()
-        root["llm"] = [
-            "apiKey": config.ai.apiKey,
-            "baseURL": config.ai.baseURL,
-            "model": config.ai.model,
-            "timeout": config.ai.llmTimeout,
-        ]
+        root["llm"] = merge(
+            root["llm"],
+            [
+                "apiKey": config.ai.apiKey,
+                "baseURL": config.ai.baseURL,
+                "model": config.ai.model,
+                "timeout": config.ai.llmTimeout,
+            ],
+        )
         root["language"] = config.general.language
-        root["logging"] = [
-            "maxSize": config.general.logMaxSize,
-            "backupCount": config.general.logBackupCount,
-        ]
-        root["server"] = server(config)
+        root["logging"] = merge(
+            root["logging"],
+            [
+                "maxSize": config.general.logMaxSize,
+                "backupCount": config.general.logBackupCount,
+            ],
+        )
+        root["server"] = serverPayload(
+            config, existing: root["server"] as? [String: Any]
+        )
         root["graph"] = graph(config.graph, existing: root["graph"] as? [String: Any])
         if let search = legacySearch() {
             root["search"] = search
         }
         if let mcp = config.mcp {
             root["memory"] = mergeMemory(mcp, existing: root["memory"] as? [String: Any])
-            root["notes"] = notes(mcp)
-            root["summary"] = [
-                "enabled": mcp.summaryEnabled,
-                "hour": mcp.summaryHour,
-            ]
+            root["notes"] = merge(root["notes"], notes(mcp))
+            root["summary"] = merge(
+                root["summary"],
+                ["enabled": mcp.summaryEnabled, "hour": mcp.summaryHour],
+            )
         }
         let data = try JSONSerialization.data(
             withJSONObject: root,
@@ -50,11 +58,12 @@ enum GatewayConfigWriter {
 
     private static func existing() -> [String: Any] {
         if let data = try? Data(contentsOf: fileURL),
-           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        {
             return obj
         }
         guard let text = try? String(contentsOf: fileURL, encoding: .utf8),
-              let loaded = try? Yams.load(yaml: text) as? [String: Any]
+            let loaded = try? Yams.load(yaml: text) as? [String: Any]
         else { return [:] }
         return loaded
     }
@@ -62,37 +71,46 @@ enum GatewayConfigWriter {
     /// `search` is still owned by the host config; the native schema has no Swift model for it.
     private static func legacySearch() -> Any? {
         guard let text = try? String(contentsOf: AppPaths.configFile, encoding: .utf8),
-              let root = try? Yams.load(yaml: text) as? [String: Any]
+            let root = try? Yams.load(yaml: text) as? [String: Any]
         else { return nil }
         return root["search"]
     }
 
-    private static func server(_ config: AppConfig) -> [String: Any] {
-        var server: [String: Any] = [:]
+    static func serverPayload(
+        _ config: AppConfig, existing: [String: Any]? = nil
+    ) -> [String: Any] {
+        var server = existing ?? [:]
         let mcp = config.mcp
-        server["mcp"] = [
-            "enabled": mcp?.enabled ?? false,
-            "port": mcp?.port ?? 0,
-            "synonyms": mcp?.synonyms ?? [:],
-            "toolDefaults": mcp?.toolDefaults ?? [:],
-        ]
+        var mcpPayload = merge(
+            existing?["mcp"],
+            [
+                "enabled": mcp?.enabled ?? false,
+                "port": mcp?.port ?? 0,
+            ],
+        )
+        mcpPayload["synonyms"] = mcp?.synonyms ?? [:]
+        mcpPayload["toolDefaults"] = mcp?.toolDefaults ?? [:]
+        server["mcp"] = mcpPayload
         guard let proxy = config.modelProxy else {
-            server["proxy"] = ["enabled": false]
+            server["proxy"] = merge(existing?["proxy"], ["enabled": false])
             return server
         }
-        server["proxy"] = [
-            "enabled": proxy.enabled,
-            "url": proxy.url,
-            "port": proxy.port,
-            "providers": object(proxy.providers) ?? [],
-            "clientAccel": object(proxy.clientAccel) ?? NSNull(),
-            "clientText": object(proxy.clientText) ?? NSNull(),
-            "toolOutputDedup": proxy.toolOutputDedup,
-            "responseAnnotationEnabled": proxy.responseAnnotationEnabled,
-            "contextWarnTokens": proxy.contextWarnTokens,
-            "classifierModel": proxy.classifierModel,
-            "outputFilter": object(proxy.outputFilter) ?? [:],
-        ]
+        server["proxy"] = merge(
+            existing?["proxy"],
+            [
+                "enabled": proxy.enabled,
+                "url": proxy.url,
+                "port": proxy.port,
+                "providers": object(proxy.providers) ?? [],
+                "clientAccel": object(proxy.clientAccel) ?? NSNull(),
+                "clientText": object(proxy.clientText) ?? NSNull(),
+                "toolOutputDedup": proxy.toolOutputDedup,
+                "responseAnnotationEnabled": proxy.responseAnnotationEnabled,
+                "contextWarnTokens": proxy.contextWarnTokens,
+                "classifierModel": proxy.classifierModel,
+                "outputFilter": object(proxy.outputFilter) ?? [:],
+            ],
+        )
         return server
     }
 
@@ -153,7 +171,13 @@ enum GatewayConfigWriter {
     private static func merge(_ existing: Any?, _ updates: [String: Any]) -> [String: Any] {
         var payload = existing as? [String: Any] ?? [:]
         for (key, value) in updates {
-            payload[key] = value
+            if let nested = value as? [String: Any],
+                let existingNested = payload[key] as? [String: Any]
+            {
+                payload[key] = merge(existingNested, nested)
+            } else {
+                payload[key] = value
+            }
         }
         return payload
     }

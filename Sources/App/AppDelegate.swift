@@ -242,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
 
         let hour = mcp.summaryHour
         let trigger = "0 \(hour) * * *"
-        let serverURL = HTTP.localBaseURL(port: mcp.port)
+        let serverURL = HTTP.localBaseURL(port: MCPProcessManager.shared.currentPort)
         let excludeTagsStr = mcp.excludeTags.joined(separator: ",")
         let cmd = PythonScriptRunner.shellCommand(
             entry: GatewayEntry.summarize,

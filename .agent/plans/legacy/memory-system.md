@@ -458,7 +458,7 @@ P1、P2、P3、P4、P5、P7 已实现，P6 未实现并保持关闭。
 ## 验收与验证
 
 ```bash
-cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway
+cd /Users/<user>/Documents/demo-workspace/projects/agent-gateway
 PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -t .
 ruff check src tests scripts
 PYTHONPATH=src .venv/bin/python scripts/migrate_memory_graph.py --dry-run

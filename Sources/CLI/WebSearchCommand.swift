@@ -85,7 +85,6 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
         var components = URLComponents(string: "https://www.google.com/search")!
         components.queryItems = [
             URLQueryItem(name: "q", value: query),
-            URLQueryItem(name: "hl", value: L10n.currentLanguage.hasPrefix("zh") ? "zh-CN" : "en"),
             URLQueryItem(name: "num", value: String(limit)),
         ]
         guard let url = components.url else {
@@ -95,6 +94,9 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
         webView.load(URLRequest(url: url))
         generation += 1
         schedulePoll(generation, delay: 0.8)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(1, timeout) + 1) { [weak self] in
+            self?.finish(status: "render_timeout", results: [], error: "timeout")
+        }
     }
 
     private func schedulePoll(_ generation: Int, delay: TimeInterval) {
@@ -188,11 +190,12 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
             if (!a || !/^https?:/.test(a.href)) return;
             hits.push({ title: h.innerText, url: a.href });
           });
-          var captcha = /\\/sorry\\//.test(location.pathname)
-            || !!document.querySelector(
-              'form[action*="sorry"], #captcha-form, iframe[src*="recaptcha"], div.g-recaptcha, textarea[name="g-recaptcha-response"]'
-            );
-          var enablejs = /enablejs/.test(location.href);
+          var challengeUrl = /(?:captcha|\\/sorry\\/|challenge)/i.test(location.pathname);
+          var challengeDom = !!document.querySelector(
+            'iframe[src*="captcha"], form[action*="captcha"], input[name*="captcha"], textarea[name*="captcha"]'
+          );
+          var captcha = challengeUrl || challengeDom;
+          var enablejs = /enable (?:java)?script|启用 javascript/i.test(body.slice(0, 500));
           return JSON.stringify({
             results: hits.slice(0, \(limit)),
             captcha: captcha,
