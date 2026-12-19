@@ -171,6 +171,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 ## 维护约束
 - 改动须通过 `python3 scripts/check-overfitting.py`；过拟合定义与程序化检查见 `.claude/rules/overfitting.md`
+- 真实私人信息禁止写入仓库跟踪文件、文档与提交记录，只使用合成占位；见 `.claude/rules/privacy.md`
 - 修复、发布、重构或用户纠正后运行 `learn`，无新事实不记录
 - 体检报告过期或增删 agent 资产前运行 `steward`，不触碰业务代码
 - 集成与端到端验证前用 `sandbox` 建一次性环境，禁用生产凭据与数据
