@@ -21,6 +21,15 @@ final class PromptCatalogTests: XCTestCase {
         XCTAssertTrue(rssKeys.isSuperset(of: ["rss_digest", "rss_summary", "rss_titles"]))
     }
 
+    func testComposeUserPromptFoldsSystemIntoSingleUserMessage() {
+        XCTAssertEqual(
+            PromptManager.composeUserPrompt(system: " rules \n", content: "hello"),
+            "---system_prompts\nrules\n---system_prompts\n\n---content\nhello\n---content"
+        )
+        XCTAssertEqual(PromptManager.composeUserPrompt(system: nil, content: "hello"), "hello")
+        XCTAssertEqual(PromptManager.composeUserPrompt(system: "  ", content: "hello"), "hello")
+    }
+
     func testValidationReportsEmptyPlaceholdersAndJSONKeys() {
         let entry = PromptCatalogEntry(
             key: "demo",
@@ -167,7 +176,7 @@ final class PromptCatalogTests: XCTestCase {
         XCTAssertEqual(store.items.count, PromptCatalog.shared.entries.count)
         let translate = try XCTUnwrap(store.item(for: "translate"))
         XCTAssertFalse(translate.draft.isEmpty)
-        XCTAssertFalse(translate.draft.contains("---"))
+        XCTAssertFalse(translate.draft.hasPrefix("---\n"))
 
         store.setDraft("override {source} -> {target}", for: "translate")
         XCTAssertFalse(try XCTUnwrap(store.item(for: "translate")).issues.contains(.missingPlaceholder("source")))

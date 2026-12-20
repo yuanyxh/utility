@@ -102,6 +102,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 ### LLM 调用与提示词
 - Python 侧唯一 LLM 出口是 `llm_client.py`；配置唯一消费入口是 `config.py`，取值顺序 **显式 env → `config_loader` 读 `config.yaml` → 调用方 default**，不得在别处直接读配置或另设默认。这些模块现在都在 agent-gateway 仓，改动在那里验证
+- 系统提示词不再以 `role=system` 发送：通过 `compose_user_prompt` / Swift `PromptManager.composeUserPrompt` 折叠为单条 user 消息（`---system_prompts` 包裹系统提示词、`---content` 包裹正文，系统提示词为空时保持纯正文）
 - `LLMTarget.ready` 与 `configured` 别混；**api_key 为空是合法的**（表示透传客户端 key）
 - 提示词在 gateway 仓的 `prompts/<lang>/<feature>.md`，打包时拷到 `Sources/Gateway/prompts/`；目录优先级：用户覆盖（`~/.config/utility/prompts/`，语言无关）→ 内置（当前语言 → `zh-Hans` 基线）
 - 提示词清单由 gateway 导出 `contracts/prompts.json`，每个提示词 front-matter 必须声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`quality`）；新增/删除提示词须同步运行 `scripts/check-prompts-contract.py` 与设置页分组文案

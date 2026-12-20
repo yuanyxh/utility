@@ -9,6 +9,7 @@
 - Python 侧**唯一 LLM 出口**。此前三处各自实现「读配置 → 拼 body/头 → POST → 取 content → 异常吞掉」：`summary_llm._llm_chat`（同步 httpx）、`server._check_contradiction`（异步 httpx）、`proxy_usage.UsageFieldResolver._ask_model`（异步 aiohttp）
 - **不统一调用风格**：`chat`（同步 httpx）/ `achat`（异步，每次新建 `AsyncClient`——连接池绑定 event loop，本模块被两个进程导入，共享实例是偶发故障源）。强行同步化会卡死事件循环，强行异步化要改 summarize 全部调用链
 - **配置唯一来源 `config.py`**，本模块不读 env、不持默认值。`proxy_usage` 的 `LLM_API_URL/LLM_API_KEY/LLM_MODEL` 三个别名已删除（同一份配置读第二遍 + 守卫条件散落）
+- **系统提示词统一折叠进用户消息**：`llm_client.compose_user_prompt` 把 `system` 与正文合成单条 `user` 消息，不再发送 `role=system`；格式为 `---system_prompts\n{system}\n---system_prompts\n\n---content\n{content}\n---content`，`system` 为空时保持纯正文。Swift 直连请求使用同格式的 `PromptManager.composeUserPrompt`，两侧格式一致
 - **`LLMTarget` 两个判据别混**：`ready`（endpoint+model 齐备＝可发请求）+ `configured`（再要求 api_key）。**api_key 为空是合法的**——provider 的 `apiKey` 留空表示透传客户端 key，把它并进「可发请求」会让所有这些 provider 的分类直接失效
 - **协议差异按 `api_format` 分派**：鉴权头（`Bearer` ↔ `x-api-key` + `anthropic-version`）、响应取文本（`choices[0].message.content` ↔ `content[0].text`）。取文本的失败语义**有意不一致**：openai 缺 `choices` → `None`（失败），anthropic 缺 `content` → `""`（分类器既有语义：空答案）
 - **关思考按协议发字段**：`disable_thinking` 时所有协议都发 `thinking: {type: disabled}`；非 anthropic 追加 `reasoning_effort: none` 并删 `output_config`。MiMo 等 OpenAI 兼容端点不认 `enable_thinking=false`，只认 `thinking`，两种形态同时发送可覆盖两类端点；`extra_body` 只放调用方明确的 provider 私有扩展
@@ -41,7 +42,8 @@
 - 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）按组渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
 - 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 由 `LegacyPromptMigration` 在 `ConfigManager.load()` 前迁移并清理，原配置保留 `.bak`，非法旧正文与 `targetLang=auto` 下的旧内联提示词语义变化写 `~/.cache/utility/prompt-migration.log`
 - 保存 gateway 侧提示词（runtime=gateway 分组）后宿主调用 `POST /api/prompts/reload` → `prompt_loader.clear_cache()`；Swift 侧提示词无缓存，下次调用即生效
-- 设置页文本域默认显示当前语种内置正文；校验规则：非空、≤256 KB、占位符集合与契约一致、正文包含声明的每个 `"json_key"`；不通过显示红色 danger 文案并阻断保存
+- 设置页文本域默认显示当前语种内置正文；存在合法覆盖文件才显示「已自定义」徽标（无「使用内置」徽标）；存在覆盖或草稿与内置不同时显示小号有边框「恢复默认」按钮。校验规则：非空、≤256 KB、占位符集合与契约一致、正文包含声明的每个 `"json_key"`；不通过显示红色 danger 文案并阻断保存
+- Swift 翻译直连请求的空白输入在校验 API key 与发请求前短路返回空字符串（回调与 async 入口一致），不产生 LLM 请求
 
 ### 工具描述与参数描述（固定英文，tool_text.py）
 - **工具描述**：`server.TOOL_DESCRIPTIONS` 是唯一来源，固定英文、无外部覆盖渠道（`DESCRIPTIONS.md` 机制已移除）

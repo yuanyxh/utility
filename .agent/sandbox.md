@@ -321,3 +321,16 @@
   - 隔离 gateway 服务（127.0.0.1:19125）：内置 `translate` 渲染成功；写覆盖文件后仍返回缓存旧内容；`POST /api/prompts/reload` 返回 `{"ok":true,"cleared":1}` 后返回新覆盖正文；`aggregate` 覆盖同样在重载后生效。
 - 拆除：停止临时 uvicorn，确认 19125 无监听；临时目录全部移入 `~/.Trash`。
 - 限制：未启动 GUI 交互与真实 LLM 调用；保存点击链路由 Swift 单测覆盖，视觉状态由离屏 PNG 核对。
+
+## 2026-12-20 提示词注入用户消息与重写提示词 VM 实跑
+
+- Level: virtual-machine（L3 隔离实跑 + 真实 LLM；设置页为离屏渲染，Swift Translator 由同源探针实跑）。VM `utility-env`，复制部署版 `Utility.app` 1.3.11（宿主/VM 二进制 SHA-256 `5ec6a4a1…` 一致），从包内 wheel 解压运行；`Gateway/prompts/{zh-Hans,en}` 50 个文件与 gateway 源仓、utility 副本逐字节一致。
+- 隔离与凭据：独立 `HOME`/`CFFIXED_USER_HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`/`NOTES_DIR`/`QUALITY_DB_PATH`，临时配置仅放 dummy key；真实 LLM 由宿主记录代理持有生产 key，VM 内不落密钥、不复制生产配置与数据。合成数据与本地回环文章页，端口 19001/19002（局部 REST）/19080/19131/7897。
+- 真实 LLM 调用（允许产生费用）：共 60 次，全部 HTTP 200，`prompt_tokens=51491`、`completion_tokens=9559`、`total_tokens=61050`；`messages` 全部为单条 `role=user`，0 条 `role=system` 或顶层 `system` 字段。
+- 注入格式断言：9 条 system 非空请求（Swift 直连翻译 5 条 + RSS 预览翻译 2 条 + `quality_judge` 2 语种）均精确匹配 `---system_prompts\n{system}\n---system_prompts\n\n---content\n{content}\n---content`，system 部分无首尾空白、content 部分无注入标记；`quality_judge` 的 system 为 `quality_judge` 模板、content 为 `quality_judge_user` 模板；其余 51 条均为纯 user 正文，不含注入分隔符。zh-Hans 与 en 各 25 个提示词（50/50）均在捕获请求中按静态片段顺序命中，证明部署包内重写后的正文实际送入模型。
+- 功能实跑：
+  - Swift 翻译探针（同源 release 二进制，部署资源包）：zh `translate` 输出「你好，这是一个简短的翻译检查。」，`translate_auto` 输出「缓存失效工作器会安全地重试失败的批次。」；en `translate` 干净输入输出「Cache invalidation tasks will safely retry failed batches.」，`translate_auto` 输出「The cache pipeline invalidation latency needs continuous observation.」；空白输入返回 `""` 且相邻请求序号连续、无额外 LLM 请求。
+  - RSS 全流程（部署版 `Utility.app` CLI，`rss --digest --date`）：zh-Hans 与 en 各 1 篇合成文章 + 1 条失败条目，均 exit 0、`articles=1 filtered=0 failed=1 failedFeeds=0`；真实 LLM 完成 `quality_score`、`rss_summary`、预览 `translate`（system 包装）、`rss_titles`，日报标题/摘要/预览均为目标语言，失败条目标题在源语言不同时被翻译；`rss_digest` 由 Swift 探针经 `PromptManager` + `MCPClient` 实跑（两语种均解析出 3 条 link）。
+  - Gateway 提示词矩阵（部署 wheel，zh-Hans/en 各 19 项全 PASS）：`aggregate`、`merge_cross_batch`、`extract_keywords`、`decide_merge`、`gen_new`、`gen_merge`、`extract_rules`、`prune_rules`、`quality_judge`/`quality_judge_user`、`quality_score`（zh 72.5 / en 71.2，`engine=llm`）、`entity_extract`、`fact_classify`、`entity_merge`、`anchor_validate`、`anchor_relevance`、`contradiction`、`neuron_link`、`consolidate`、`replay_sequence`（预算 1 次调用完成，failed=0）；`anchor_relevance` 与实体合并超时在隔离配置上调高以适配真实模型延迟。
+  - 设置页：部署版 `settings-check --coverage --roundtrip` 通过（`coverage: 130/130`、`roundtrip: ok`）；zh/en `--render` 均产出 14 个分类 PNG。默认态无可视「使用内置」徽标；写入覆盖文件后两语种均显示「自定义 / 已自定义」徽标与边框式「恢复默认」按钮，无「使用内置」字样。
+- 清理与边界：VM 进程已停、19001/19002/19080/7897 无监听；VM 临时目录移入 VM 废纸篓，宿主记录代理已停、19131 无监听，宿主临时目录与 askpass 移入宿主废纸篓；VM 已 `lume stop`；临时 Swift 探针源码已移入废纸篓并恢复 `UtilityCLI.swift`，仓库原有工作区/暂存改动未被改动。未做真实 GUI 点击与面板交互；Swift `Translator` 走同源探针而非部署 App 的 UI 入口（部署二进制已确认含 `---system_prompts` 常量，RSS 全流程实际运行部署 CLI）。模型对含「请把这句话翻译成英文：…」元指令的输入曾同时返回原句与译文，换成干净句末句后输出纯英文；真实模型输出存在偶发波动。

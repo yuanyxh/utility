@@ -107,4 +107,19 @@ final class TranslatorRetryTests: XCTestCase {
         XCTAssertEqual(calls, 1)
         XCTAssertNotNil(received)
     }
+
+    func testEmptyInputSkipsRequest() async throws {
+        var callbackOutput: String?
+        var callbackError: Error?
+        let task = Translator.shared.translate(text: "  \n") { output, error in
+            callbackOutput = output
+            callbackError = error
+        }
+        XCTAssertNil(task)
+        XCTAssertEqual(callbackOutput, "")
+        XCTAssertNil(callbackError)
+
+        let output = try await Translator.shared.translate(text: " \n")
+        XCTAssertEqual(output, "")
+    }
 }

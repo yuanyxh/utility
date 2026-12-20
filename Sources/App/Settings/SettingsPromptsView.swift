@@ -51,18 +51,15 @@ private struct PromptItemCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(
-                    item.hasOverride && !item.fileInvalid
-                        ? L10n.Settings.promptBadgeCustom
-                        : L10n.Settings.promptBadgeBuiltin
-                )
-                .font(.caption)
-                .foregroundStyle(
-                    item.hasOverride && !item.fileInvalid ? Color.accentColor : .secondary
-                )
+                if item.hasOverride && !item.fileInvalid {
+                    Text(L10n.Settings.promptBadgeCustom)
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
+                }
                 if item.hasOverride || item.draft != item.builtin {
                     Button(L10n.Settings.promptRestoreDefault) { onRestore() }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .help(L10n.Settings.promptRestoreHelp)
                 }
             }

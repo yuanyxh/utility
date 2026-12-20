@@ -145,6 +145,18 @@ public final class PromptManager {
                 + "\n" + body
     }
 
+    static let systemPromptsDelimiter = "---system_prompts"
+    static let contentDelimiter = "---content"
+
+    /// Fold a system prompt into one user message; identical format to gateway `compose_user_prompt`.
+    static func composeUserPrompt(system: String?, content: String) -> String {
+        guard let system else { return content }
+        let systemText = system.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !systemText.isEmpty else { return content }
+        return "\(systemPromptsDelimiter)\n\(systemText)\n\(systemPromptsDelimiter)\n\n"
+            + "\(contentDelimiter)\n\(content)\n\(contentDelimiter)"
+    }
+
     // MARK: - Template
 
     /// A renderable template and its declaration.

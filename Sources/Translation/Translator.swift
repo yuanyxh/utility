@@ -26,11 +26,14 @@ public final class Translator {
 
     private func makeRequest(text: String, source: String, target: String) -> OpenAIChatRequest {
         let config = ConfigManager.shared.config
+        let content = PromptManager.composeUserPrompt(
+            system: buildSystemPrompt(source: source, target: target),
+            content: text,
+        )
         return OpenAIChatRequest(
             model: config.ai.model,
             messages: [
-                .init(role: "system", content: buildSystemPrompt(source: source, target: target)),
-                .init(role: "user", content: text),
+                .init(role: "user", content: content)
             ],
             temperature: 0.1,
             thinking: .init(type: "enabled"),
@@ -90,6 +93,10 @@ public final class Translator {
         text: String, source: String = "auto", target: String = "zh",
         completion: @escaping (String?, Error?) -> Void,
     ) -> URLSessionTask? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            completion("", nil)
+            return nil
+        }
         let config = ConfigManager.shared.config
         guard !config.ai.apiKey.isEmpty else {
             completion(nil, TranslationError.missingAPIKey)
@@ -117,6 +124,9 @@ public final class Translator {
     public func translate(text: String, source: String = "auto", target: String = "zh") async throws
         -> String
     {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return ""
+        }
         let config = ConfigManager.shared.config
         guard !config.ai.apiKey.isEmpty else {
             throw TranslationError.missingAPIKey
