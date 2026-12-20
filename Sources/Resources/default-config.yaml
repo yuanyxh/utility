@@ -284,25 +284,6 @@ clipboard:
   hotkey: cmd+shift+c
   pollInterval: 0.3
 
-# ---------- Prompts ----------
-# Prompt templates are **file**-based (Swift translation and Python summarization share the
-# same directory and the same contract):
-#   user override: <config dir>/prompts/<feature>.md   (~/.config/utility/prompts/, language-independent)
-#   bundled: Gateway/prompts/<lang>/<feature>.md (shipped from the agent-gateway repo)
-# A custom file is not split by language — whoever writes a prompt has one native language,
-# and switching the UI language should not invalidate it.
-# Bundled templates are split by language: the language comes from general.language, and a
-# missing file for that language falls back to the zh-Hans baseline (with a warning).
-# To customize: copy a bundled file to the same relative path under the config directory and
-# edit it; the front-matter (name / placeholders) must match the body, or it is rejected and
-# the bundled version is used instead.
-prompts:
-  # Inline templates, taking precedence **over** the files above; handy for a quick experiment.
-  # The key is the feature (translate / translate_auto) and the value is a template with
-  # {source}/{target} placeholders. For long-term customization prefer files, which are
-  # easier to version and reuse.
-  templates: {}
-
 translation:
   hotkey: option+d
   hotkeyOCR: option+s
@@ -310,9 +291,6 @@ translation:
   targetLang: auto
   firstLang: zh
   secondLang: en
-  # Inline override of the translation system prompt (highest priority; when empty, the prompt
-  # template file is used). Supports the {source} / {target} placeholders.
-  prompt: ''
 
 stage:
   # Allow dragging a file out of Stage to move the source file (false = copy only).

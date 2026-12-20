@@ -9,16 +9,6 @@ public final class Translator {
 
     private func buildSystemPrompt(source: String, target: String) -> String {
         let config = ConfigManager.shared.config
-        if !config.translation.prompt.isEmpty {
-            var prompt = config.translation.prompt
-                .replacingOccurrences(of: "{source}", with: source)
-            if target == "auto" {
-                prompt = prompt.replacingOccurrences(of: "{target}", with: "auto")
-            } else {
-                prompt = prompt.replacingOccurrences(of: "{target}", with: target)
-            }
-            return prompt
-        }
         if target == "auto" {
             return PromptManager.shared.prompt(
                 for: "translate_auto",

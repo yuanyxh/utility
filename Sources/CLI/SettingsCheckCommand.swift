@@ -267,7 +267,6 @@ enum SettingsCheckSample {
         model.config.translation.targetLang = "en"
         model.config.translation.firstLang = "zh"
         model.config.translation.secondLang = "en"
-        model.config.translation.prompt = "translate prompt"
         model.config.stage.moveOnDragOut = true
         model.config.terminal.enabled = true
         model.config.terminal.hotkey = "option+space"
@@ -401,7 +400,6 @@ enum SettingsCheckSample {
                 mode: .cron,
             )
         ]
-        model.config.prompts.templates = ["translate": "translate {source}"]
         return expected
     }
 
@@ -450,8 +448,7 @@ enum SettingsCheckSample {
             config.modelProxy?.clientText?.injectedTags == ["<tag>"],
             config.rss.daily.quality.threshold == expected.qualityThreshold,
             config.rss.daily.filterTypes == ["advertisement"],
-            config.rss.daily.quality.onError == "filter",
-            config.prompts.templates["translate"] == "translate {source}"
+            config.rss.daily.quality.onError == "filter"
         else {
             throw ValidationError("persisted values do not match settings edits")
         }

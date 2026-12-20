@@ -34,6 +34,7 @@ public final class ConfigManager {
         if !fileManager.fileExists(atPath: configFile.path) {
             try writeDefault()
         }
+        LegacyPromptMigration.migrateIfNeeded(configFile: configFile)
         let data = try Data(contentsOf: configFile)
         let decoder = YAMLDecoder()
         config = try decoder.decode(AppConfig.self, from: data)
@@ -81,7 +82,7 @@ public final class ConfigManager {
     /// Keys not modeled by Swift stay in the file, at any nesting depth.
     /// Editable maps are excluded so removing an entry there is persisted.
     private static let dynamicMapPaths: Set<String> = [
-        "mcp.synonyms", "mcp.toolDefaults", "prompts.templates",
+        "mcp.synonyms", "mcp.toolDefaults",
     ]
 
     static func mergeUnknownKeys(

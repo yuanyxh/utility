@@ -65,7 +65,7 @@ UTILITY_GATEWAY_USE_WHEEL=1 .build/debug/utility
 | `Enter` / `Shift+Enter` / `Esc` | 粘贴并关闭 / 换行 / 关闭 |
 | `option+s` | 暗化屏幕并框选区域，松开后识别并翻译 |
 
-`translation.targetLang` 设为 `auto` 时，模型在 `translation.firstLang` 与 `translation.secondLang` 之间自行判断方向。`translation.prompt` 可内联覆盖翻译提示词；为空时使用提示词模板文件。
+`translation.targetLang` 设为 `auto` 时，模型在 `translation.firstLang` 与 `translation.secondLang` 之间自行判断方向。翻译提示词与其他提示词统一在 设置 → 提示词模板 中编辑。
 
 ### 拖拽暂存
 
@@ -139,7 +139,7 @@ tasks:
 
 ## AI Agent 层
 
-宿主从受管 venv 中按模块名启动 `agent-gateway` 的 Python 层。服务内部实现见 `agent-gateway` 仓库；本仓库负责宿主接线、翻译与 RSS 提示词以及打包。
+宿主从受管 venv 中按模块名启动 `agent-gateway` 的 Python 层。服务内部实现见 `agent-gateway` 仓库；本仓库负责宿主接线、提示词可视化设置与打包。
 
 ```mermaid
 flowchart TD
@@ -256,16 +256,19 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 
 ### 提示词系统
 
-提示词放在 `agent-gateway` 的 `prompts/<lang>/<feature>.md`。查找顺序：内联覆盖（`prompts.templates.<feature>` / `translation.prompt`）→ `<配置目录>/prompts/<feature>.md`（语言无关的用户覆盖）→ 内置 `Gateway/prompts/<lang>/<feature>.md`（当前语言，缺失时回退 `zh-Hans`）。
+提示词放在 `agent-gateway` 的 `prompts/<lang>/<feature>.md`，并由 gateway 导出 `contracts/prompts.json` 给宿主（25 个提示词、5 个分组）。查找顺序：`<配置目录>/prompts/<feature>.md`（语言无关的用户覆盖）→ 内置 `Gateway/prompts/<lang>/<feature>.md`（当前语言，缺失时回退 `zh-Hans`）→ 仅翻译保留 L10n 兜底。
 
-| 功能 | 使用方 |
+| 分组 | 提示词 |
 | --- | --- |
-| `translate` / `translate_auto` | 翻译面板 |
-| `rss_digest` | 日报摘要 |
-| `rss_summary` | 日报摘要与保留理由 |
-| `rss_titles` | 日报标题翻译 |
+| `translation` | `translate`、`translate_auto` |
+| `rss` | `rss_digest`、`rss_summary`、`rss_titles` |
+| `memory_summary` | `aggregate`、`merge_cross_batch`、`extract_keywords`、`decide_merge`、`gen_new`、`gen_merge`、`extract_rules`、`prune_rules`、`quality_judge`、`quality_judge_user` |
+| `memory_brain` | `entity_extract`、`fact_classify`、`entity_merge`、`contradiction`、`consolidate`、`neuron_link`、`replay_sequence`、`anchor_relevance`、`anchor_validate` |
+| `quality` | `quality_score` |
 
-修改提示词文件后下次调用即生效；MCP 侧提示词（质量评分、聚合、矛盾判定）归 `agent-gateway` 管理。
+设置 → 提示词模板 按功能分组展示全部提示词，文本域默认填充当前语言的内置正文，保存前校验占位符与声明的 JSON 输出键，保存后写入 `<配置目录>/prompts/<feature>.md`（恢复默认会把覆盖文件移入废纸篓）。Swift 侧提示词下次调用即生效；gateway 侧提示词保存后调用 `POST /api/prompts/reload` 清除 gateway 进程内缓存立即生效。
+
+旧配置 `translation.prompt` 与 `prompts.templates` 会在启动时迁移为覆盖文件并从 `config.yaml` 移除（原文件保留为 `config.yaml.bak`）。
 
 ### 项目图与 Agent 寄生模式
 
@@ -335,7 +338,7 @@ tail -f ~/.cache/utility/summarize.log     # 每日总结
 
 `~/.config/utility/config.yaml` 首次启动时由 `Sources/Resources/default-config.yaml` 生成。`utility config --migrate [--dry-run]` 把新版本新增的键合并进现有文件，修正科学计数法标量并保留 `.bak` 备份。
 
-设置窗口（`⌘,`）以 14 个侧边栏分类覆盖 `default-config.yaml` 的全部键，提供分组表单、列表/映射编辑器、行内帮助与保存前校验。**设置 → 打开配置** 可原地编辑文件，`⌘↩` 校验并保存。保存时写入 `config.yaml.bak` 并重新生成 `agent-gateway.yaml`。修改 `mcp.*` 或 `modelProxy.*` 后需从菜单栏重启对应服务。
+设置窗口（`⌘,`）以 14 个侧边栏分类覆盖 `default-config.yaml` 的全部键（提示词模板页编辑覆盖文件而非 `config.yaml`），提供分组表单、列表/映射编辑器、行内帮助与保存前校验。**设置 → 打开配置** 可原地编辑文件，`⌘↩` 校验并保存。保存时写入 `config.yaml.bak` 并重新生成 `agent-gateway.yaml`。修改 `mcp.*` 或 `modelProxy.*` 后需从菜单栏重启对应服务。
 
 | 配置段 | 作用 |
 | --- | --- |
@@ -346,7 +349,7 @@ tail -f ~/.cache/utility/summarize.log     # 每日总结
 | `search` | 网页搜索运行时限制（`timeoutSeconds`、`parallel`、`concurrency`） |
 | `graph` | 项目图开关与语言过滤 |
 | `clipboard`、`translation`、`stage`、`terminal`、`workspace` | 各功能配置 |
-| `prompts`、`tasks`、`rss` | 提示词模板、定时任务、RSS 订阅与日报 |
+| `tasks`、`rss` | 定时任务、RSS 订阅与日报 |
 
 ```yaml
 ai:

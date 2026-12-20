@@ -120,7 +120,7 @@ temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样�
 配置模型新增字段或保存整份 YAML 时，先核对三类丢失路径：未建模但模板存在的键（`search.runtime`、
 `excludeTags` 曾未解码/未建模）、可选段解码失败回退默认值覆盖原文件、未知嵌套键被顶层合并丢弃。
 解决：设置路径清单与 `default-config.yaml` 叶子键做覆盖断言；可选段用容错 `decodeOr` 且默认值与模板对齐；
-未知键深合并时排除可在 UI 删除的动态映射（`synonyms`/`toolDefaults`/`prompts.templates`）；
+未知键深合并时排除可在 UI 删除的动态映射（`synonyms`/`toolDefaults`；`prompts.templates` 已随提示词覆盖文件迁移移除）；
 隔离验证落在临时 `HOME` + `CFFIXED_USER_HOME`，并先断言与账户 HOME 不同。
 
 ## 质量评分的输入与缓存键（2026-12-17）

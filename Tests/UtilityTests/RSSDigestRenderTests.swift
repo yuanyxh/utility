@@ -237,17 +237,17 @@ final class RSSDigestRenderTests: XCTestCase {
     }
 
     func testRSSPromptsUseTargetLanguageVariables() {
-        let prompt = RSSPrompt.render(
-            "rss_summary",
-            [
+        let prompt = PromptManager.shared.prompt(
+            for: "rss_summary",
+            variables: [
                 "items_text": "entry",
                 "source_lang": "auto",
                 "target_lang": "zh",
             ]
         )
-        XCTAssertNotNil(prompt)
-        XCTAssertFalse(prompt?.contains("{source_lang}") ?? true)
-        XCTAssertFalse(prompt?.contains("{target_lang}") ?? true)
+        XCTAssertFalse(prompt.isEmpty)
+        XCTAssertFalse(prompt.contains("{source_lang}"))
+        XCTAssertFalse(prompt.contains("{target_lang}"))
     }
 
     func testTranslatePromptHasNoUnresolvedPlaceholders() {

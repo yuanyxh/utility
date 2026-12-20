@@ -28,7 +28,6 @@ enum SettingsCatalog {
         "translation.targetLang",
         "translation.firstLang",
         "translation.secondLang",
-        "translation.prompt",
         "stage.moveOnDragOut",
         "terminal.enabled",
         "terminal.hotkey",
@@ -156,7 +155,6 @@ enum SettingsCatalog {
         "tasks.exec",
         "tasks.enabled",
         "tasks.mode",
-        "prompts.templates",
     ]
 
     static func covers(_ path: String) -> Bool {

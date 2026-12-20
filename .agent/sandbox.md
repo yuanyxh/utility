@@ -308,3 +308,16 @@
 - 拆除：停止临时进程；临时目录移入 `~/.Trash`；检查无残留进程与端口监听。
 - 限制：不验证真实 LLM 调用与外部网络；不启动 GUI 交互；utility RSS 真实抓取由单测与 gateway 本地读取链路覆盖，未走生产 RSS 源。
 - 结果（2026-12-18）：gateway `/health` 200；`/api/read` 对 `unsupported.example` 返回 `unsupported_site`、对 `127.0.0.1:19124` stub 返回 `ok:true`（tier local, chars 1730）；隔离配置读取 `perArmLimit=4`、`lexical.enabled=false`、`memoryProjects=('demo-project',)`、`inferred='demo-project'`；`bash scripts/e2e-settings.sh` 通过（coverage 136/136、roundtrip ok、14 categories、生产配置哈希未变）。停止进程后 19123/19124 无监听，临时目录已移入 `~/.Trash`。
+
+## 2026-12-20 提示词模板可视化设置端到端隔离验证
+
+- Level: process（L2 链路 + L3 隔离渲染与本地回环进程）。
+- 被测：utility `settings-check` 覆盖/往返/离屏渲染与提示词覆盖渲染；gateway `prompt_loader` 覆盖加载与 `POST /api/prompts/reload` 清缓存。
+- 隔离对象：临时 `HOME`/`CFFIXED_USER_HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`；回环端口 `19125`；不注入生产凭据、不访问外部网络、不读写生产配置与数据库。
+- 合成数据：隔离配置目录中的自定义 `translate.md` 与 `aggregate.md` 覆盖文件（含缺占位符的无效版本）；临时 uvicorn harness 仅挂载 `REST_ROUTES` + `/test/render`。
+- 结果：
+  - `bash scripts/e2e-settings.sh` 通过：`coverage: 130/130`、`roundtrip: ok`、`render: 14 categories`、生产配置哈希未变。
+  - 隔离 HOME 渲染 `prompts.png`：默认显示当前语种内置正文与「使用内置」；自定义覆盖显示「已自定义 + 恢复默认」及覆盖正文；缺必需占位符覆盖在文本域下方显示红色「缺少必需占位符 target，保存后不会被加载。」。
+  - 隔离 gateway 服务（127.0.0.1:19125）：内置 `translate` 渲染成功；写覆盖文件后仍返回缓存旧内容；`POST /api/prompts/reload` 返回 `{"ok":true,"cleared":1}` 后返回新覆盖正文；`aggregate` 覆盖同样在重载后生效。
+- 拆除：停止临时 uvicorn，确认 19125 无监听；临时目录全部移入 `~/.Trash`。
+- 限制：未启动 GUI 交互与真实 LLM 调用；保存点击链路由 Swift 单测覆盖，视觉状态由离屏 PNG 核对。

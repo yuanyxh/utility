@@ -33,7 +33,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
     var stage: StageConfig = .init()
     var rss: RSSConfig = .init()
     var tasks: [TaskConfig] = []
-    var prompts: PromptConfig = .init()
     var notifications: NotificationConfig = .init()
     var runtime: RuntimeConfig = .init()
     var mcp: MCPConfig? = nil
@@ -55,7 +54,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
         stage = (try? c.decode(StageConfig.self, forKey: .stage)) ?? .init()
         rss = (try? c.decode(RSSConfig.self, forKey: .rss)) ?? .init()
         tasks = (try? c.decode([TaskConfig].self, forKey: .tasks)) ?? []
-        prompts = (try? c.decode(PromptConfig.self, forKey: .prompts)) ?? .init()
         notifications = (try? c.decode(NotificationConfig.self, forKey: .notifications)) ?? .init()
         runtime = (try? c.decodeIfPresent(RuntimeConfig.self, forKey: .runtime)) ?? .init()
         mcp = try? c.decodeIfPresent(MCPConfig.self, forKey: .mcp)
@@ -716,7 +714,6 @@ public struct TranslationConfig: Codable {
     var targetLang: String = "auto"
     var firstLang: String = "zh"
     var secondLang: String = "en"
-    var prompt: String = ""
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -727,7 +724,6 @@ public struct TranslationConfig: Codable {
         targetLang = try c.decodeIfPresent(String.self, forKey: .targetLang) ?? "auto"
         firstLang = try c.decodeIfPresent(String.self, forKey: .firstLang) ?? "zh"
         secondLang = try c.decodeIfPresent(String.self, forKey: .secondLang) ?? "en"
-        prompt = try c.decodeIfPresent(String.self, forKey: .prompt) ?? ""
     }
 }
 
@@ -837,18 +833,6 @@ public struct RSSFeedConfig: Codable {
         name = try c.decode(String.self, forKey: .name)
         url = try c.decode(String.self, forKey: .url)
         tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
-    }
-}
-
-// MARK: - Prompt Templates
-
-public struct PromptConfig: Codable {
-    var templates: [String: String] = [:]
-
-    public init() {}
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        templates = try c.decodeIfPresent([String: String].self, forKey: .templates) ?? [:]
     }
 }
 

@@ -104,6 +104,9 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - Python 侧唯一 LLM 出口是 `llm_client.py`；配置唯一消费入口是 `config.py`，取值顺序 **显式 env → `config_loader` 读 `config.yaml` → 调用方 default**，不得在别处直接读配置或另设默认。这些模块现在都在 agent-gateway 仓，改动在那里验证
 - `LLMTarget.ready` 与 `configured` 别混；**api_key 为空是合法的**（表示透传客户端 key）
 - 提示词在 gateway 仓的 `prompts/<lang>/<feature>.md`，打包时拷到 `Sources/Gateway/prompts/`；目录优先级：用户覆盖（`~/.config/utility/prompts/`，语言无关）→ 内置（当前语言 → `zh-Hans` 基线）
+- 提示词清单由 gateway 导出 `contracts/prompts.json`，每个提示词 front-matter 必须声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`quality`）；新增/删除提示词须同步运行 `scripts/check-prompts-contract.py` 与设置页分组文案
+- 设置页「提示词模板」可编辑全部 25 个提示词，覆盖唯一落盘 `~/.config/utility/prompts/<feature>.md`（恢复默认移入废纸篓）；旧 `translation.prompt` / `prompts.templates` 启动时迁移后移除，不得重新引入内联模板配置键
+- gateway 侧提示词保存后由宿主调用 `POST /api/prompts/reload` 清 `prompt_loader` 进程内缓存；Swift 侧下次调用即生效
 - 渲染**禁用** `str.format` / 逐 key 替换，必须按名字**一次性**替换
 - 语言唯一判据 `L10n.resolvedLanguage()` / `GATEWAY_LANG`
 - 工具描述与参数描述固定英文，不进语言目录；参数描述只做 `inputSchema.description`，未登记的键抛 `MissingParamText`

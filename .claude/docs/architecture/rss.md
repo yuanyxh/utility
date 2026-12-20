@@ -6,7 +6,7 @@
 
 - 采集与编排同在宿主：`RSSManager.fetchAll()` 抓取，`RSSDigestService`（CLI `utility rss --digest`）跑完整日报，Python 侧不再有 `rss_daily`
 - 日报由内部任务 `rss-daily` 驱动（`AppDelegate.updateRSSDailyTask()`），cmd 直接执行宿主二进制 `rss --digest --fetch`；`cron` 为空时注册 `manual` 模式；启用时直接 register，禁止先 unregister
-- 抓正文走 gateway `/api/read`，质量评分类走 `/api/quality/score_batch`，摘要、索引页拆解、标题补翻走 `/api/llm/chat`；提示词在 `Sources/Resources/prompts/<feature>.<lang>.md`（业务层持有，SwiftPM 会扁平化资源目录，语言写在文件名里）
+- 抓正文走 gateway `/api/read`，质量评分类走 `/api/quality/score_batch`，摘要、索引页拆解、标题补翻走 `/api/llm/chat`；提示词在 gateway 仓 `prompts/<lang>/<feature>.md`（`rss` 分组：`rss_digest`/`rss_summary`/`rss_titles`），打包时拷入 `Sources/Gateway/prompts/`，设置页可覆盖到 `<配置目录>/prompts/<feature>.md`
 - 摘要、标题补翻、索引页拆解必须 `disableThinking` + `extra_body={"thinking":{"type":"disabled"}}`：不关闭思考会耗尽 `max_tokens`
 - 正文预览翻译走翻译面板同款提示词，必须 `thinking: enabled` + `reasoning_effort: low`；关闭思考会让 auto 方向对短文本/中英混合原样返回
 - LLM 只返回 JSON；标题格式、来源方括号、归档路径由 `RSSDigestRender` 确定性拼装

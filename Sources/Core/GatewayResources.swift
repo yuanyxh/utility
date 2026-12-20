@@ -27,7 +27,7 @@ enum GatewayResources {
             return nil
         }
         var dir = resourceURL
-        for _ in 0 ..< 8 {
+        for _ in 0..<16 {
             if FileManager.default.fileExists(atPath: dir.appendingPathComponent("Package.swift").path) {
                 return dir.path
             }
@@ -60,11 +60,31 @@ enum GatewayResources {
         debugLog("[Gateway] resources: dev=\(dev) packed=\(resourceRoots.joined(separator: " | "))")
     }
 
+    /// Sibling checkout `contracts/` directory; nil when disabled or absent.
+    private static let developmentContractsRoot: String? = {
+        guard !forceWheel, let repoRoot else { return nil }
+        let package = (repoRoot as NSString).appendingPathComponent("../agent-gateway")
+        let contracts = (package as NSString).appendingPathComponent("contracts")
+        return FileManager.default.fileExists(atPath: contracts) ? contracts : nil
+    }()
+
     /// Path relative to a resource root; nil when no candidate contains it.
     static func path(relative relativePath: String) -> String? {
         let roots = [developmentPackageRoot].compactMap { $0 } + resourceRoots
         for root in roots {
             let candidate = (root as NSString).appendingPathComponent(relativePath)
+            if FileManager.default.fileExists(atPath: candidate) {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    /// Cross-repo contract file; development checkout wins so a re-export takes effect immediately.
+    static func contractPath(named name: String) -> String? {
+        let roots = [developmentContractsRoot].compactMap { $0 } + resourceRoots
+        for root in roots {
+            let candidate = (root as NSString).appendingPathComponent(name)
             if FileManager.default.fileExists(atPath: candidate) {
                 return candidate
             }

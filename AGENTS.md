@@ -118,6 +118,7 @@
 | i18n | `python3 scripts/gen-l10n.py --check` + `python3 scripts/check-l10n-contract.py` |
 | 示例一致性 | `python3 scripts/check-examples-parity.py` |
 | 入口契约 | `python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json` |
+| 提示词契约 | `python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json` |
 | 隔离 E2E | `bash scripts/e2e-isolated.sh`（临时 HOME，不碰真实配置与运行中实例） |
 | 设置隔离 E2E | `bash scripts/e2e-settings.sh`（临时 HOME 跑 `settings-check` 覆盖与保存往返） |
 | 打包 | `SIGNING_IDENTITY=<sha1> bash scripts/package-utility.sh` |

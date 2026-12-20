@@ -112,21 +112,3 @@ private struct TaskCard: View {
         }
     }
 }
-
-struct PromptsSettingsView: View {
-    @ObservedObject var model: SettingsModel
-
-    var body: some View {
-        Form {
-            Section(L10n.Settings.groupPrompts) {
-                SettingsHint(L10n.Settings.hintPromptsFiles)
-                SettingsPromptTemplatesEditor(
-                    title: L10n.Settings.fieldPromptsTemplates,
-                    templates: $model.config.prompts.templates,
-                    help: L10n.Settings.helpPromptsTemplates,
-                )
-            }
-        }
-        .formStyle(.grouped)
-    }
-}

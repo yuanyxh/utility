@@ -204,7 +204,6 @@ final class SettingsModelTests: XCTestCase {
         config.rss.daily.filterTypes = ["advertisement", "any custom text"]
         config.translation.firstLang = "auto"
         config.translation.sourceLang = "xx"
-        config.prompts.templates = ["unknown_feature": "x"]
         var mcp = MCPConfig()
         mcp.brain.pairMode = "v1"
         mcp.toolDefaults = ["missing_tool": ["limit": 1], "recall": ["bad_arg": 1]]
@@ -235,11 +234,6 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(
             errors.contains(
                 L10n.Settings.errorUnknownOption(
-                    field: L10n.Settings.fieldPromptsTemplates, value: "unknown_feature",
-                )))
-        XCTAssertTrue(
-            errors.contains(
-                L10n.Settings.errorUnknownOption(
                     field: L10n.Settings.fieldBrainPairMode, value: "v1",
                 )))
         XCTAssertTrue(
@@ -257,7 +251,6 @@ final class SettingsModelTests: XCTestCase {
     func testValidateAcceptsAliasesAndKnownProfiles() throws {
         var config = AppConfig()
         config.rss.daily.filterTypes = ["广告", "shallow", "任意自定义类型"]
-        config.prompts.templates = ["translate": "x", "translate_auto": "y"]
         let errors = SettingsModel(config: config).validate()
         XCTAssertEqual(errors, [])
 
@@ -331,13 +324,11 @@ final class SettingsModelTests: XCTestCase {
             "search": ["runtime": ["parallel": false, "legacyExtra": "keep"]],
             "rss": ["daily": ["quality": ["threshold": 60, "mode": "replace"]]],
             "mcp": ["synonyms": ["old": "gone"], "unknownNested": 1],
-            "prompts": ["templates": ["old": "value"]],
         ]
         let updated: [String: Any] = [
             "search": ["runtime": ["parallel": true]],
             "rss": ["daily": ["quality": ["threshold": 70]]],
             "mcp": ["synonyms": ["new": "here"]],
-            "prompts": ["templates": [:] as [String: Any]],
         ]
         let merged = ConfigManager.mergeUnknownKeys(updated, original: original, path: "")
 
@@ -355,9 +346,6 @@ final class SettingsModelTests: XCTestCase {
         let synonyms = mcp?["synonyms"] as? [String: Any]
         XCTAssertEqual(synonyms?["new"] as? String, "here")
         XCTAssertNil(synonyms?["old"])
-        let prompts = merged["prompts"] as? [String: Any]
-        let templates = prompts?["templates"] as? [String: Any]
-        XCTAssertTrue(templates?.isEmpty == true)
     }
 
     func testCleanDropsBlankListRows() {
@@ -426,7 +414,6 @@ final class SettingsModelTests: XCTestCase {
         config.ai.baseURL = "https://example.com/v1"
         config.ai.model = "m"
         config.clipboard.excludeApps = ["A"]
-        config.translation.prompt = "translate"
         config.stage.moveOnDragOut = true
         config.terminal.maxSessions = 9
         config.workspace.agentCli = "/bin/sh"
@@ -438,7 +425,6 @@ final class SettingsModelTests: XCTestCase {
         config.rss.daily.filterTypes = ["news"]
         config.rss.daily.quality.onError = "filter"
         config.tasks = [TaskConfig(name: "t", trigger: "0 1 * * *", exec: .js("1+1"), enabled: false, mode: .manual)]
-        config.prompts.templates = ["translate": "hello {source}"]
         var mcp = MCPConfig()
         mcp.port = 9123
         mcp.synonyms = ["a": "b"]

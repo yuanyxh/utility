@@ -65,7 +65,7 @@ Translation requires `ai.apiKey`; OCR capture also requires Screen Recording per
 | `Enter` / `Shift+Enter` / `Esc` | paste and close / newline / close |
 | `option+s` | dim the screen, drag a rectangle, release to recognize and translate |
 
-`translation.targetLang` accepts `auto`, which lets the model choose between `translation.firstLang` and `translation.secondLang`. `translation.prompt` inlines an override for the translation prompt; when empty the template file is used.
+`translation.targetLang` accepts `auto`, which lets the model choose between `translation.firstLang` and `translation.secondLang`. Translation prompts are edited together with all other prompts under Settings → Prompts.
 
 ### Drag-and-drop staging
 
@@ -139,7 +139,7 @@ The status-bar menu provides Settings, Launch at Login, RSS (fetch / mark all re
 
 ## The AI agent layer
 
-The host starts the Python layer by module name from `agent-gateway` from a managed venv. See `agent-gateway` for the service internals; this repository owns the host-side wiring, prompts for translation/RSS, and packaging.
+The host starts the Python layer by module name from `agent-gateway` from a managed venv. See `agent-gateway` for the service internals; this repository owns the host-side wiring, prompt settings UI, and packaging.
 
 ```mermaid
 flowchart TD
@@ -256,16 +256,19 @@ Restart the MCP service from the menu bar after changing `mcp.*`.
 
 ### Prompt system
 
-Prompts are externalized to `agent-gateway`'s `prompts/<lang>/<feature>.md` files. Lookup order: inline override (`prompts.templates.<feature>` / `translation.prompt`) → `<config dir>/prompts/<feature>.md` (language-independent user override) → bundled `Gateway/prompts/<lang>/<feature>.md` (current language, falling back to `zh-Hans`).
+Prompts are externalized to `agent-gateway`'s `prompts/<lang>/<feature>.md` files and exported to the host as `contracts/prompts.json` (25 prompts in 5 groups). Lookup order: `<config dir>/prompts/<feature>.md` (language-independent user override) → bundled `Gateway/prompts/<lang>/<feature>.md` (current language, falling back to `zh-Hans`) → L10n fallback for translation only.
 
-| Feature | Used by |
+| Group | Features |
 | --- | --- |
-| `translate` / `translate_auto` | translation panel |
-| `rss_digest` | daily digest summarization |
-| `rss_summary` | daily digest summary and keep reason |
-| `rss_titles` | daily digest title translation |
+| `translation` | `translate`, `translate_auto` |
+| `rss` | `rss_digest`, `rss_summary`, `rss_titles` |
+| `memory_summary` | `aggregate`, `merge_cross_batch`, `extract_keywords`, `decide_merge`, `gen_new`, `gen_merge`, `extract_rules`, `prune_rules`, `quality_judge`, `quality_judge_user` |
+| `memory_brain` | `entity_extract`, `fact_classify`, `entity_merge`, `contradiction`, `consolidate`, `neuron_link`, `replay_sequence`, `anchor_relevance`, `anchor_validate` |
+| `quality` | `quality_score` |
 
-Changing a prompt file takes effect on the next call; MCP-side prompts (quality scoring, consolidation, contradiction) are owned by `agent-gateway`.
+Settings → Prompts lists every prompt grouped by feature, prefilled with the current language's built-in body, validates placeholders and declared JSON output keys, and saves overrides to `<config dir>/prompts/<feature>.md` (Restore Default moves the override to Trash). Swift-side prompts take effect on the next call; gateway-processed prompts take effect right after save through `POST /api/prompts/reload`, which clears the gateway process cache.
+
+Legacy `translation.prompt` and `prompts.templates` are migrated into override files on startup and removed from `config.yaml` (the previous file is kept as `config.yaml.bak`).
 
 ### Project graph and agent mode
 
@@ -335,7 +338,7 @@ tail -f ~/.cache/utility/summarize.log     # daily summary
 
 `~/.config/utility/config.yaml` is written from `Sources/Resources/default-config.yaml` on first launch. `utility config --migrate [--dry-run]` merges newly added keys into an existing file, fixes scientific-notation scalars and keeps a `.bak` copy.
 
-The Settings window (`⌘,`) exposes every key in `default-config.yaml` with a sidebar of 14 categories, grouped forms, list/map editors, inline help and validation before saving. **Settings → Open Config** edits the file in place; `⌘↩` validates and saves. Saving writes `config.yaml.bak` and regenerates `agent-gateway.yaml`. Changes to `mcp.*` or `modelProxy.*` need the matching service restarted from the menu bar.
+The Settings window (`⌘,`) exposes every key in `default-config.yaml` with a sidebar of 14 categories (Prompts edits prompt override files rather than `config.yaml`), grouped forms, list/map editors, inline help and validation before saving. **Settings → Open Config** edits the file in place; `⌘↩` validates and saves. Saving writes `config.yaml.bak` and regenerates `agent-gateway.yaml`. Changes to `mcp.*` or `modelProxy.*` need the matching service restarted from the menu bar.
 
 | Section | Purpose |
 | --- | --- |
@@ -346,7 +349,7 @@ The Settings window (`⌘,`) exposes every key in `default-config.yaml` with a s
 | `search` | web search runtime limits (`timeoutSeconds`, `parallel`, `concurrency`) |
 | `graph` | project graph enable flag and language filter |
 | `clipboard`, `translation`, `stage`, `terminal`, `workspace` | feature settings |
-| `prompts`, `tasks`, `rss` | prompt templates, scheduled tasks, RSS feeds and daily digest |
+| `tasks`, `rss` | scheduled tasks, RSS feeds and daily digest |
 
 ```yaml
 ai:

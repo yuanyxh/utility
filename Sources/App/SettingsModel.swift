@@ -13,16 +13,24 @@ final class SettingsModel: ObservableObject {
     @Published var config: AppConfig
     @Published private(set) var status: Status = .idle
     @Published private(set) var qualityProfileOptions: [String]
+    let promptStore: PromptDraftStore
 
     private var languageObserver: NSObjectProtocol?
 
-    init(config: AppConfig = ConfigManager.shared.config) {
+    init(
+        config: AppConfig = ConfigManager.shared.config,
+        promptStore: PromptDraftStore? = nil,
+    ) {
         self.config = config
         qualityProfileOptions = SettingsOptions.qualityProfileNames
+        self.promptStore = promptStore ?? PromptDraftStore()
         languageObserver = NotificationCenter.default.addObserver(
             forName: L10n.languageDidChange, object: nil, queue: .main,
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.objectWillChange.send() }
+            MainActor.assumeIsolated {
+                self?.promptStore.refreshForLanguage()
+                self?.objectWillChange.send()
+            }
         }
         EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
             MainActor.assumeIsolated {
@@ -48,6 +56,7 @@ final class SettingsModel: ObservableObject {
             try ConfigManager.shared.reload()
             config = ConfigManager.shared.config
             qualityProfileOptions = SettingsOptions.qualityProfileNames
+            promptStore.reload()
             status = .idle
             EventBus.shared.publish(AppEvent.configReloaded)
         } catch {
@@ -60,19 +69,38 @@ final class SettingsModel: ObservableObject {
         Self.clean(&candidate)
         qualityProfileOptions = SettingsOptions.qualityProfileNames
         let errors = validate(candidate)
-        guard errors.isEmpty else {
-            status = .failed(errors.joined(separator: "\n"))
+        let promptErrors = promptStore.validateAll()
+        guard errors.isEmpty, promptErrors.isEmpty else {
+            status = .failed((errors + promptErrors).joined(separator: "\n"))
             return
         }
         do {
             try ConfigManager.shared.apply(candidate)
             config = ConfigManager.shared.config
             qualityProfileOptions = SettingsOptions.qualityProfileNames
+            let promptResult = promptStore.applyChanges()
+            if promptResult.gatewayTouched {
+                reloadGatewayPrompts()
+            }
+            guard promptResult.errors.isEmpty else {
+                status = .failed(promptResult.errors.joined(separator: "\n"))
+                return
+            }
             status = .saved
         } catch let error as ConfigApplyError {
             status = .failed(localize(error))
         } catch {
             status = .failed(L10n.Settings.saveFailed(message: error.localizedDescription))
+        }
+    }
+
+    private func reloadGatewayPrompts() {
+        Task {
+            do {
+                try await MCPClient.shared.reloadPrompts()
+            } catch {
+                debugLog("[Settings] gateway prompt reload skipped: \(error)")
+            }
         }
     }
 
@@ -345,22 +373,6 @@ final class SettingsModel: ObservableObject {
             range(L10n.Settings.fieldMcpSummaryHour, Double(mcp.summaryHour), 0, 23)
             nonNegative(L10n.Settings.fieldMcpMaxRestarts, mcp.maxRestarts)
             nonNegative(L10n.Settings.fieldMcpRestartDelay, mcp.restartDelayMs)
-        }
-
-        for key in config.prompts.templates.keys
-        where !SettingsOptions.promptFeatures.contains(key) {
-            errors.append(
-                L10n.Settings.errorUnknownOption(
-                    field: L10n.Settings.fieldPromptsTemplates, value: key,
-                ))
-        }
-        for (key, value) in config.prompts.templates
-        where SettingsOptions.promptFeatures.contains(key)
-            && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-            errors.append(
-                L10n.Settings.errorEmpty(
-                    field: "\(L10n.Settings.fieldPromptsTemplates) · \(key)"))
         }
 
         if let proxy = config.modelProxy {

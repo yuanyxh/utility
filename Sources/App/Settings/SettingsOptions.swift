@@ -3,8 +3,6 @@ import Yams
 
 /// Constrained option sets for settings fields that must match known names.
 enum SettingsOptions {
-    static let promptFeatures = ["translate", "translate_auto"]
-
     static let brainPairModes = ["v3", "v2"]
 
     static let qualityOnError = ["keep", "filter"]

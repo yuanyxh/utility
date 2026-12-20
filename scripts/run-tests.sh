@@ -58,6 +58,25 @@ else
 fi
 
 echo ""
+echo "=== 5b/9 prompt contract ==="
+PROMPTS_REPO="${GATEWAY_REPO:-$(cd .. && pwd)/agent-gateway}"
+PROMPTS_CONTRACT=""
+PROMPTS_DIR=""
+if [ -f "$PROMPTS_REPO/contracts/prompts.json" ] && [ -d "$PROMPTS_REPO/src/agent_gateway/prompts" ]; then
+    PROMPTS_CONTRACT="$PROMPTS_REPO/contracts/prompts.json"
+    PROMPTS_DIR="$PROMPTS_REPO/src/agent_gateway/prompts"
+elif [ -f Sources/Gateway/prompts.json ] && [ -d Sources/Gateway/prompts ]; then
+    PROMPTS_CONTRACT="Sources/Gateway/prompts.json"
+    PROMPTS_DIR="Sources/Gateway/prompts"
+fi
+if [ -n "$PROMPTS_CONTRACT" ]; then
+    python3 scripts/check-prompts-contract.py --contract "$PROMPTS_CONTRACT" --prompts-dir "$PROMPTS_DIR"
+else
+    echo "error: prompts.json contract not found" >&2
+    exit 1
+fi
+
+echo ""
 echo "=== 6/9 workspace-check ==="
 BIN=".build/debug/utility"
 if [ ! -x "$BIN" ]; then

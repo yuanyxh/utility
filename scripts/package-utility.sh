@@ -32,6 +32,8 @@ PYTHONPATH="$GATEWAY_REPO/src" "$PYTHON" -m agent_gateway.cli.minod --export-con
 python3 scripts/check-gateway-entries.py --entries Sources/Gateway/entries.json
 python3 scripts/check-graph-contract.py --contract Sources/Gateway/graph.json
 python3 scripts/check-data-contract.py --contract Sources/Gateway/data.json
+[ -f Sources/Gateway/prompts.json ] || { echo "error: prompts contract not exported: Sources/Gateway/prompts.json"; exit 1; }
+python3 scripts/check-prompts-contract.py --contract Sources/Gateway/prompts.json --prompts-dir "$GATEWAY_REPO/src/agent_gateway/prompts"
 python3 scripts/check-architecture.py
 # 依赖快照：首启按这份 constraints 装，上游发新版也不会改掉已发布 app 的依赖树
 "$PYTHON" -m pip freeze --exclude-editable | grep -vi '^agent[-_]gateway' > Sources/Gateway/constraints.txt
@@ -103,6 +105,7 @@ GATEWAY_IN_APP="$RES_BUNDLE/Contents/Resources/Gateway"
 [ -d "$GATEWAY_IN_APP" ] || { echo "错误: 资源 bundle 内缺少 Gateway/: $RES_BUNDLE"; exit 1; }
 ls "$GATEWAY_IN_APP"/*.whl >/dev/null 2>&1 || { echo "错误: app 内缺少 gateway wheel: $GATEWAY_IN_APP"; exit 1; }
 [ -d "$GATEWAY_IN_APP/prompts" ] || { echo "错误: app 内缺少 prompts: $GATEWAY_IN_APP"; exit 1; }
+[ -f "$GATEWAY_IN_APP/prompts.json" ] || { echo "error: prompts contract missing in app: $GATEWAY_IN_APP"; exit 1; }
 [ -f "$GATEWAY_IN_APP/entries.json" ] || { echo "错误: app 内缺少入口契约 entries.json: $GATEWAY_IN_APP"; exit 1; }
 [ -s "$GATEWAY_IN_APP/constraints.txt" ] || { echo "错误: app 内缺少依赖快照 constraints.txt: $GATEWAY_IN_APP"; exit 1; }
 

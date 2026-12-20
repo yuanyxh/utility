@@ -177,11 +177,6 @@ struct TranslationSettingsView: View {
                     allowAuto: false,
                     help: L10n.Settings.helpTranslationSecondLang,
                 )
-                SettingsTextArea(
-                    title: L10n.Settings.fieldTranslationPrompt,
-                    text: $model.config.translation.prompt,
-                    help: L10n.Settings.helpTranslationPrompt,
-                )
             }
         }
         .formStyle(.grouped)

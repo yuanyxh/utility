@@ -70,6 +70,24 @@ final class MCPClient {
         return text
     }
 
+    /// Clear the gateway process prompt cache after prompt overrides are saved.
+    func reloadPrompts() async throws {
+        let response: ReloadPromptsResponse = try await postJSON(
+            "/api/prompts/reload",
+            body: [:],
+            timeout: 5
+        )
+        guard response.ok else {
+            throw MCPError.serverError(200, response.error ?? "prompt reload failed")
+        }
+    }
+
+    private struct ReloadPromptsResponse: Decodable {
+        let ok: Bool
+        let cleared: Int?
+        let error: String?
+    }
+
     // MARK: - Internal
 
     func qualityScoreBatch(

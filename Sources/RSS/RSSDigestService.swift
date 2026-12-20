@@ -745,7 +745,8 @@ final class RSSDigestService {
         maxTokens: Int,
         cfg: RSSDailyConfig
     ) async -> [String: Any]? {
-        guard let prompt = RSSPrompt.render(feature, variables) else {
+        let prompt = PromptManager.shared.prompt(for: feature, variables: variables)
+        guard !prompt.isEmpty else {
             debugLog("[RSS] prompt missing: \(feature)")
             return nil
         }
@@ -1283,49 +1284,5 @@ final class RSSDigestService {
             index = text.index(after: index)
         }
         return objects
-    }
-}
-
-/// Loads a bundled feature prompt and fills its `{name}` placeholders once.
-enum RSSPrompt {
-    static func render(_ feature: String, _ variables: [String: String]) -> String? {
-        guard let text = raw(feature),
-            let regex = try? NSRegularExpression(pattern: #"\{([A-Za-z_][A-Za-z0-9_]*)\}"#)
-        else { return raw(feature) }
-        let source = text as NSString
-        var result = ""
-        var cursor = 0
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
-            let literal = source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-            let key = source.substring(with: match.range(at: 1))
-            result += literal + (variables[key] ?? source.substring(with: match.range))
-            cursor = match.range.location + match.range.length
-        }
-        result += source.substring(from: cursor)
-        return result
-    }
-
-    private static func raw(_ feature: String) -> String? {
-        // SwiftPM flattens resource dirs; the language lives in the file name.
-        let candidates = [L10n.currentLanguage, L10n.baselineLanguage]
-        for language in candidates {
-            guard
-                let url = Bundle.module.url(
-                    forResource: "\(feature).\(language)",
-                    withExtension: "md"
-                ), let text = try? String(contentsOf: url, encoding: .utf8)
-            else { continue }
-            return stripFrontMatter(text)
-        }
-        return nil
-    }
-
-    private static func stripFrontMatter(_ text: String) -> String {
-        guard text.hasPrefix("---") else { return text }
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        guard let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) else {
-            return text
-        }
-        return lines[(end + 1)...].joined(separator: "\n")
     }
 }

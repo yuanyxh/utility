@@ -26,6 +26,7 @@ python3 scripts/check-examples-parity.py
 python3 scripts/check-architecture.py
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 python3 scripts/check-data-contract.py --contract ../agent-gateway/contracts/data.json
+python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json
 bash scripts/run-tests.sh
 bash scripts/e2e-isolated.sh                    # 临时 HOME 跑真实 agent 模式 + 图库增量
 bash scripts/e2e-settings.sh                    # 临时 HOME 跑真实二进制 settings-check（覆盖 + 保存往返）

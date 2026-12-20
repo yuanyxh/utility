@@ -16,5 +16,6 @@ node_modules
 Sources/Gateway/*.whl
 Sources/Gateway/prompts/
 Sources/Gateway/entries.json
+Sources/Gateway/prompts.json
 Sources/Gateway/env.json
 Sources/Gateway/constraints.txt
