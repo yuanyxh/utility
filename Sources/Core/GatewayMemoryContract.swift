@@ -13,11 +13,7 @@ public enum GatewayMemoryContract {
     public static let snapshotRestoreValidated = "validated"
     public static let snapshotRestoreRestored = "restored"
     public static let snapshotFinalDir = "snapshots/memory"
-    public static let snapshotRequiredManifestFields: [String] = [
-        "package", "contract_version", "schema", "schema_version", "created_at", "updated_at", "status", "embedder",
-        "batch_size", "max_points", "time_budget_seconds", "collections", "collection_names", "point_count",
-        "payload_count", "expected_point_count", "shard_count", "shards", "cursor",
-    ]
+    public static let snapshotRequiredManifestFields: [String] = ["package", "contract_version", "schema", "schema_version", "created_at", "updated_at", "status", "embedder", "batch_size", "max_points", "time_budget_seconds", "collections", "collection_names", "point_count", "payload_count", "expected_point_count", "shard_count", "shards", "cursor"]
     public static let legacyEmbedderTag = "minilm384"
     public static let hotCollectionBase = "mem0"
     public static let hotArchiveSuffix = "_archive"
@@ -33,14 +29,9 @@ public enum GatewayMemoryContract {
     public static let snapshotRestoreEndpoint = "/api/memory/snapshot/restore"
     public static let scheduleTasks: [String] = ["archive", "consolidation", "replay", "pending_reconcile"]
     public static let scheduleStatuses: [String] = ["idle", "running", "ok", "timeout", "error", "skipped", "disabled"]
-    public static let scheduleTaskFields: [String] = [
-        "task", "status", "enabled", "last_started_at", "last_finished_at", "last_duration_ms", "last_error",
-        "last_trace_id", "last_result", "next_run_at", "interval_seconds",
-    ]
+    public static let scheduleTaskFields: [String] = ["task", "status", "enabled", "last_started_at", "last_finished_at", "last_duration_ms", "last_error", "last_trace_id", "last_result", "next_run_at", "interval_seconds"]
     public static let scheduleLogEvent: String = "schedule_run"
-    public static let scheduleLogFields: [String] = [
-        "msg", "trace_id", "task", "status", "started_at", "ended_at", "elapsed_ms", "error",
-    ]
+    public static let scheduleLogFields: [String] = ["msg", "trace_id", "task", "status", "started_at", "ended_at", "elapsed_ms", "error"]
     public static let snapshotStatusValues: [String] = ["incomplete", "complete", "failed"]
     public static let snapshotRestoreStatusValues: [String] = ["validated", "restored"]
     public struct EmbedderModel: Sendable, Equatable {
@@ -52,16 +43,8 @@ public enum GatewayMemoryContract {
         public let hotRootName: String
     }
     public static let knownEmbedders: [EmbedderModel] = [
-        EmbedderModel(
-            model: "jinaai/jina-embeddings-v2-base-zh", tag: "jinazh768", dims: 768, identity: "jinazh768:768",
-            maxTokens: 8192, hotRootName: "mem0_jinazh768"),
-        EmbedderModel(
-            model: "sentence-transformers/all-MiniLM-L6-v2", tag: "minilm384", dims: 384, identity: "minilm384:384",
-            maxTokens: 256, hotRootName: "mem0"),
+        EmbedderModel(model: "jinaai/jina-embeddings-v2-base-zh", tag: "jinazh768", dims: 768, identity: "jinazh768:768", maxTokens: 8192, hotRootName: "mem0_jinazh768"),
+        EmbedderModel(model: "sentence-transformers/all-MiniLM-L6-v2", tag: "minilm384", dims: 384, identity: "minilm384:384", maxTokens: 256, hotRootName: "mem0"),
     ]
-    public static let snapshotErrorCodes: [String] = [
-        "snapshot_embedder_mismatch", "snapshot_incomplete", "snapshot_invalid_manifest", "snapshot_invalid_state",
-        "snapshot_locked", "snapshot_missing_dir", "snapshot_point_mismatch", "snapshot_quota_exceeded",
-        "snapshot_timeout",
-    ]
+    public static let snapshotErrorCodes: [String] = ["snapshot_embedder_mismatch", "snapshot_incomplete", "snapshot_invalid_manifest", "snapshot_invalid_state", "snapshot_locked", "snapshot_missing_dir", "snapshot_point_mismatch", "snapshot_quota_exceeded", "snapshot_timeout"]
 }

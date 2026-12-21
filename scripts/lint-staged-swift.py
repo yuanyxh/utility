@@ -7,7 +7,16 @@ import re
 import subprocess
 import sys
 
-GENERATED = {"Sources/Core/L10nKeys.swift"}
+GENERATED = {
+    "Sources/Core/L10nKeys.swift",
+    "Sources/Core/ProtocolConventions.swift",
+    "Sources/Core/GatewayConfigSchema.swift",
+    "Sources/Core/GatewayRuntimeContract.swift",
+    "Sources/Core/GatewayGraphProtocol.swift",
+    "Sources/Core/GatewayToolCatalog.swift",
+    "Sources/Core/GatewayMemoryContract.swift",
+    "Sources/Core/GatewayDomainContracts.swift",
+}
 HUNK_RE = re.compile(r"\+(\d+)(?:,(\d+))?")
 DIAG_RE = re.compile(r"(.+?):(\d+):(\d+): error: (.*)")
 

@@ -27,9 +27,7 @@ public enum GatewayQualityContract {
     public static let forms: [String] = ["article", "announcement", "reference", "news_brief", "aggregation", "other"]
     public static let kinds: [String] = ["article", "digest"]
     public static let gates: [String] = ["analysis", "mechanism", "evidence", "value"]
-    public static let scoreBatchBodyFields: [String] = [
-        "items", "profile", "reason_language", "max_chars", "timeout", "concurrency", "filter_types",
-    ]
+    public static let scoreBatchBodyFields: [String] = ["items", "profile", "reason_language", "max_chars", "timeout", "concurrency", "filter_types"]
     public static let scoreBatchRequiredFields: [String] = ["items"]
     public static let filterTypesNormalization = "collapse whitespace, deduplicate preserving order"
     public static let filterTypesAccepted = "any non-empty string list (request-defined)"
