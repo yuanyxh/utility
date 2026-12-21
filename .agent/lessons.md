@@ -131,3 +131,13 @@ temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样�
 决策：评分用原始正文按 `quality.maxChars` 截取并显式传 `truncated`，摘要/预览才用预算降级；形式类标签才在阈值前硬否决，
 发布/声明/安全/过浅不独立否决；影响提示词或结果的信号（含 `truncated`）必须进入缓存键。
 适用范围：utility RSS 质量评分链与 agent-gateway quality 服务。
+
+## 稳定运行的数据修补不能只靠手动脚本（2026-12-21）
+
+场景：生产 `anchor_worthy` 出现 NULL 后只提供手动 `backfill_memory_facts.py --rejudge-anchors`。
+事实：`backfill_memory_facts.py` 无任何调度调用方，仅 CLI `run` 触发 `_run_rejudge_anchors`；
+现有 `consolidation_scheduler` 只跑 daily/weekly 维护；`.agent/decisions.md` 2026-12-19
+将「NULL 只告警统计不自动回填」记为 Agent D3 决定，依据 review 报告，无用户批准记录。
+决策：需要持续稳定的数据修补必须有自动、可重试、有界的后台机制并记录失败与指标；
+默认行为、后台自动化与成本支出必须先取得用户确认，不得由 Agent 以 D3 自行拍板。
+适用范围：utility 与 agent-gateway 的记忆维护、回填脚本和后台调度设计。

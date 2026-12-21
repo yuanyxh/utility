@@ -15,18 +15,14 @@
 - 所有环境变量通过内联 cmd 字符串传入，不使用 buildEnv()
 - **任务子进程环境坑**：`TaskExecConfig.toProcess()` 不设置环境变量，子进程完整继承 Utility.app（launchd 启动的 GUI 进程）的受限 PATH——**缺 homebrew 路径**。凡命令依赖 PATH 找可执行文件（如 claude）的任务，`agentCli`/cmd 必须写**全路径**（如 `/opt/homebrew/bin/claude`），否则运行时 `FileNotFoundError` 秒退（2026-08-19 实测崩溃，该任务后因管线整体移除已不存在，但坑本身与任务无关）
 
-示例模式（AppDelegate.swift，mcp-summary）：
+示例模式（`Sources/Task/InternalTasks.swift`）：
 ```swift
-guard let mcp = ConfigManager.shared.config.mcp /* ... */ else {
-    TaskScheduler.shared.unregisterInternalTask(named: "mcp-summary")
-    return
-}
-
-let cmd = [
-  "KEY=\(value)",
-  "python3", scriptPath,
-].joined(separator: " ")
-
-let task = TaskConfig(name: "mcp-summary", trigger: trigger, exec: .sh(cmd), ...)
+let task = TaskConfig(
+    name: "mcp-summary",
+    trigger: trigger,
+    exec: .sh(TaskScheduler.sharedGateCommand(entry: GatewayEntry.summarize)),
+    enabled: enabled,
+)
 TaskScheduler.shared.registerInternalTask(task)
 ```
+任务命令必须按模块名经 `GatewayEntry` 与 `PythonScriptRunner` 构造，不得在宿主写 `.py` 路径；`.sh` 任务的 env 由 `taskEnvironmentOverrides()` 统一提供。

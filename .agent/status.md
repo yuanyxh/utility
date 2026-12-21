@@ -2,7 +2,7 @@
 
 ## 当前目标
 
-2026-12-21 依赖升级与版本 `1.3.15` 部署完成（15:27 打包、15:30 启动核验通过）：SwiftPM 升级 GRDB 7.12.1、Yams 6.4.1、SwiftTerm 1.99.6、swift-png 4.5.3；宿主生产 venv 同步 gateway 已测版本并移除孤儿 jusText；包内 constraints 已为新快照，约束安装一次成功无回退；两仓文档契约已同步。
+2026-12-21 跨仓协议化 P0-P9 收口并同步两仓文档契约：gateway 导出 16 个契约 + manifest，本仓 `Sources/Gateway/*.json` 逐字节一致，`check-contracts.py` 16 项与 7 个生成器校验通过；`1.3.17` 已部署，生产 `anchor_worthy` 自动重判首轮 57 → 5 条 NULL 待退避重试，旧告警文案源码已改为提示自动重判（待下次打包生效）；生产配置 7 个失效键已清理、Qdrant 37 个陈旧锁移入废纸篓；依赖升级与 `1.3.15` 部署核验曾完成（SwiftPM GRDB 7.12.1、Yams 6.4.1、SwiftTerm 1.99.6、swift-png 4.5.3；宿主生产 venv 同步 gateway 已测版本并移除孤儿 jusText）。
 
 - 2026-12-18 双仓清理保留记录：已移除 `MarkdownPreviewView` 及 `marked` 资源、`menubar-icon*` 资源、`PanelManager.hasVisiblePanel`、`PythonScriptRunner.runCaptureOutput` 与 `PythonProcessError`、`RSSDigestRender.summaryLine`、`GatewayEntry.astExtractor`、失效迁移脚本 `scripts/memory-status-migrate.py`；文档：`scanner.md` 移除，`design-notes.md` 归档到 `.agent/plans/legacy/`，架构文档与索引同步，README 双语重写；保留 `EventBus.unsubscribe(_:id:)` / `unsubscribeAll(for:)`、`TodaySummary.cache_read_tokens`、`core/synonyms.py`；已移除 gateway 旧 `config.yaml` / `UTILITY_*` 兼容层与 `.utility/` 项目状态回退。
 
@@ -22,6 +22,10 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-21 | `python3 scripts/check-contracts.py` / `python3 scripts/gen-contracts.py --check` | ok（16 项契约、7 个生成器；两仓 16 契约 + manifest 逐字节一致） |
+| 2026-12-21 | `bash scripts/run-tests.sh` | 通过（228 tests，8/8 检查，overfitting 530 files 0 findings） |
+| 2026-12-21 | `bash scripts/e2e-settings.sh` | 通过（coverage 127/127、roundtrip ok、72 生成键覆盖、14 分类渲染、生产配置哈希未变） |
+| 2026-12-21 | `python3 scripts/check-overfitting.py` | 530 files, 0 findings |
 | 2026-12-21 | 基座升级 1.7.3 → 1.8.0 后 `verify-instantiation.sh` | 0 errors / 0 warnings；`check-overfitting.py` 475 files, 0 findings |
 | 2026-12-21 | 基座升级 1.7.2 → 1.7.3 后 `verify-instantiation.sh` | 0 errors / 0 warnings；`check-overfitting.py` 459 files, 0 findings |
 | 2026-12-21 | 部署核验 1.3.15 | 包内 constraints 新快照、约束安装一次成功、9001/8613 健康、15:30 起日志无 ERROR |
