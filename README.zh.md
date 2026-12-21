@@ -202,6 +202,8 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 | cold | Qdrant 集合 `knowledge_base` | 聚合摘要 | 长期保留；`mcp.archiveDays` |
 | notes | 笔记目录下的 Markdown / 文本 | 沉淀文档 | 永久 |
 
+归档 pass 会把热层归档点物理迁出到同存储的 `<hot>_archive` Qdrant 集合；`GET/POST /api/memories/archive` 查询状态并接受 `run`/`rollback`，`memory_get` 与生命周期操作跨热层/归档层读取与搬移。
+
 记忆图（`memory_graph.sqlite`）保存版本链、episode 归属、提及、事实边、记忆锚点以及由加权突触组成的联想网络；`recall` 合并密集热/冷检索、全量词面记忆臂与笔记关键词兜底。记忆锚点把有长期证据的实体晋升为锚点，并在 `recall` 与 `anchor_get` 中注入受限的事实画像。
 
 工具列表：

@@ -119,6 +119,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 记忆覆盖必须「先 add 成功后软标记旧条」，禁止先 delete；禁止原地更新正文；消费方用 `processed & (bit0|bit1)` 跳过已沉淀/已作废条目
 - 图节点 metadata 由 `link.record_hot_memory` 的 `node_meta` 白名单**整块覆盖**：新增要持久化的节点字段必须同时进白名单（`level`/`importance`/`protected`/`tags`/`confidence` 已加），否则下一次写入即丢
 - 摘要折叠：`_write_memory` 去重命中时返回既有节点 id，折叠方必须把它排除出归档名单；层级上限 3，达顶的节点不再折叠但仍占预算名额
+- 归档条目物理迁出：归档 pass 无条件把归档点复制到同存储 `<hot>_archive` collection、校验 payload 后删除热层点；`GET/POST /api/memories/archive` 仅支持 `run`/`rollback`，无开关与配置键；`memory_get`、状态设置/恢复、supersede、processed 位与 purge 感知归档层，恢复 active 带向量搬回热层
 - 冷层集合维度不一致：`logger.error` + **禁用冷层**，不拒绝启动
 - 同义词只来自用户配置 `MCP_SYNONYMS`（无内置表），在查询词扩展时并入 `split_terms`；工具默认值 = 内置默认 + 用户增量；对应 env 不进 `config.py`，由契约脚本单独交叉断言
 - schema 的 `default` 与 handler 兜底必须同源（`arg_default()`）
@@ -181,6 +182,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 集成与端到端验证前用 `sandbox` 建一次性环境，禁用生产凭据与数据
 - 记忆、规则与用户当次修正冲突时停止确认，旧条目标记 superseded
 - 证据分级（TST-07）：L1 存在性（构建/符号/路径可达）、L2 行为（脚本或日志断言）、L3 端到端（真实交互/截图）。汇报必须标注级别，未达 L3 时列出待验项
+- 架构与逻辑升级一次到位：不考虑降级、不保留旧架构旧逻辑、不做兼容回退、不加开关或配置项，直接升级到新架构并移除旧实现
 
 ## 未来规划
 - **仓边界（2026-10-26 定）**：Python 能力层迁往独立仓 `agent-gateway`（随 app 分发 wheel，首启装 venv）；

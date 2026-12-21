@@ -202,6 +202,8 @@ Memory is layered:
 | cold | Qdrant collection `knowledge_base` | consolidated summaries | long-lived; `mcp.archiveDays` |
 | notes | Markdown / text under the notes dir | sedimented documents | permanent |
 
+Archived hot points are physically relocated to a sibling `<hot>_archive` Qdrant collection during the archive pass; `GET/POST /api/memories/archive` reports status and accepts `run`/`rollback`, and `memory_get` plus lifecycle operations read and move points across hot and archive.
+
 The memory graph (`memory_graph.sqlite`) stores version chains, episode membership, mentions, fact edges, anchors and an associative network of weighted synapses; `recall` combines dense hot/cold search, a full-scan lexical memory arm and notes keyword fallback. Memory anchors promote durable entities and inject bounded fact profiles into `recall` and `anchor_get`.
 
 Tools:

@@ -54,19 +54,20 @@
 - **MCP 层文案统一英文，重复的收敛为常量**：这一层（工具返回、HTTP 端点、`logger.*`）面向**模型与开发者**，不与 `GATEWAY_LANG` 联动——面向终端用户的文案在 Swift 侧由 `L10n` 覆盖。盘点时发现 `'Hot layer not initialized'` 硬编码了 **6 处**，`set_memory_processed` 的 3 条参数校验在 MCP handler 与 HTTP 端点**各写一份**且是中文（与其余英文错误混着）——现收敛为 `ERR_*` 常量与 `err_bit_out_of_range()` 共用。判定口径：**重复出现的文案必须走常量**（单处出现的抽常量没有收益，重复的才有漂移风险；同一状态在两条入口提示不同，调用方无从归纳怎么改参数）
 ### 记忆生命周期（2026-10-23）
 
-- `status` 是生命周期的唯一来源：`active` / `superseded` / `deleted`，缺省视为 `active`；`disputed` 仍只表达事实矛盾，不复用为生命周期
+- `status` 是生命周期的唯一来源：`active` / `superseded` / `archived` / `deleted`，缺省视为 `active`；`disputed` 仍只表达事实矛盾，不复用为生命周期
 - 覆盖必须「add 成功后再 update 旧条 metadata」，禁止先 delete；**禁止原地 update 记忆正文**（若将来必须原地更新，`processed` 置 0 且 `revision+1`，否则摘要流程会跳过演进后的内容）
 - `processed`：bit0=已摘要、bit1=已作废；覆盖时只置 bit1 并保留 bit0，消费方用 `processed & (bit0|bit1)` 跳过
 - 写入前对 active 热层做判重：≥0.97 幂等返回已有 id；0.90–0.97 正常落库并在返回里给出 `similar`
 - `recall` / `catch_up` / `/api/memories/recent` 默认过滤非 active，`include_superseded` 才返回历史版本；`/api/memories/status` 是手工纠错入口
 - 冷层摘要 payload 写 `source_memory_ids`；覆盖时对应点标 `stale`，检索默认过滤
 - 超期清理：`superseded`/`deleted` 30 天，`active` 180 天
+- 归档物理迁出（2026-12-21）：归档 pass 无条件把热层归档点复制到同存储的 `<hot>_archive` collection、校验 payload 后删除热层点；`GET /api/memories/archive` 返回 `hot_archived`/`archive_points`，`POST` 仅接受 `run`/`rollback`；`memory_get`、状态设置/恢复、supersede、processed 位与 purge 感知归档层，恢复 active 时带向量搬回热层并自愈双份残留；无配置文件键与开关
 
 - 依赖清单唯一来源是 gateway 仓 `pyproject.toml` 的 extras（`proxy`/`memory`/`server`），不再有 `requirements.txt`
 
 ## 宿主侧接入补充（2026-11-03 从 AGENTS.md 迁入）
 
-- server.py 只保留入口 / HTTP endpoints / 项目与网页工具；记忆子系统在 `server_memory.py`，工具 schema 在 `server_tool_schema.py`，归档在 `server_archive.py`，技能扫描在 `server_skills.py`，共享常量/状态/工具在 `server_constants.py` / `server_state.py` / `server_utils.py`。`hot_memory` / `qdrant` 一律经 `server_state` 存取，禁止再引入模块级全局
+- server.py 只保留入口 / HTTP endpoints / 项目与网页工具；记忆子系统在 `server_memory.py`，记忆图工具在 `server_memory_graph.py`，宿主 REST 能力在 `server_rest.py`，工具注册在 `server_tools.py`，工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`，共享工具在 `server_utils.py`。`hot_memory` / `qdrant` 运行态一律经 `core/runtime_state.py` 存取，禁止模块级全局
 - `token_proxy.handle_proxy` 只做编排：`_prepare_request` → `_apply_rewrites` → `_forward`，共享字段放在 `_ProxyState`
 - 常驻进程（server.py / token_proxy.py）生命周期统一由 `PythonDaemon` 守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager` / `TokenProxyManager` 负责业务决策（State 语义、EventBus 广播、复用探测、通知）
 - server.py 所有配置从环境变量读取（`PythonScriptRunner.baseEnvironment()` 提供公共 AI/路径配置，脚本专属变量经 `environment(overrides:)` 注入——如 MCP_PORT/QDRANT_PATH/FASTEMBED_CACHE_PATH），实时构建，不解析 sys.argv；`QDRANT_PATH` 必须由 Swift 注入，Python 侧不再提供个人路径默认值
