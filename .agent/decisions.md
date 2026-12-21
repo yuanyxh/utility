@@ -183,3 +183,13 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：OSV 无当前公告；逐项核查发布说明无影响本仓用法的破坏性变更（Yams 仅异常类型变化，SwiftTerm 签名变化仅影响未使用的 AppleTerminalView）。
 
 **验证**：每批后 `swift build` 与 `bash scripts/run-tests.sh` 通过（203 tests，9/9 检查）；终端交互 L3 待验。回滚点：`git checkout -- Package.resolved && swift package resolve`。
+
+## 2026-12-21 基座升级 1.8.0：共享权威与薄适配器
+
+**决策**：按 `protocols/zh/upgrade-seeds.md` 从 1.7.3 升级到 1.8.0：旧 `agent.platform: claude-code` 迁移为单元素 `agent.platforms: [claude-code]`（不新增平台）；9 个路径规则权威正文由 `.claude/rules/<name>.md` 迁入 `.agent/rules/<name>.md`，`.claude/rules/<name>.md` 保留 `paths` 头部与指向权威文件的指针；7 个技能权威正文由 `.claude/skills/<name>/SKILL.md` 迁入 `.agent/skills/<name>/SKILL.md`（保留 `name`/`description` 头部与完整正文），平台入口改为同头部加指针；`.agent/rules/collaboration.md` 同步增补 COL-09。
+
+**理由**：1.8.0 确立 `.agent/` 共享权威与平台薄入口，避免多平台分叉副本；项目为单平台 claude-code，按单元素列表迁移即可。
+
+**冲突与跳过**：无同名规则或技能冲突，项目既有技能与路径规则正文完整保留；`protocols/zh/protocol.md` 属种子协议层，不复制进项目。
+
+**生效范围与回退**：`.claude/rules/*` 与 `.claude/skills/*` 的平台入口改为指针，权威内容只在 `.agent/` 维护；回退依据为升级前提交 `a91311f`（恢复原 `.claude/rules` 与 `.claude/skills` 文件，移除新增 `.agent/rules/<9 个路径规则>.md` 与 `.agent/skills/`，写回 `seed_version: 1.7.3` 与 `agent.platform: claude-code`）。

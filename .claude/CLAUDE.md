@@ -169,8 +169,8 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 决策与教训：`.agent/decisions.md`、`.agent/lessons.md`
 - 环境与驱动方式：`.agent/environment.md`（含可脚本化入口与已知缺口）
 - 领域：`.agent/domains/macos-desktop-app.md`、`.agent/domains/terminal-integration.md`
-- 规则（由技能读取）：`.agent/rules/{testing,engineering,design,vcs,ui,observability,documentation,protocolization}.md`
-- 技能：`.claude/skills/{build,hunt,review,learn,upgrade,steward,sandbox}/SKILL.md`
+- 规则（权威正文在 `.agent/rules/`）：技能规则 `{testing,engineering,design,vcs,ui,observability,documentation,documentation-audience,generalization,protocolization,collaboration}.md`；路径规则 `.claude/rules/*.md` 只保留 `paths` 并指向 `.agent/rules/`
+- 技能：权威正文 `.agent/skills/{build,hunt,review,learn,upgrade,steward,sandbox}/SKILL.md`；平台入口 `.claude/skills/*/SKILL.md` 只做指针
 - 知识索引：`.agent/knowledge/README.md`
 - 体检与隔离：`.agent/agent-health.md`、`.agent/sandbox.md`；钩子 `.claude/hooks/agent-maintenance.sh`（SessionStart）
 
