@@ -1,15 +1,15 @@
 # 环境探测
 
-探测时间：2026-12-02（复核；平台与 VM 状态沿用 2026-11-20 结论）
+探测时间：2026-12-21（复核；平台与 VM 状态沿用 2026-11-20 结论）
 
 ## 平台
 
 | 项 | 值 | 状态 |
 | --- | --- | --- |
-| macOS | 27.2.1 (26B131) | 可用 |
+| macOS | 27.3 (26C62) | 可用 |
 | 架构 | arm64 | 可用 |
-| Xcode | 27.2 (27B52) | 可用 |
-| Swift | 6.4.2 (swiftlang-6.4.2.1.9) | 可用 |
+| Xcode | 27.3 (27C47) | 可用 |
+| Swift | 6.4.4 (swiftlang-6.4.4.3.6) | 可用 |
 | git | 2.56.1 | 可用 |
 | tmux | 3.8（/opt/homebrew/bin） | 可用，终端功能必需 |
 | swift-format | 6.4.4（`xcrun swift-format`，Xcode 内置） | 格式门；项目内 `.swift-format` 定义 120 列、4 空格 |
@@ -76,6 +76,6 @@
 | 项 | 值 | 状态 |
 | --- | --- | --- |
 | Swift | 6.4.4 (swiftlang-6.4.4.3.6) | 可用 |
-| Utility.app | 1.3.12（已安装并运行） | 可用 |
+| Utility.app | 1.3.15（15:27 安装、15:30 启动，MCP 32431 / proxy 32429） | 可用 |
 | SwiftPM 依赖 | GRDB 7.12.1、Yams 6.4.1、SwiftTerm 1.99.6、swift-png 4.5.3 | 2026-12-21 升级，见 `.agent/upgrades.md` |
-| 宿主生产 venv | 已同步 gateway 已测版本（保留 protobuf 6.33.6/tokenizers 0.23.3），jusText 已移除 | 需重启 Utility 与所有 `utility -a` 会话生效 |
+| 宿主生产 venv | 已同步 gateway 已测版本（保留 protobuf 6.33.6/tokenizers 0.23.3），jusText 已移除 | 随 1.3.15 重启生效，constraints 安装一次成功 |

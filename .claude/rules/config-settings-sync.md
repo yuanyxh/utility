@@ -1,3 +1,16 @@
+---
+paths:
+  - "Sources/Resources/default-config.yaml"
+  - "Sources/Core/ConfigTypes.swift"
+  - "Sources/App/SettingsCatalog.swift"
+  - "Sources/App/Settings/**"
+  - "Sources/Resources/*.json"
+  - "README*.md"
+  - ".claude/CLAUDE.md"
+  - "AGENTS.md"
+  - ".claude/docs/architecture/config.md"
+---
+
 # 配置项与可视化设置同步
 
 > 新增、重命名或删除 `default-config.yaml` 配置键时生效。
