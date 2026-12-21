@@ -22,6 +22,7 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-21 | 基座升级 1.7.2 → 1.7.3 后 `verify-instantiation.sh` | 0 errors / 0 warnings；`check-overfitting.py` 459 files, 0 findings |
 | 2026-12-21 | 部署核验 1.3.15 | 包内 constraints 新快照、约束安装一次成功、9001/8613 健康、15:30 起日志无 ERROR |
 | 2026-12-21 | `bash scripts/run-tests.sh` | 通过（203 tests，9/9 过拟合门） |
 | 2026-12-21 | `python3 scripts/check-overfitting.py` | 457 files, 0 findings |
@@ -34,4 +35,4 @@
 
 ## 基座
 
-- `seed_version: 1.7.2`（2026-12-21 升级 1.7.1 → 1.7.2：新增 `.agent/rules/generalization.md` GEN-01 至 GEN-09，`build`/`review` 技能接入读取；本地 `.claude/rules/overfitting.md` 保留；`verify-instantiation.sh` 2 errors（既有：`.claude/rules/completion-report.md`、`config-settings-sync.md` 缺 paths）/ 0 warnings）。
+- `seed_version: 1.7.3`（2026-12-21 15:49 升级 1.7.2 → 1.7.3：新增 `.agent/rules/protocolization.md` PRO-01 至 PRO-06，`build`/`review` 技能规则读取与 `.claude/CLAUDE.md` 规则索引接入；跳过 `protocols/zh/protocol.md`（种子协议层，不复制进项目）；无冲突（项目无同名规则，技能仅增量更新并保留既有定制）；回退依据：升级前提交 `0738318`，回退删除 `.agent/rules/protocolization.md`、恢复 build/review 技能与 CLAUDE.md 并写回 `seed_version: 1.7.2`；`verify-instantiation.sh` 0 errors / 0 warnings）。
