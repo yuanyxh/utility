@@ -9,14 +9,15 @@
   - ⚠️ **嵌套段必须用嵌套 struct 承接**：模板写 `mcp.neuron:` 而 struct 用平铺属性时，整块键静默失效；2026-11-11 实测 10 个 neuron 键从未生效，保存时嵌套块还会被丢弃。`readConfigOrDefault` 解码失败会回退到内置模板，进一步掩盖问题。新增段后补一条「值与默认值不同」的解码测试，默认值相等测不出来。
   - `modelProxy.clientAccel` / `clientText` 支持 `replaceDefaults`：为 true 时不再合并 Python 内置的客户端匹配/注入文本表，仅使用配置列表；默认 false 保持增量合并。
 - `modelProxy.clientAccel` / `clientText` 段例外：解码走 `ConfigTypes.decodeAny`（用 `Decoder.container(keyedBy: AnyKey.self)` 另开任意键名容器），每个键**同时登记 camelCase 与 snake_case 两种拼写**（修复上述历史失效且不破坏既有配置）
-- `modelProxy.classifierModel` 通过 `MODEL_PROXY_CLASSIFIER_MODEL` 注入（Swift 总是注入，空串表示不覆盖分类器请求模型），默认值空串只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
+- `modelProxy.classifierModel` 写入 `agent-gateway.yaml` 的 `server.proxy.classifierModel`，gateway 经统一 config 入口读取（env `MODEL_PROXY_CLASSIFIER_MODEL` 仅作覆盖）；空串表示不覆盖分类器请求模型，默认值只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
     - ⚠️ 不要用 `K(stringValue:)` 去试探键名：合成 CodingKeys 的 `init?(stringValue:)` 只认 case 名，传 snake_case 恒返回 nil，回退分支会变成死代码（实测过）
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
+- gateway 配置 schema 由 `contracts/config.json` 导出，宿主 `GatewayConfigSchema.swift` 与 `GatewayConfigWriter` 写前校验未知叶子路径；`runtime.selfManaged` 与 `legacySearch()` 双轨已移除，统一经 `agent-gateway.yaml` 与生成契约读写；配置文件名与环境变量名由生成常量 `GatewayConfigSchema.configFile` / `configEnv` 提供，代码统一走 `GatewayConfigWriter.fileName` / `fileURL(in:)` / `archivePath`
 
 ## 设置窗口（Settings）
 
 - 设置窗口左侧分类覆盖 `default-config.yaml` 全部叶子键；路径清单在 `Sources/App/SettingsCatalog.swift`，新增或修改配置键必须在同一次改动内同步默认模板、`ConfigTypes` 模型/解码、清单与表单、中英文 i18n 及文档契约，否则 `SettingsModelTests` 的覆盖断言与 `utility settings-check --coverage` 失败，规则见 `.claude/rules/config-settings-sync.md`
-- `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）此前只是未建模的顶层键，现由 `SearchConfig` 承接；`GatewayConfigWriter.legacySearch()` 仍从 `config.yaml` 导入该段到 `agent-gateway.yaml`
+- `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
 - 可选段 `mcp` / `modelProxy` 缺失或解码失败时为 `nil`：设置界面按默认值展示，绑定（`mcpBinding` / `proxyBinding`）仅在用户修改该段字段时才物化，未编辑的 `nil` 段由 `ConfigManager.apply` 的顶层未知键合并保留，避免覆盖原文件
 - `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项，再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
 - 保存沿用 `ConfigManager.apply`：整份 YAML 编码、保留未知顶层键、`config.yaml.bak` 备份、重载并写 `agent-gateway.yaml`；`search` 段随配置模型一起编码

@@ -8,7 +8,7 @@
 ### Python LLM 调用统一入口（llm_client.py）
 - Python 侧**唯一 LLM 出口**。此前三处各自实现「读配置 → 拼 body/头 → POST → 取 content → 异常吞掉」：`summary_llm._llm_chat`（同步 httpx）、`server._check_contradiction`（异步 httpx）、`proxy_usage.UsageFieldResolver._ask_model`（异步 aiohttp）
 - **不统一调用风格**：`chat`（同步 httpx）/ `achat`（异步，每次新建 `AsyncClient`——连接池绑定 event loop，本模块被两个进程导入，共享实例是偶发故障源）。强行同步化会卡死事件循环，强行异步化要改 summarize 全部调用链
-- **配置唯一来源 `config.py`**，本模块不读 env、不持默认值。`proxy_usage` 的 `LLM_API_URL/LLM_API_KEY/LLM_MODEL` 三个别名已删除（同一份配置读第二遍 + 守卫条件散落）
+- **配置唯一来源 gateway `core.config`**（显式 env → `agent-gateway.yaml` → 调用方默认），本模块不持默认值；`proxy_usage` 的 `LLM_API_URL/LLM_API_KEY/LLM_MODEL` 三个别名已删除
 - **系统提示词统一折叠进用户消息**：`llm_client.compose_user_prompt` 把 `system` 与正文合成单条 `user` 消息，不再发送 `role=system`；格式为 `---system_prompts\n{system}\n---system_prompts\n\n---content\n{content}\n---content`，`system` 为空时保持纯正文。Swift 直连请求使用同格式的 `PromptManager.composeUserPrompt`，两侧格式一致
 - **`LLMTarget` 两个判据别混**：`ready`（endpoint+model 齐备＝可发请求）+ `configured`（再要求 api_key）。**api_key 为空是合法的**——provider 的 `apiKey` 留空表示透传客户端 key，把它并进「可发请求」会让所有这些 provider 的分类直接失效
 - **协议差异按 `api_format` 分派**：鉴权头（`Bearer` ↔ `x-api-key` + `anthropic-version`）、响应取文本（`choices[0].message.content` ↔ `content[0].text`）。取文本的失败语义**有意不一致**：openai 缺 `choices` → `None`（失败），anthropic 缺 `content` → `""`（分类器既有语义：空答案）
@@ -16,10 +16,10 @@
 - `max_tokens` 包含推理 token：推理未被关闭时，模型会把预算烧在 reasoning 上并返回空内容（`finish_reason=length`），长输出调用方不要只靠调大预算
 - **503 重试策略是单一权威**：`DEFAULT_RETRY_503_MAX/DELAY` 定义在此，`token_proxy` 主转发路径 import 同一对常量（同类故障两处都要处理）。缺省 `retry_503=0` 即不重试——**自带重试环的调用方必须保持 0**（分类器按 `maxRetries` + 总预算重试，两层叠加会把打转型上游放大成 N×M 次调用）
 - 失败日志统一到 `~/.cache/utility/llm_client.log`（`msg=llm_call_failed` + `label` 保留各调用点原判定名，按旧名 grep 仍可命中）
-- **超时单一来源**：`config.yaml ai.llmTimeout` → Swift `EnvKeys.aiLLMTimeout` 注入 `AI_LLM_TIMEOUT` → `config.llm_timeout()` → `llm_client.DEFAULT_SYNC_TIMEOUT` → 三处 summarize 侧常量（`summary_llm.SUMMARY_LLM_TIMEOUT` / `summary_rules.RULES_LLM_TIMEOUT` / `summarize.AGGREGATE_LLM_TIMEOUT`）全部引用它。原先三处各写死 90/120/120——换个慢模型要改三处、漏一处就在长上下文上超时失败，且没人知道哪个值在生效。**缺省/非数字/非正值一律回退默认 120**（与 Swift `OpenAIClient.init` 的 `timeout > 0` 约定一致；**不要**套用 `general.httpTimeout` 那套「0 = 不限制」，同一个 0 在两处含义相反）。分类器/resolver 仍传自己的超时（分类器按总预算、resolver 用更短的探测值）——调用方显式传 `timeout=` 时以调用方为准
-- **⚠️ 两个超时别混**：`ai.llmTimeout`（`ConfigDefaults.llmTimeout`）= Python 侧 LLM 单次推理超时，注入 `AI_LLM_TIMEOUT`；Swift `OpenAIClient` 的请求超时走 `ConfigDefaults.defaultAITimeout`（`OpenAIClient.init` 未显式传 `timeout` 时的回退），不读任何配置项。两者默认值恰好都是 120，合并会让一侧调整意外改动另一侧
+- **超时单一来源**：`config.yaml ai.llmTimeout` → `agent-gateway.yaml llm.timeout` → gateway `core.config`（env `AI_LLM_TIMEOUT` 仅覆盖） → `llm_client.DEFAULT_SYNC_TIMEOUT` → 三处 summarize 侧常量（`summary_llm.SUMMARY_LLM_TIMEOUT` / `summary_rules.RULES_LLM_TIMEOUT` / `summarize.AGGREGATE_LLM_TIMEOUT`）全部引用它。原先三处各写死 90/120/120——换个慢模型要改三处、漏一处就在长上下文上超时失败，且没人知道哪个值在生效。**缺省/非数字/非正值一律回退默认 120**（与 Swift `OpenAIClient.init` 的 `timeout > 0` 约定一致；**不要**套用 `general.httpTimeout` 那套「0 = 不限制」，同一个 0 在两处含义相反）。分类器/resolver 仍传自己的超时（分类器按总预算、resolver 用更短的探测值）——调用方显式传 `timeout=` 时以调用方为准
+- **⚠️ 两个超时别混**：`ai.llmTimeout`（`ConfigDefaults.llmTimeout`）= Python 侧 LLM 单次推理超时，经 `llm.timeout` 消费；Swift `OpenAIClient` 的请求超时走 `ConfigDefaults.defaultAITimeout`（`OpenAIClient.init` 未显式传 `timeout` 时的回退），不读任何配置项。两者默认值恰好都是 120，合并会让一侧调整意外改动另一侧
 - ⚠️ **坑：类内同名方法会静默覆盖**——新写的 `_classify` 覆盖了已有的 `_classify(turns)`，调用方拿到的是 `TypeError: missing 3 required positional arguments`，且只在运行到该路径时才暴露。新方法命名要避开既有名（现为 `_classify_with_provider`）
-- 契约脚本（提示词/参数描述/env 注入点交叉断言）随 Python 源码迁到 `agent-gateway` 仓；本仓不再有 `check-router-config-contract.py`
+- 契约由 gateway 导出 `contracts/prompts.json`（含 `file_sha256`、loader 目录优先级、reload 端点与 `llm.system_prompt_folding` 分隔符）；宿主 `GatewayPromptContract` 由 `scripts/gen-domain-contracts.py` 生成，`check_contracts.py` 校验文件哈希与折叠格式
 
 ### 提示词外置（prompt_loader.py + PromptManager.swift + prompts/）
 - 提示词**不再写死在代码里**：Python 侧全部模板（含记忆网络的 `neuron_link`/`entity_extract`/`replay_sequence`/`consolidate`/`prune_rules`，清单以 gateway 仓 `prompts/<lang>/` 目录为准）与 Swift 侧 5 个（`translate`/`translate_auto`/`rss_digest`/`rss_summary`/`rss_titles`）都在 gateway 仓的 `prompts/<lang>/<feature>.md`，打包时拷进 `Sources/Gateway/prompts/`，随 `.copy("Gateway")` 分发（bundle 内 `Gateway/prompts/...`）。**system 与 user 各占一份文件**——`quality_judge` 的 user 前缀原先硬编码为 `f"记忆内容：\n{text}"`，英文环境下会变成「中文前缀 + 英文 system」
@@ -39,7 +39,7 @@
 ### 提示词清单协议与可视化设置（PromptCatalog.swift + PromptSettings）
 
 - gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`quality`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）
-- 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）按组渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
+- 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）并按 `GatewayPromptContract`（`overrideDirName`/`reloadEndpoint`/分隔符）校验后渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
 - 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 由 `LegacyPromptMigration` 在 `ConfigManager.load()` 前迁移并清理，原配置保留 `.bak`，非法旧正文与 `targetLang=auto` 下的旧内联提示词语义变化写 `~/.cache/utility/prompt-migration.log`
 - 保存 gateway 侧提示词（runtime=gateway 分组）后宿主调用 `POST /api/prompts/reload` → `prompt_loader.clear_cache()`；Swift 侧提示词无缓存，下次调用即生效
 - 设置页文本域默认显示当前语种内置正文；存在合法覆盖文件才显示「已自定义」徽标（无「使用内置」徽标）；存在覆盖或草稿与内置不同时显示小号有边框「恢复默认」按钮。校验规则：非空、≤256 KB、占位符集合与契约一致、正文包含声明的每个 `"json_key"`；不通过显示红色 danger 文案并阻断保存

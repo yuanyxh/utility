@@ -38,7 +38,7 @@ public final class ConfigManager {
         let data = try Data(contentsOf: configFile)
         let decoder = YAMLDecoder()
         config = try decoder.decode(AppConfig.self, from: data)
-        try? GatewayConfigWriter.write(config)
+        try GatewayConfigWriter.write(config)
         L10n.setup()
         EventBus.shared.publish(AppEvent.configDidLoad)
     }
@@ -186,11 +186,11 @@ public final class ConfigManager {
         let encoded = try encoder.encode(config)
         let yaml = Self.decimalized(try mergedWithUnknownKeys(encoded))
         let content = """
-        \(L10n.Config.headerComment)
-        \(yaml)
-        """
+            \(L10n.Config.headerComment)
+            \(yaml)
+            """
         try Self.writeWithBackup(content, to: configFile)
-        try? GatewayConfigWriter.write(config)
+        try GatewayConfigWriter.write(config)
     }
 
     /// Moves the specified provider to the front of the array as the default (default = providers[0]) and persists it.
@@ -234,9 +234,9 @@ public final class ConfigManager {
         let encoder = YAMLEncoder()
         let yaml = try encoder.encode(AppConfig())
         let commented = """
-        \(L10n.Config.headerComment)
-        \(yaml)
-        """
+            \(L10n.Config.headerComment)
+            \(yaml)
+            """
         try commented.write(to: configFile, atomically: true, encoding: .utf8)
     }
 }

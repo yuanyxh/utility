@@ -58,6 +58,7 @@ enum ArchiveMemberKind: Sendable {
     case copy
     case directory
     case sqliteBackup
+    case memorySnapshot
 }
 
 struct ArchiveMember: Sendable {
@@ -111,6 +112,12 @@ enum ArchiveError: LocalizedError, Equatable {
     case backupFailed(String)
     case writeFailed(String)
     case timeout(String)
+    case snapshotMissing(String)
+    case snapshotInvalid(String)
+    case snapshotIncomplete(String)
+    case snapshotEmbedderMismatch(String)
+    case snapshotPointMismatch(String)
+    case snapshotFailed(String, String)
 
     var errorDescription: String? {
         switch self {
@@ -132,6 +139,18 @@ enum ArchiveError: LocalizedError, Equatable {
             "Write failed: \(detail)"
         case .timeout(let detail):
             "Timed out: \(detail)"
+        case .snapshotMissing(let detail):
+            "memory snapshot missing: \(detail); export with memorySnapshot export"
+        case .snapshotInvalid(let detail):
+            "invalid memory snapshot: \(detail); re-export with memorySnapshot export"
+        case .snapshotIncomplete(let detail):
+            "incomplete memory snapshot: \(detail); resume memorySnapshot export"
+        case .snapshotEmbedderMismatch(let detail):
+            "memory snapshot embedder mismatch: \(detail); re-export with current embedder"
+        case .snapshotPointMismatch(let detail):
+            "memory snapshot point mismatch: \(detail); re-export snapshot"
+        case .snapshotFailed(let code, let detail):
+            "\(code): \(detail)"
         }
     }
 }

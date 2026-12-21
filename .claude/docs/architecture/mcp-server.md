@@ -12,7 +12,7 @@
 - **启动时校验冷层集合维度**：集合维度**首次创建即固定**，换模型后旧向量与新查询向量不可比，Qdrant 报 dimension 错误，而 `search_cold_layer` 把异常吞成一条 warning → 表现为「冷层检索静默失效、用户只觉得结果变少」。现在不一致即 `logger.error` + 处置建议（改回原模型 / 删集合按新维度重建并全量重扫）并**禁用冷层**（`qdrant = None`；其余 qdrant 用法均有 `if qdrant` 守卫，热层与项目检索照常）。降级而非拒绝启动：MCP 服务还承载热层记忆与项目检索，为一个冷层维度不符让整体不可用，损失大于收益
 - 热层初始化含 PostHog 遥测 SSL 握手，双重禁用：模块级 `posthog.disabled = True` + 环境变量 `MEM0_TELEMETRY=False`（后者更关键——mem0 的 `AnonymousTelemetry` 创建独立 PostHog 实例，不受 `posthog.disabled` 影响）
 - 热层惰性初始化：不在模块加载阶段执行，由 `_ensure_hot_memory()` 在首次工具调用时触发
-- `FASTEMBED_CACHE_PATH`（注意不是 `FASTEMBED_CACHE_DIR`）是 fastembed 读取的环境变量名，两处设置此变量：server.py 模块级 + Swift `MCPProcessManager.serverEnvironment`（经 `PythonScriptRunner.environment(overrides:)` 注入）
+- `FASTEMBED_CACHE_PATH`（注意不是 `FASTEMBED_CACHE_DIR`）是 fastembed 读取的环境变量名，由宿主首启安装器与 gateway 配置 `memory.embedder.cacheDir` 共同提供；`contracts/env.json` 校验注入点
 - `MEM0_CONFIG["embedder"]["config"]` 不支持 `cache_dir` 参数（`BaseEmbedderConfig` 不接受），依靠 `FASTEMBED_CACHE_PATH` 环境变量让 mem0 内部 fastembed 找到已有缓存
 - `tool_resource` 工具返回已注册 skill 的附属资源：path 必须位于 `references`/`agents`/`scripts` 之下，双重校验——normpath 语法层挡 `../` 穿越 + realpath 语义层解析 symlink 后仍须位于 skill 目录真实路径内（防附属目录内 symlink 指向外部文件泄露），读取用 realpath 结果避免 TOCTOU
 - `websearch_engine` 是内置工具（`web_search.py`），不再走 Skill 层：多引擎级联（Bing/Google/搜狗/360/百度/Marginalia/Brave/DDG）、按查询语言选顺序、按引擎限流 + 连续失败冷却；可选抓取前 N 页并转 Markdown、按页与总量限长。旧 `websearch-fallback` skill 已移除，页面内容不再以 HTML 返回
@@ -33,8 +33,8 @@
 - 解析后过滤搜索引擎自身的搜索结果页（`_is_engine_page`：`sogou.com/sogou`、`baidu.com/s`、`so.com/s`、`bing.com/search` 等）；`baike.baidu.com` 等内容页与 `baidu.com/link?url=` 跳转链接不受影响
 - `_scan_skills` 递归 os.walk：目录含 SKILL.md（Waza 式目录 skill）→ 跳过 `_SKILL_SKIP_DIRS` 子目录且只注册 SKILL.md 本身；无 SKILL.md 的普通目录 → 其内所有 .md（含附属子目录）照常注册
 - `_find_skill_dir` 按 normalize 后注册名定位 skill 目录；扁平 .md skill 不在目录注册表，定位失败返回 None → `"skill not found"`（设计使然非 bug）
-- **检索同义词表 = 仅用户配置**：`config.yaml` 的 `mcp.synonyms` 经 Swift `MCPProcessManager.synonymsJSON()` 按 `synonymsEnvKey`（`MCP_SYNONYMS`）注入；`core/synonyms.py` 无内置词表，`load_synonyms()` 解析并缓存用户 JSON 对象（env 在进程启动时固定，改配置要重启服务）。词面检索臂调用 `split_expanded_terms()` 追加同义词，覆盖率与救援仍用原始 `split_terms()`，扩展不稀释原始命中。**该 env 不进 `config.py`**，脚本单独交叉断言两侧常量同值（`find_synonym_env_violations`）
-- **工具参数默认值 = 内置默认 + 用户增量**（2026-10-10）：`tool_defaults.py` 的 `TOOL_ARG_DEFAULTS` 是内置，`config.yaml` 的 `mcp.toolDefaults` 是用户增量（**同名覆盖**，键结构 **tool name → args name → 值**）。Swift `MCPProcessManager.toolDefaultsJSON()` 序列化后按 `toolDefaultsEnvKey`（`MCP_TOOL_DEFAULTS`）注入，Python `load_defaults()` 合并缓存。**该 env 不进 `config.py`**，契约第 3 组同样覆盖不到——单独交叉断言（`find_tool_defaults_env_violations`）。默认值直接决定每次调用的**返回量即 token 消耗**，故做成配置面；宿主默认模板不再重复内置值（单一来源为 `TOOL_ARG_DEFAULTS`），只在用户需要覆盖时写 `mcp.toolDefaults`
+- **检索同义词表 = 仅用户配置**：`config.yaml` 的 `mcp.synonyms` 由宿主写入 `agent-gateway.yaml` 的 `server.mcp.synonyms`（env `MCP_SYNONYMS` 仅作覆盖）；`core/synonyms.py` 无内置词表，`load_synonyms()` 解析并缓存用户对象。词面检索臂调用 `split_expanded_terms()` 追加同义词，覆盖率与救援仍用原始 `split_terms()`，扩展不稀释原始命中。**该 env 由 `config.json` 声明并映射 `server.mcp.synonyms`**，脚本交叉断言两侧常量同值（`find_synonym_env_violations`）
+- **工具参数默认值 = 内置默认 + 用户增量**（2026-10-10）：`tool_defaults.py` 的 `TOOL_ARG_DEFAULTS` 是内置，`config.yaml` 的 `mcp.toolDefaults` 是用户增量（**同名覆盖**，键结构 **tool name → args name → 值**）。宿主写入 `agent-gateway.yaml` 的 `server.mcp.toolDefaults`（env `MCP_TOOL_DEFAULTS` 仅作覆盖），Python `load_defaults()` 合并缓存。**该 env 由 `config.json` 声明并映射 `server.mcp.toolDefaults`**，脚本交叉断言两侧常量同值（`find_tool_defaults_env_violations`）。默认值直接决定每次调用的**返回量即 token 消耗**，故做成配置面；宿主默认模板不再重复内置值（单一来源为 `TOOL_ARG_DEFAULTS`），只在用户需要覆盖时写 `mcp.toolDefaults`
   - **schema 的 `default` 与 handler 兜底必须同源**：`DEFAULT_RECALL_LIMIT` / `LOOKUP_DEFAULT_LIMIT` / `IMPACT_DEFAULT_LIMIT` / `IMPACT_DEFAULT_DEPTH` 全部取自 `arg_default()`，两处各写一份字面量会漂移成「schema 声明 6、实际取 8」（recall 上次 10→8 踩过这个坑）
   - **项目图工具取代 `project_search`**：`project_lookup` / `project_impact` 必传项目根 `path`，读 `<path>/.agent-gateway/graph.sqlite`（不读环境变量，可查任意已扫描项目）；`project_search` 的 MCP/REST 入口、retrieval arm 与底层实现已于 2026-11-02 全部移除
   - `project_lookup` 已接入通用检索层：`Pipeline("project_lookup")` 单臂 + 位次分 + `PassThroughGate`，详见 `project-graph.md`
@@ -70,7 +70,7 @@
 - server.py 只保留入口 / HTTP endpoints / 项目与网页工具；记忆子系统在 `server_memory.py`，记忆图工具在 `server_memory_graph.py`，宿主 REST 能力在 `server_rest.py`，工具注册在 `server_tools.py`，工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`，共享工具在 `server_utils.py`。`hot_memory` / `qdrant` 运行态一律经 `core/runtime_state.py` 存取，禁止模块级全局
 - `token_proxy.handle_proxy` 只做编排：`_prepare_request` → `_apply_rewrites` → `_forward`，共享字段放在 `_ProxyState`
 - 常驻进程（server.py / token_proxy.py）生命周期统一由 `PythonDaemon` 守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager` / `TokenProxyManager` 负责业务决策（State 语义、EventBus 广播、复用探测、通知）
-- server.py 所有配置从环境变量读取（`PythonScriptRunner.baseEnvironment()` 提供公共 AI/路径配置，脚本专属变量经 `environment(overrides:)` 注入——如 MCP_PORT/QDRANT_PATH/FASTEMBED_CACHE_PATH），实时构建，不解析 sys.argv；`QDRANT_PATH` 必须由 Swift 注入，Python 侧不再提供个人路径默认值
+- server.py 配置统一经 gateway `core.config`（显式 env → `agent-gateway.yaml` → 默认值）读取；宿主只注入运行环境 `MCP_PORT`、`MEMORY_SERVER_URL` 等（见 `contracts/env.json` 与 `runtime.json`），不再注入 `QDRANT_PATH`、`MCP_SYNONYMS`、`MCP_TOOL_DEFAULTS` 等配置面 env；`contracts/memory.json` 定义快照、embedder 目录与 `/api/memory/schedules` 字段
 - 端口仅通过 `MCP_PORT` 环境变量传递（config mcp.port → env）
 - `MEMORY_SERVER_URL` 从配置 mcp.port 动态计算，确保总结流水线连对端口
 

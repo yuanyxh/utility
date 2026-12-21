@@ -69,6 +69,7 @@
 | 多终端（tmux / SwiftTerm） | `.claude/docs/architecture/terminal.md` |
 | 终端工作区 / 布局 / 会话恢复 | `.claude/docs/architecture/workspace.md` |
 | 配置加载（Yams / decodeIfPresent） | `.claude/docs/architecture/config.md` |
+| 跨仓契约与全局协议（宿主消费端） | `.claude/docs/architecture/contracts.md` |
 | 构建、验证与 scripts 目录 | `.claude/docs/architecture/build.md` |
 | Python 运行时 / 守护 / 日志 | `.claude/docs/architecture/python-runtime.md` |
 | Python 层位置 / 模块入口 / wheel | `.claude/docs/architecture/python-layout.md` |
@@ -117,6 +118,7 @@
 | 测试与契约 | `bash scripts/run-tests.sh` |
 | i18n | `python3 scripts/gen-l10n.py --check` + `python3 scripts/check-l10n-contract.py` |
 | 示例一致性 | `python3 scripts/check-examples-parity.py` |
+| 契约总门禁 | `python3 scripts/check-contracts.py`（16 项）与 `python3 scripts/gen-contracts.py --check`（7 个生成器） |
 | 入口契约 | `python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json` |
 | 提示词契约 | `python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json` |
 | 隔离 E2E | `bash scripts/e2e-isolated.sh`（临时 HOME，不碰真实配置与运行中实例） |

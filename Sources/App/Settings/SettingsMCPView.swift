@@ -81,16 +81,6 @@ struct MCPSettingsView: View {
             Section(L10n.Settings.groupMcpMemory) {
                 SettingsHint(L10n.Settings.hintMcpMemory)
                 SettingsIntField(
-                    title: L10n.Settings.fieldMcpHotRetentionDays,
-                    value: model.mcpBinding(\.hotRetentionDays),
-                    help: L10n.Settings.helpMcpHotRetentionDays,
-                )
-                SettingsIntField(
-                    title: L10n.Settings.fieldMcpArchiveDays,
-                    value: model.mcpBinding(\.archiveDays),
-                    help: L10n.Settings.helpMcpArchiveDays,
-                )
-                SettingsIntField(
                     title: L10n.Settings.fieldMcpProtectImportance,
                     value: model.mcpBinding(\.memoryProtectImportance),
                     help: L10n.Settings.helpMcpProtectImportance,

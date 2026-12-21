@@ -8,6 +8,8 @@ public final class TaskScheduler {
 
     /// Internal tasks (registered by modules, not user config), take priority over user tasks
     private(set) var internalTasks: [TaskConfig] = []
+    private var snapshots: [String: TaskStatusSnapshot] = [:]
+    private let snapshotLock = NSLock()
 
     private init() {
         EventBus.shared.subscribe(AppEvent.configDidLoad) { [weak self] in
@@ -143,12 +145,62 @@ public final class TaskScheduler {
 
     // MARK: - Execute
 
+    public func statusSnapshot() -> [String: TaskStatusSnapshot] {
+        let tasks = allTasks()
+        snapshotLock.lock()
+        defer { snapshotLock.unlock() }
+        var result: [String: TaskStatusSnapshot] = [:]
+        for task in tasks where !task.name.isEmpty {
+            var snapshot =
+                snapshots[task.name]
+                ?? TaskStatusSnapshot.initial(task: task.name, enabled: task.enabled)
+            snapshot.enabled = task.enabled
+            if !task.enabled {
+                snapshot.status = ProtocolConventions.DomainStatus.ScheduleRunStatus.disabled
+            }
+            result[task.name] = snapshot
+        }
+        return result
+    }
+
+    private func updateSnapshot(_ name: String, _ mutate: (inout TaskStatusSnapshot) -> Void) {
+        snapshotLock.lock()
+        defer { snapshotLock.unlock() }
+        var snapshot =
+            snapshots[name]
+            ?? TaskStatusSnapshot.initial(task: name, enabled: true)
+        mutate(&snapshot)
+        snapshots[name] = snapshot
+    }
+
     private func fireTask(_ task: TaskConfig) {
+        let started = Date()
+        let trace = GatewayClock.traceID(at: started)
+        updateSnapshot(task.name) { snapshot in
+            snapshot.status = ProtocolConventions.DomainStatus.ScheduleRunStatus.running
+            snapshot.lastStartedAt = GatewayClock.timestamp(started)
+            snapshot.lastFinishedAt = nil
+            snapshot.lastDurationMs = nil
+            snapshot.lastError = ""
+            snapshot.lastTraceId = trace
+            snapshot.lastResult = [:]
+        }
         DispatchQueue.global(qos: .utility).async { [task] in
             let result = TaskExecutor.execute(task.exec)
-
+            let ended = Date()
+            let elapsed = Int(ended.timeIntervalSince(started) * 1000)
+            let reason = result.success ? "" : (result.error.isEmpty ? "exit code != 0" : result.error)
+            self.updateSnapshot(task.name) { snapshot in
+                snapshot.status =
+                    result.success
+                    ? ProtocolConventions.DomainStatus.ScheduleRunStatus.ok
+                    : ProtocolConventions.DomainStatus.ScheduleRunStatus.error
+                snapshot.lastFinishedAt = GatewayClock.timestamp(ended)
+                snapshot.lastDurationMs = elapsed
+                snapshot.lastError = String(reason.prefix(500))
+                snapshot.lastResult = ["ok": result.success ? "true" : "false"]
+            }
             if !result.success {
-                let reason = result.error.isEmpty ? "exit code != 0" : result.error
                 debugLog("[Task] \(task.name) failed:\(String(reason.prefix(2000)))")
                 EventBus.shared.publish(
                     AppEvent.notify,

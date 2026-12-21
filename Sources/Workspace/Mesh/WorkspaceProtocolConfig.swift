@@ -11,7 +11,7 @@ struct WorkspaceProtocolConfig: Codable, Equatable, Sendable {
         enabled: Bool = true,
         startCommand: String? = nil,
         serviceName: String? = nil,
-        capabilities: [String] = ["agent"],
+        capabilities: [String] = [GatewayMeshContract.hostCapability],
     ) {
         self.enabled = enabled
         self.startCommand = startCommand
@@ -24,7 +24,9 @@ struct WorkspaceProtocolConfig: Codable, Equatable, Sendable {
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
         startCommand = try c.decodeIfPresent(String.self, forKey: .startCommand)
         serviceName = try c.decodeIfPresent(String.self, forKey: .serviceName)
-        capabilities = try c.decodeIfPresent([String].self, forKey: .capabilities) ?? ["agent"]
+        capabilities =
+            try c.decodeIfPresent([String].self, forKey: .capabilities)
+            ?? [GatewayMeshContract.hostCapability]
     }
 }
 

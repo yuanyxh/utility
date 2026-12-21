@@ -258,7 +258,7 @@ final class SettingsModelTests: XCTestCase {
             .appendingPathComponent("settings-profiles-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.trashItem(at: directory, resultingItemURL: nil) }
-        let file = directory.appendingPathComponent("agent-gateway.yaml")
+        let file = GatewayConfigWriter.fileURL(in: directory)
         let yaml = """
             quality:
               profiles:
@@ -408,7 +408,6 @@ final class SettingsModelTests: XCTestCase {
         var config = AppConfig()
         config.app.hideDockIcon = true
         config.notifications.enabled = false
-        config.runtime.selfManaged = true
         config.general.proxyEnabled = true
         config.general.httpRetryCount = 2
         config.ai.baseURL = "https://example.com/v1"

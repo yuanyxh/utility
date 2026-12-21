@@ -81,13 +81,21 @@ enum ConfigArchive {
                 continue
             }
 
-            for member in scope.members(configDir: configDir) {
+            let members = scope.members(config: config, configDir: configDir)
+            if scope == .memory, !members.contains(where: { $0.kind == .memorySnapshot }) {
+                let qdrant = ArchiveScope.qdrantRoot(config: config, configDir: configDir)
+                throw ArchiveError.snapshotMissing(qdrant.path)
+            }
+            for member in members {
                 try checkDeadline()
                 let target = staging.appendingPathComponent(member.archivePath)
                 try exportMember(
                     member,
                     to: target,
                     includesSecrets: options.includesSecrets,
+                    config: config,
+                    configDir: configDir,
+                    log: log,
                 )
                 let stats = stats(of: target)
                 try account(files: stats.files, bytes: stats.bytes)
@@ -200,6 +208,19 @@ enum ConfigArchive {
             }
         }
 
+        if manifest.scope.contains(.memory) {
+            let relative = "data/\(GatewayMemoryContract.snapshotDir)"
+            let snapshot = staging.appendingPathComponent(relative)
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: snapshot.path, isDirectory: &isDirectory),
+                isDirectory.boolValue
+            else {
+                throw ArchiveError.snapshotMissing(relative)
+            }
+            _ = try MemorySnapshotValidator.validate(
+                directory: snapshot, config: stagedConfig(staging: staging, configDir: configDir)
+            )
+        }
         for file in manifest.files {
             try validateArchivePath(file.path)
             let url = staging.appendingPathComponent(file.path)
@@ -420,17 +441,54 @@ enum ConfigArchive {
         try Data(content.utf8).write(to: configFile, options: .atomic)
     }
 
-    /// Qdrant lives outside the archive; only its path is rewritten at import.
-    static func rewriteQdrantPath(configFile: URL, destination: URL) throws {
-        guard let text = try? String(contentsOf: configFile, encoding: .utf8),
-            var root = (try? Yams.load(yaml: text)) as? [String: Any]
-        else {
-            throw ArchiveError.invalidManifest("cannot parse config.yaml")
+    /// Restored Qdrant root is rewritten in both host and gateway config files.
+    static func rewriteQdrantPath(
+        configFile: URL,
+        gatewayConfigFile: URL? = nil,
+        destination: URL,
+    ) throws {
+        if FileManager.default.fileExists(atPath: configFile.path) {
+            guard let text = try? String(contentsOf: configFile, encoding: .utf8),
+                var root = (try? Yams.load(yaml: text)) as? [String: Any]
+            else {
+                throw ArchiveError.invalidManifest("cannot parse config.yaml")
+            }
+            setValue(destination.path, at: qdrantKey, in: &root)
+            let dumped = try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
+            let content = "\(L10n.Config.headerComment)\n\(dumped)"
+            try Data(content.utf8).write(to: configFile, options: .atomic)
         }
-        setValue(destination.path, at: qdrantKey, in: &root)
-        let dumped = try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
-        let content = "\(L10n.Config.headerComment)\n\(dumped)"
-        try Data(content.utf8).write(to: configFile, options: .atomic)
+        guard let gatewayConfigFile,
+            FileManager.default.fileExists(atPath: gatewayConfigFile.path)
+        else { return }
+        var gatewayRoot: [String: Any]
+        if let data = try? Data(contentsOf: gatewayConfigFile),
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        {
+            gatewayRoot = object
+        } else if let gatewayText = try? String(contentsOf: gatewayConfigFile, encoding: .utf8),
+            let object = try? Yams.load(yaml: gatewayText) as? [String: Any]
+        {
+            gatewayRoot = object
+        } else {
+            throw ArchiveError.invalidManifest("cannot parse \(GatewayConfigWriter.fileName)")
+        }
+        setValue(destination.path, at: ["memory", "qdrantPath"], in: &gatewayRoot)
+        let data = try JSONSerialization.data(
+            withJSONObject: gatewayRoot,
+            options: [.prettyPrinted, .sortedKeys],
+        )
+        try data.write(to: gatewayConfigFile, options: .atomic)
+    }
+
+    private static func stagedConfig(staging: URL, configDir: URL) -> AppConfig {
+        let file = staging.appendingPathComponent("config/config.yaml")
+        if let data = try? Data(contentsOf: file),
+            let config = try? YAMLDecoder().decode(AppConfig.self, from: data)
+        {
+            return config
+        }
+        return ConfigManager.readConfigOrDefault(in: configDir)
     }
 
     private static let notesKey = ["mcp", "knowledgeBasePath"]
@@ -643,16 +701,23 @@ enum ConfigArchive {
         _ member: ArchiveMember,
         to target: URL,
         includesSecrets: Bool,
+        config: AppConfig,
+        configDir: URL,
+        log: @escaping (String) -> Void,
     ) throws {
         try FileManager.default.createDirectory(
             at: target.deletingLastPathComponent(),
             withIntermediateDirectories: true,
         )
         switch member.kind {
+        case .memorySnapshot:
+            try MemorySnapshotService.export(
+                to: target, config: config, configDir: configDir, log: log
+            )
         case .copy:
             if !includesSecrets, member.archivePath == "config/config.yaml" {
                 try sanitizedConfig(member.sourceURL).write(to: target, options: .atomic)
-            } else if !includesSecrets, member.archivePath == "config/agent-gateway.yaml" {
+            } else if !includesSecrets, member.archivePath == GatewayConfigWriter.archivePath {
                 try sanitizedGatewayConfig(member.sourceURL).write(to: target, options: .atomic)
             } else {
                 try FileManager.default.copyItem(at: member.sourceURL, to: target)

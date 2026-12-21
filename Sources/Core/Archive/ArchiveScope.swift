@@ -30,7 +30,11 @@ extension ArchiveScope {
     }
 
     /// Files owned by this scope, with their archive-relative destinations.
-    func members(configDir: URL, fileManager: FileManager = .default) -> [ArchiveMember] {
+    func members(
+        config: AppConfig,
+        configDir: URL,
+        fileManager: FileManager = .default,
+    ) -> [ArchiveMember] {
         var result: [ArchiveMember] = []
         func append(_ name: String, as archivePath: String, kind: ArchiveMemberKind) {
             let url = configDir.appendingPathComponent(name)
@@ -41,10 +45,10 @@ extension ArchiveScope {
         switch self {
         case .config:
             append("config.yaml", as: "config/config.yaml", kind: .copy)
-            append("agent-gateway.yaml", as: "config/agent-gateway.yaml", kind: .copy)
+            append(GatewayConfigWriter.fileName, as: GatewayConfigWriter.archivePath, kind: .copy)
             append(
-                "retrieval_thresholds.json",
-                as: "config/retrieval_thresholds.json",
+                GatewayDataContract.retrievalThresholds,
+                as: "config/\(GatewayDataContract.retrievalThresholds)",
                 kind: .copy,
             )
             let prompts = configDir.appendingPathComponent("prompts")
@@ -61,12 +65,24 @@ extension ArchiveScope {
                 )
             }
         case .memory:
-            append("memory_graph.sqlite", as: "data/memory_graph.sqlite", kind: .sqliteBackup)
-            append("cold_sync.sqlite", as: "data/cold_sync.sqlite", kind: .sqliteBackup)
-            append("summarize_last_run", as: "data/summarize_last_run", kind: .copy)
             append(
-                "consolidation_state.json",
-                as: "data/consolidation_state.json",
+                GatewayDataContract.memoryGraphDB,
+                as: "data/\(GatewayDataContract.memoryGraphDB)",
+                kind: .sqliteBackup,
+            )
+            append(
+                GatewaySummarizeContract.coldSyncDB,
+                as: "data/\(GatewaySummarizeContract.coldSyncDB)",
+                kind: .sqliteBackup,
+            )
+            append(
+                GatewaySummarizeContract.lastRunFile,
+                as: "data/\(GatewaySummarizeContract.lastRunFile)",
+                kind: .copy,
+            )
+            append(
+                GatewayDataContract.consolidationState,
+                as: "data/\(GatewayDataContract.consolidationState)",
                 kind: .copy,
             )
             for url in Self.cleanupFiles(configDir: configDir, fileManager: fileManager) {
@@ -75,6 +91,20 @@ extension ArchiveScope {
                         archivePath: "data/\(url.lastPathComponent)",
                         sourceURL: url,
                         kind: .copy,
+                    )
+                )
+            }
+            let qdrant = Self.qdrantRoot(config: config, configDir: configDir)
+            var qdrantIsDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: qdrant.path, isDirectory: &qdrantIsDirectory),
+                qdrantIsDirectory.boolValue
+            {
+                let relative = GatewayMemoryContract.snapshotDir
+                result.append(
+                    ArchiveMember(
+                        archivePath: "data/\(relative)",
+                        sourceURL: qdrant,
+                        kind: .memorySnapshot,
                     )
                 )
             }
@@ -88,8 +118,16 @@ extension ArchiveScope {
             )
             append("workspaces.json", as: "data/workspaces.json", kind: .copy)
         case .usage:
-            append("token_usage.sqlite", as: "data/token_usage.sqlite", kind: .sqliteBackup)
-            append("tool_output.sqlite", as: "data/tool_output.sqlite", kind: .sqliteBackup)
+            append(
+                GatewayDataContract.tokenUsageDB,
+                as: "data/\(GatewayDataContract.tokenUsageDB)",
+                kind: .sqliteBackup,
+            )
+            append(
+                GatewayDataContract.toolOutputDB,
+                as: "data/\(GatewayDataContract.toolOutputDB)",
+                kind: .sqliteBackup,
+            )
         case .notes:
             break
         }
@@ -109,7 +147,10 @@ extension ArchiveScope {
     }
 
     private static func usageFilesExist(configDir: URL, fileManager: FileManager) -> Bool {
-        let names = ["token_usage.sqlite", "tool_output.sqlite"]
+        let names = [
+            GatewayDataContract.tokenUsageDB,
+            GatewayDataContract.toolOutputDB,
+        ]
         return names.contains {
             fileManager.fileExists(atPath: configDir.appendingPathComponent($0).path)
         }
@@ -126,6 +167,12 @@ extension ArchiveScope {
             return name.hasPrefix("memory-cleanup-") && name.hasSuffix(".json")
         }
         .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Qdrant root: configured `mcp.qdrantPath`, else `<configDir>/data/qdrant`.
+    static func qdrantRoot(config: AppConfig, configDir: URL) -> URL {
+        expand(config.mcp?.qdrantPath)
+            ?? configDir.appendingPathComponent("data/qdrant", isDirectory: true)
     }
 
     private static func notesRoot(config: AppConfig, configDir: URL) -> URL {

@@ -16,7 +16,8 @@ enum AgentRunner {
 
     /// Entry point called from UtilityCLI.run().
     static func run(agentCommand: String, projectDir: String?) throws {
-        let projectPath = projectDir.map { ($0 as NSString).expandingTildeInPath }
+        let projectPath =
+            projectDir.map { ($0 as NSString).expandingTildeInPath }
             ?? FileManager.default.currentDirectoryPath
 
         // 0. Clean up leftover processes in T state (stopped)
@@ -109,7 +110,8 @@ enum AgentRunner {
         try p.run()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        let pids = String(data: data, encoding: .utf8)?
+        let pids =
+            String(data: data, encoding: .utf8)?
             .split(whereSeparator: \.isNewline).map(String.init) ?? []
         guard !pids.isEmpty else { return }
 
@@ -157,7 +159,7 @@ enum AgentRunner {
         }
         if childPID > 0 {
             kill(childPID, SIGTERM)
-            usleep(200_000) // give the child time to exit, force-kill as a backstop
+            usleep(200_000)  // give the child time to exit, force-kill as a backstop
             kill(childPID, SIGKILL)
         }
         Darwin.exit(128 + sig)
@@ -182,17 +184,17 @@ enum AgentRunner {
         // Set environment for the agent
         var env = ProcessInfo.processInfo.environment
         if ConfigManager.shared.config.mcp != nil {
-            env["MCP_PORT"] = String(MCPProcessManager.shared.currentPort)
+            env[GatewayRuntimeContract.mcpPortEnv] = String(MCPProcessManager.shared.currentPort)
         }
         // `CLAUDE_CODE_EXTRA_TOOLS` is inspired from `claude_code_extra_tools` from Claude Code
         // This lets any CLI agent discover project tools automatically
-        env["MINO_BRAIN_MCP_PORT"] = env["MCP_PORT"]
+        env["MINO_BRAIN_MCP_PORT"] = env[GatewayRuntimeContract.mcpPortEnv]
 
         // Restore terminal to raw mode for TUI apps (like claude, aider, etc.)
         // The child process handles this, but we ensure the terminal is in the right state
         process.environment = env
 
-        signal(SIGINT, SIG_IGN) // Let child handle Ctrl-C
+        signal(SIGINT, SIG_IGN)  // Let child handle Ctrl-C
 
         do {
             try process.run()
@@ -221,8 +223,8 @@ enum AgentRunner {
 
 // MARK: - String padding helper
 
-private extension String {
-    func padding(toLength length: Int, withPad pad: String, startingAt _: Int) -> String {
+extension String {
+    fileprivate func padding(toLength length: Int, withPad pad: String, startingAt _: Int) -> String {
         if count >= length { return String(prefix(length - 1)) + "…" }
         return self + String(repeating: pad, count: length - count)
     }

@@ -23,14 +23,6 @@ struct AppSettingsView: View {
                     isOn: $model.config.notifications.enabled,
                 )
             }
-            Section(L10n.Settings.groupRuntime) {
-                SettingsToggle(
-                    title: L10n.Settings.fieldRuntimeSelfManaged,
-                    isOn: $model.config.runtime.selfManaged,
-                    help: L10n.Settings.helpRuntimeSelfManaged,
-                )
-                SettingsHint(L10n.Settings.hintRestartRequired)
-            }
         }
         .formStyle(.grouped)
     }

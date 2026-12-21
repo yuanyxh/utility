@@ -16,7 +16,7 @@ ZIP 根目录固定四类内容：
 |---|---|
 | `manifest.json` | 格式版本、应用版本、范围、文件哈希、外部目录记录 |
 | `config/` | `config.yaml`、`agent-gateway.yaml`、`prompts/`、`retrieval_thresholds.json` |
-| `data/` | 记忆、剪贴板、提醒、工作区、终端会话等 SQLite/JSON |
+| `data/` | 记忆、剪贴板、提醒、工作区、终端会话等 SQLite/JSON；勾选 memory 时含 `data/snapshots/memory/`（Qdrant 快照） |
 | `external/<role>/` | 笔记目录、RSS 产出（`notes` / `rss`） |
 
 `manifest.json` 的关键字段：
@@ -27,6 +27,7 @@ ZIP 根目录固定四类内容：
 - `files[]`：归档内每个文件的相对路径、sha256 与字节数。
 - `external[]`：每个外部角色的原绝对路径、归档路径、文件数与字节数。
 - `sourcePaths`：`notesDir`、`knowledgeBasePath`、`rssOutputDir`、`qdrantPath` 的原值。
+- `data/snapshots/memory/` 使用 `agent-gateway/memory-snapshot/v1`：`manifest.json`、`shards/`、schema 版本与 embedder model/tag/dims/identity、集合点数与分片哈希；manifest 非 `complete` 视为不可恢复。
 
 ## 导出
 
@@ -34,7 +35,8 @@ ZIP 根目录固定四类内容：
 2. SQLite 用 GRDB `DatabaseReader.backup(to:)` 做在线快照，包含 WAL 内容；非 SQLite 文件直接复制。读取器先以只读打开，若遇到 WAL 库缺少 `-shm`（`SQLITE_CANTOPEN`，错误 14）则回退为读写打开，让 SQLite 创建 sidecar；备份本身只读。
 3. 外部目录递归枚举，跳过符号链接、`.git/`、`.DS_Store`、`.trash/`、`*.tmp`、`*.lock`；`rss` 位于笔记目录内时不重复打包。
 4. 未勾选「包含 API 密钥」时，`config.yaml` 与 `agent-gateway.yaml` 内所有名为 `apiKey` 的键置空。
-5. 计算每个文件的 sha256，写 `manifest.json`，用 `ditto -c -k --norsrc` 生成 ZIP。
+5. 勾选记忆范围时，通过 gateway `memorySnapshot` CLI（锁冲突回退 `/api/memory/snapshot/export`）导出 Qdrant 热层、`_archive` 归档层与冷层快照到 `data/snapshots/memory/`；冷库根目录缺失或快照不完整直接失败，不生成缺数据的 ZIP。
+6. 计算每个文件的 sha256，写 `manifest.json`，用 `ditto -c -k --norsrc` 生成 ZIP。
 
 ## 导入
 
@@ -42,13 +44,16 @@ ZIP 根目录固定四类内容：
 flowchart TD
     A[选择 ZIP] --> B[解压到临时 staging]
     B --> C[校验 manifest 与逐文件哈希]
-    C --> D[比对 SQLite 表名集合]
-    D -->|不一致| X[拒绝，不写正式目录]
+    C --> C2[校验记忆快照]
+    C2 -->|快照缺失/不完整/维度或点数不符| X[拒绝，不写正式目录]
+    C2 --> D[比对 SQLite 表名集合]
+    D -->|不一致| X
     D -->|一致| E[按角色选择外部路径与冲突策略]
     E --> F[备份当前配置目录]
     F --> G[替换核心文件]
     G --> H[复制外部目录]
-    H --> I[移走 staging]
+    H --> I[恢复 Qdrant 快照]
+    I --> K[移走 staging]
 ```
 
 安全约束：
@@ -65,10 +70,11 @@ flowchart TD
 
 - 默认恢复到 manifest 记录的原路径。
 - 目标路径缺失或用户改选时，只改写两个键：`mcp.knowledgeBasePath`、`rss.daily.outputDir`。
-- `mcp.qdrantPath` 不在外部角色内，归档也不含向量数据：归档记录的路径在本机不存在时，导入页单独展示该路径并要求另选目标，导入前改写 `mcp.qdrantPath`；新目录为空，记忆需重新嵌入。
+- `mcp.qdrantPath` 不在外部角色内，但 `data/snapshots/memory/` 携带 Qdrant 权威数据；导入前原路径在本机不存在时另选目标，同时改写 `config.yaml` 的 `mcp.qdrantPath` 与 `agent-gateway.yaml` 的 `memory.qdrantPath`。
+- 校验阶段先校验快照（schema/版本、完整状态、embedder 一致性、集合点数与分片）；导入核心文件并复制外部目录后，经 gateway `memorySnapshot` CLI（锁冲突或不可用回退 `/api/memory/snapshot/restore`）恢复；gateway 尚未安装时写 `.memory-snapshot-pending`，安装完成后在启动检测中重试。
 - `rss.daily.outputDir` 若位于旧笔记目录内，notes 改路径时按相对路径一并平移；显式给出的角色路径优先。
 - 同名文件按角色选择「跳过已存在」或「覆盖」；覆盖前把被覆盖文件备份到 `<backup>/external-<role>/`。
-- 外部目录复制使用逐文件复制，失败时保留已完成文件与备份，可重试。
+- 外部目录复制使用逐文件复制，失败时回滚本次已复制文件并保留备份，可重试。
 
 ## 首启检测与安装
 

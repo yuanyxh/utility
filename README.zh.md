@@ -198,8 +198,8 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 
 | 层 | 存储 | 内容 | 生命周期 |
 | --- | --- | --- | --- |
-| hot | mem0 + 本地 Qdrant | 原始记忆事实 | `mcp.hotRetentionDays`（默认 180） |
-| cold | Qdrant 集合 `knowledge_base` | 聚合摘要 | 长期保留；`mcp.archiveDays` |
+| hot | mem0 + 本地 Qdrant | 原始记忆事实 | 由 gateway 归档/分级策略管理 |
+| cold | Qdrant 集合 `knowledge_base` | 聚合摘要 | 长期保留 |
 | notes | 笔记目录下的 Markdown / 文本 | 沉淀文档 | 永久 |
 
 归档 pass 会把热层归档点物理迁出到同存储的 `<hot>_archive` Qdrant 集合；`GET/POST /api/memories/archive` 查询状态并接受 `run`/`rollback`，`memory_get` 与生命周期操作跨热层/归档层读取与搬移。
@@ -243,7 +243,6 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 | `mcp.enabled` / `port` | `true` / `0` | 启动服务；`0` 自动选择空闲端口 |
 | `mcp.knowledgeBasePath` / `qdrantPath` | `""` | 笔记目录与向量库；为空用默认路径 |
 | `mcp.embedderModel` / `embedderIdleUnloadSeconds` | `""` / `600` | 嵌入模型；空闲卸载 |
-| `mcp.hotRetentionDays` / `archiveDays` | `180` / `90` | 热层保留期与归档年龄 |
 | `mcp.summaryEnabled` / `summaryHour` | `true` / `17` | 每日总结计划 |
 | `mcp.synonyms` | `{}` | 用户自定义检索同义词扩展 |
 | `mcp.toolDefaults` | `{}` | 空表，内置默认由 gateway 提供 |
@@ -300,9 +299,9 @@ utility graph --sync [--root <目录>]
 
 ## 换机迁移
 
-旧机器：设置（`⌘,`）→ 数据与迁移 → 导出用户数据…，选择分类并保存 ZIP。除非勾选「包含 API 密钥」，否则密钥会被清空。
+旧机器：设置（`⌘,`）→ 数据与迁移 → 导出用户数据…，选择分类并保存 ZIP。除非勾选「包含 API 密钥」，否则密钥会被清空。勾选记忆范围时，ZIP 的 `data/snapshots/memory/` 会携带 Qdrant 热层、归档层与冷层快照（`agent-gateway/memory-snapshot/v1`），导出前强制校验完整性。
 
-新机器：首次启动进入初始化向导。选择 ZIP，按需保留原路径或改选外部目录，选择跳过或覆盖已有文件，然后检测并安装缺失依赖（Homebrew、Python 3.12+、tmux、gateway wheel、嵌入与重排模型）。
+新机器：首次启动进入初始化向导。选择 ZIP，按需保留原路径或改选外部目录（含 `mcp.qdrantPath`），选择跳过或覆盖已有文件，然后检测并安装缺失依赖（Homebrew、Python 3.12+、tmux、gateway wheel、嵌入与重排模型）。导入会先校验快照的 schema、embedder 维度与点数，再通过 gateway `memorySnapshot` CLI 或 `/api/memory/snapshot/restore` 恢复；gateway 尚未安装时延迟到安装完成后重试，失败会阻断向导完成。
 
 导入前会把当前配置备份到 `~/.config/utility.backup-<时间戳>/`。回滚：
 
@@ -386,6 +385,8 @@ swift build
 bash scripts/run-tests.sh
 python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py
+python3 scripts/check-contracts.py
+python3 scripts/gen-contracts.py --check
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 bash scripts/e2e-isolated.sh
 bash scripts/e2e-settings.sh

@@ -342,8 +342,6 @@ final class SettingsModel: ObservableObject {
                 }
             }
             nonNegative(L10n.Settings.fieldMcpEmbedderIdleUnload, mcp.embedderIdleUnloadSeconds)
-            nonNegative(L10n.Settings.fieldMcpHotRetentionDays, mcp.hotRetentionDays)
-            nonNegative(L10n.Settings.fieldMcpArchiveDays, mcp.archiveDays)
             range(
                 L10n.Settings.fieldMcpProtectImportance,
                 Double(mcp.memoryProtectImportance), 0, 10,

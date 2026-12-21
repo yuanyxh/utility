@@ -28,7 +28,8 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 
 - 目录分层：`Sources/Core` 仅 Foundation 与共享契约（`scripts/check-architecture.py` 禁止 UI 框架）；平台适配与 UI 契约（`PanelProtocol`/`AppWindowRegistry`/`WindowPositioning`/`PasteHelper`/`SelectedTextService`/`HotkeyManager`）在 `Sources/Platform`，UI 与装配在 `Sources/App`
 - `workspaces.json` 由 `WorkspaceStore` 用 `flock` 串行：App `save` 合并磁盘最新 `protocolConfig`（磁盘损坏先隔离再抛错，不覆盖），CLI 只走 `updateProtocol` 改 `protocol`，`WorkspaceManager` 轮询也经 `store.load()`
-- gateway 持久化文件清单以 `contracts/data.json` 为契约（含 `mesh/`、`summarize_last_run`、`runtime/*.json` 的归档标记）；宿主 `scripts/check-data-contract.py` 校验 `ArchiveScope` 双向一致
+- gateway 持久化文件清单以 `contracts/data.json` 为契约（含 `mesh/`、`summarize_last_run`、`runtime/*.json`、`snapshots/memory` 的归档标记）；宿主 `scripts/check-data-contract.py` 校验 `ArchiveScope` 双向一致
+- gateway 契约固定 16 个并写入 manifest：`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh`；Swift 常量由 `scripts/gen-contracts.py` 的 7 个生成器产出，`scripts/check-contracts.py` 统一校验 16 项，禁止手写契约副本；消费与同步规则见 `.claude/docs/architecture/contracts.md`
 - `EventBus` 使用 `EventKey<Payload>` 类型化键（`AppEvent`/`PanelEvent`），禁止字符串键与 `Any?` 载荷；handler 在发布线程同步执行
 
 **修改某个模块前，先读对应的架构文档**（逐字保留实现细节、踩坑过程与验证数据）：
@@ -47,6 +48,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 | 多终端 tmux / SwiftTerm | `.claude/docs/architecture/terminal.md` |
 | 终端工作区 / 布局 / 会话恢复 | `.claude/docs/architecture/workspace.md` |
 | 配置加载 Yams / 键名解码 | `.claude/docs/architecture/config.md` |
+| 跨仓契约 / 协议消费与同步 | `.claude/docs/architecture/contracts.md` |
 | 换机迁移 / 数据归档 / 首启引导 | `.claude/docs/architecture/portability.md` |
 | 构建、验证与 scripts 目录 | `.claude/docs/architecture/build.md` |
 | RSS 采集 / 解析 / 日报 | `.claude/docs/architecture/rss.md` |
@@ -76,15 +78,15 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 旧的 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，**禁止重新引入**；项目索引只有 `graph.sqlite`，见 `project-graph.md`
 
 ### Python 运行时
-- **新增跨语言 env 必须同时加两个注入点**：`baseEnvironment()` 与 `taskEnvironmentOverrides()`（`.sh` 任务），漏一个会「服务里生效、定时任务静默回退默认」
+- **新增跨语言 env 必须同时加两个注入点**：`baseEnvironment()` 与 `taskEnvironmentOverrides()`（`.sh` 任务），漏一个会「服务里生效、定时任务静默回退默认」；配置面键由 gateway `core.config` 按 env → `agent-gateway.yaml` → 默认值解析，宿主不再注入 `config-surface` env
 - 端口解析必须缓存；显式配置 `port > 0` 始终优先、不走缓存
 - `terminationHandler` 的身份判断 `process !== p` 必须放在 `isStopping` 之前；崩溃判据包含非零退出码
 - 健康检查必须 `async/await` + `@MainActor`，禁止 `DispatchSemaphore`（阻塞主线程导致回调死锁）
 - 崩溃重启前先探测端口，健康则认领而不是再 spawn
 - 应用退出必须走 `stopAndWait()`（并发等子进程死亡，整体 6s 上限）；异步 `stop()` 之后进程立即退出会把子进程过继给 launchd——它连 SIGTERM 都不响应，会继续占端口与 Qdrant 存储
-- 跨语言契约由 gateway 仓导出 `contracts/env.json`；本仓不再扫 Python 源码
+- 跨语言契约由 gateway 仓导出 `contracts/*.json`；本仓不再扫 Python 源码，`Sources/Gateway/` 是打包同步副本，`scripts/check-contracts.py` 与 `scripts/gen-contracts.py --check` 在打包与 run-tests 都跑
 - 进程按**模块名**启动（`GatewayEntry`），宿主侧不得出现 `.py` 路径；资源定位只经 `GatewayResources`
-- `GatewayEntry` 必须与 gateway 的 `contracts/entries.json` 一致（`scripts/check-gateway-entries.py`，打包与 run-tests 都跑）
+- `GatewayEntry` 必须与 gateway 的 `contracts/entries.json` 一致（`scripts/check-gateway-entries.py` 薄入口，打包与 run-tests 都跑）
 - 首启装 wheel：每步都要有超时；**extras 必须 import 通过才写戳**（pip 对未知 extra 只警告、退出码仍 0）；失败写 `.agent-gateway-broken` 标记，`isGatewayAvailable` 据此不注册定时任务
 - 开发态默认用同级仓源码（`PYTHONPATH`），`UTILITY_GATEWAY_USE_WHEEL=1` 才切到 venv 里的 wheel ——**打包产物只能靠这个开关在本地验证**
 
@@ -101,7 +103,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 转发入口 `/v1/*`、`/open/*`、`/raw/*` 共用同一 handler，路径在 `_upstream_path` 归一；`/raw` 是透明入口，跳过全部内容改写（规则注入/去重/瘦身/注记），其余能力照常
 
 ### LLM 调用与提示词
-- Python 侧唯一 LLM 出口是 `llm_client.py`；配置唯一消费入口是 `config.py`，取值顺序 **显式 env → `config_loader` 读 `config.yaml` → 调用方 default**，不得在别处直接读配置或另设默认。这些模块现在都在 agent-gateway 仓，改动在那里验证
+- Python 侧唯一 LLM 出口是 `llm_client.py`；配置唯一消费入口是 `core.config`，取值顺序 **显式 env → `agent-gateway.yaml` → 调用方 default**，不得在别处直接读配置或另设默认。这些模块现在都在 agent-gateway 仓，改动在那里验证
 - 系统提示词不再以 `role=system` 发送：通过 `compose_user_prompt` / Swift `PromptManager.composeUserPrompt` 折叠为单条 user 消息（`---system_prompts` 包裹系统提示词、`---content` 包裹正文，系统提示词为空时保持纯正文）
 - `LLMTarget.ready` 与 `configured` 别混；**api_key 为空是合法的**（表示透传客户端 key）
 - 提示词在 gateway 仓的 `prompts/<lang>/<feature>.md`，打包时拷到 `Sources/Gateway/prompts/`；目录优先级：用户覆盖（`~/.config/utility/prompts/`，语言无关）→ 内置（当前语言 → `zh-Hans` 基线）
@@ -120,8 +122,10 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 图节点 metadata 由 `link.record_hot_memory` 的 `node_meta` 白名单**整块覆盖**：新增要持久化的节点字段必须同时进白名单（`level`/`importance`/`protected`/`tags`/`confidence` 已加），否则下一次写入即丢
 - 摘要折叠：`_write_memory` 去重命中时返回既有节点 id，折叠方必须把它排除出归档名单；层级上限 3，达顶的节点不再折叠但仍占预算名额
 - 归档条目物理迁出：归档 pass 无条件把归档点复制到同存储 `<hot>_archive` collection、校验 payload 后删除热层点；`GET/POST /api/memories/archive` 仅支持 `run`/`rollback`，无开关与配置键；`memory_get`、状态设置/恢复、supersede、processed 位与 purge 感知归档层，恢复 active 带向量搬回热层
+- 记忆快照：Qdrant 热/归档/冷层随迁移导出到 `data/snapshots/memory`（schema `agent-gateway/memory-snapshot/v1`，manifest 必需字段来自 `memory.json`）；导入先由 `MemorySnapshotValidator` 校验 complete、embedder model/tag/dims/identity、集合点数与分片，再经 gateway `memorySnapshot` CLI 或 `/api/memory/snapshot/{export,restore}` 恢复；任何缺快照、不完整、维度或点数不符都必须拒绝并映射为本地化错误
+- 调度状态：`TaskStatusSnapshot` 字段与 `memory.json` 的 `schedule.task_fields` 一致，任务状态值来自 `ProtocolConventions.DomainStatus.ScheduleRunStatus`；gateway `/api/memory/schedules` 为只读状态入口
 - 冷层集合维度不一致：`logger.error` + **禁用冷层**，不拒绝启动
-- 同义词只来自用户配置 `MCP_SYNONYMS`（无内置表），在查询词扩展时并入 `split_terms`；工具默认值 = 内置默认 + 用户增量；对应 env 不进 `config.py`，由契约脚本单独交叉断言
+- 同义词只来自用户配置 `server.mcp.synonyms`（`MCP_SYNONYMS` 仅作 env 覆盖，无内置表），在查询词扩展时并入 `split_terms`；工具默认值 = 内置默认 + 用户增量；配置键与 env 映射以 `config.json` 为准
 - schema 的 `default` 与 handler 兜底必须同源（`arg_default()`）
 - 整数参数一律经 `_int_arg`（显式传 `null` 会让切片变成不截断）
 - MCP 层文案统一英文，重复文案必须走常量
@@ -143,7 +147,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 分组继承 = 近邻多数投票，阈值由 gateway 配置/标定；日任务 24h 增量、周任务全量回扫；重放种子只取有活跃突触的神经元，`neurons.importance` 由成员聚合
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区，禁止把 naive 当 UTC
 - 冷层摘要 `importance` 取源记忆最高值（无源回退 5），禁止固定写 5 让重要事实降级
-- 记忆锚点：v8 schema 在 v7 基础上给 `anchors.role`、`entity_aliases.role/source` 加列（启动 pre-v8 备份），v7 给 `memory_edges(type='fact')` 加 `anchor_worthy`/`anchor_reason`/`functional` 与部分索引（启动 pre-v7 备份）；单一隐式自我锚点对任意语种、任意国家用户成立：规范名 `self`、`role='self'`，任意语言第一人称自指必须经跨语种抽取契约归一到同一实体（`aliases` 保留原文表面形式并标 `role='self_ref'`），禁止用中英文代词词表硬编码，历史分裂锚点与身份别名由 `agent-gateway/scripts/migrate_memory_self.py` 迁移归并；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥ `recall.fuzzyFloor`（按模型标定）；事实抽取与矛盾判定只用原始 content，禁止把检索用 Context 送进抽取；单值 slot 按 `functional` 判定关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计；锚点强相关按事实是否属于主体稳定个人画像属性判定：来源须直接以主体为陈述对象而非仅作附带例子，脱离当前会话仍成立且对未来无关会话有画像价值；维度开放、无白名单，来源体裁不决定真假，指令/规则与系统元数据不是画像；独立 `anchor_validate` 复核 `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/`stable_general`/`profile_value` 全部通过且理由非空，失败/缺失闭合清除；画像与 recall 只展示 `anchor_worthy=1` 且有证据事实（negative 偏好可保留），按 `profile_sort_key` 排序，recall 自我锚点只认 `role='self_ref'` 自指别名，相关性判定 `recall.relevance` 与条数上限 `recall.maxFacts` 均为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键；旧库升级后执行 `agent-gateway/scripts/backfill_memory_facts.py --rejudge-anchors --anchor self --active-only --anchor-worthy-only` 回填，未回填只计入 `unjudged_count`
+- 记忆锚点：v8 schema 在 v7 基础上给 `anchors.role`、`entity_aliases.role/source` 加列（启动 pre-v8 备份），v7 给 `memory_edges(type='fact')` 加 `anchor_worthy`/`anchor_reason`/`functional` 与部分索引（启动 pre-v7 备份）；单一隐式自我锚点对任意语种、任意国家用户成立：规范名 `self`、`role='self'`，任意语言第一人称自指必须经跨语种抽取契约归一到同一实体（`aliases` 保留原文表面形式并标 `role='self_ref'`），禁止用中英文代词词表硬编码，历史分裂锚点与身份别名由 `agent-gateway/scripts/migrate_memory_self.py` 迁移归并；精确别名优先于向量模糊匹配，模糊必须同 `EMBEDDER_MODEL` 同维且余弦 ≥ `recall.fuzzyFloor`（按模型标定）；事实抽取与矛盾判定只用原始 content，禁止把检索用 Context 送进抽取；单值 slot 按 `functional` 判定关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计；锚点强相关按事实是否属于主体稳定个人画像属性判定：来源须直接以主体为陈述对象而非仅作附带例子，脱离当前会话仍成立且对未来无关会话有画像价值；维度开放、无白名单，来源体裁不决定真假，指令/规则与系统元数据不是画像；独立 `anchor_validate` 复核 `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/`stable_general`/`profile_value` 全部通过且理由非空；来源缺失、校验不可用/异常/未得出结论保留 `anchor_worthy=NULL`（仍 fail-closed，不进画像/recall），由自动重判重试，只有明确判否才写 0；画像与 recall 只展示 `anchor_worthy=1` 且有证据事实（negative 偏好可保留），按 `profile_sort_key` 排序，recall 自我锚点只认 `role='self_ref'` 自指别名，相关性判定 `recall.relevance` 与条数上限 `recall.maxFacts` 均为 gateway 原生配置（`MEMORY_ANCHORS_*`），不暴露为本仓配置键；`anchor_worthy` 未判定由 gateway `services/memory/anchor_rejudge.py` 在 `consolidation_scheduler` 小时 tick 自动有界重判（每轮最多 80 条、批 ≤40、并发 ≤2、单次超时 60s；失败保持 NULL 并指数退避，新边优先；无新增配置键），`agent-gateway/scripts/backfill_memory_facts.py --rejudge-anchors` 与自动任务共用实现并保留手动游标/备份，未回填只计入 `unjudged_count`
 - recall 词面兜底与别名匹配在 gateway 仓：`LexicalMemoryArm` 全量扫描活跃 `memory_nodes`（IDF 加权原始关键词 + CJK bigram，分数封顶由 gateway 配置），reranker 判负的词面命中按 `rerank_rescued` 保留（状态 `weak_match`）；`SemanticArm` 同时查 `entity_aliases`，命中仍经 `entity_hit` 边界校验
 
 ## 设计原则

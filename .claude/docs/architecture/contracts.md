@@ -1,0 +1,54 @@
+# 跨仓契约与协议（宿主消费端）
+
+本文说明 utility 如何消费 agent-gateway 契约，以及修改协议相关代码时的同步与校验要求。所有契约与全局协议由 agent-gateway 定义并导出，utility 只消费、适配和校验自身副本。
+
+## 所有权与边界
+
+- 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 16 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`。
+- 本仓 `Sources/Gateway/*.json` 是 byte-for-byte 副本，`Sources/Gateway/README.md` 说明来源与拷贝流程；生成物与副本禁止手改。
+- 契约字段、错误码、枚举、服务名、端点、默认值与文件名常量由 gateway 定义；本仓不反向修改契约。需要变更时先在 gateway 仓登记并导出，再同步副本、重新生成 Swift 常量并跑校验。
+- gateway 源码、测试与 CI 不读取本仓文件、配置或脚本；本仓脚本只负责消费者校验。
+
+## 契约与生成物
+
+| 契约 | 本仓生成物 / 消费点 | 校验 |
+| --- | --- | --- |
+| `env.json` | `Sources/MCP/PythonScriptRunner.swift`、`Constants.swift` | `contract_checks.check_env` |
+| `entries.json` | `Constants.swift` 的 `GatewayEntry` | `contract_checks.check_entries` |
+| `graph.json` | `Sources/Scanner/Graph/GraphProtocol.swift` | `contract_checks.check_graph` |
+| `data.json` | `Sources/Core/GatewayDomainContracts.swift` 的 `GatewayDataContract`、`ArchiveScope.swift` | `scripts/check-data-contract.py` |
+| `prompts.json` | `PromptCatalog.swift`、资源副本 | `scripts/check-prompts-contract.py` |
+| `conventions.json` | `Sources/Core/ProtocolConventions.swift` | `scripts/gen-conventions.py` |
+| `config.json` | `Sources/Core/GatewayConfigSchema.swift` | `scripts/gen-config-schema.py` |
+| `api.json` | REST 调用方与路径常量 | `scripts/check-api-paths.py` |
+| `tools.json` | `Sources/Core/GatewayToolCatalog.swift` | `scripts/gen-tool-catalog.py` |
+| `graph-protocol.json` | `Sources/Core/GatewayGraphProtocol.swift` | `scripts/gen-graph-protocol.py` |
+| `runtime.json` | `Sources/Core/GatewayRuntimeContract.swift` | `scripts/gen-runtime-contract.py` |
+| `memory.json` | `Sources/Core/GatewayMemoryContract.swift` | `scripts/gen-memory-contract.py` |
+| `proxy.json`、`quality.json`、`summarize.json`、`mesh.json` | `Sources/Core/GatewayDomainContracts.swift` 的域常量 | `scripts/gen-domain-contracts.py` |
+
+生成器统一入口是 `scripts/gen-contracts.py`，当前 7 个生成器；`--check` 校验已生成文件与契约一致。`scripts/check-contracts.py` 覆盖 16 个契约的全部消费者校验。
+
+## 修改协议时的同步清单
+
+- 配置键：先在 gateway 更新 `config.json` 与读取点，再同步 `Sources/Gateway/config.json`，运行 `scripts/gen-config-schema.py`；本仓同一次改动同步 `default-config.yaml`、`ConfigTypes`、`SettingsCatalog`、设置表单、i18n 与文档契约，并跑 `run-tests.sh` 与 `e2e-settings.sh`。
+- 路由、工具、错误码：gateway 导出 `api.json`、`tools.json`、`conventions.json` 后同步副本并重新生成对应 Swift 常量；调用方只引用生成常量，不手写字符串。
+- 数据文件与记忆快照：gateway 更新 `data.json` / `memory.json` 后同步副本并运行 `gen-domain-contracts.py` / `gen-memory-contract.py`，宿主侧 `ArchiveScope`、`MemorySnapshotService`、`ConfigArchive` 只引用 `GatewayDataContract`、`GatewaySummarizeContract`、`GatewayMemoryContract` 常量，不写网关文件名；新增归档文件必须同时更新 `check-data-contract.py` 的常量映射。
+- 网关配置文件名与路径：唯一来源是 `config.json` 的 `config_file` / `env_file`，由 `gen-config-schema.py` 生成 `GatewayConfigSchema.configFile` 与 `GatewayConfigSchema.configEnv`；宿主统一经 `GatewayConfigWriter.fileName`、`GatewayConfigWriter.fileURL(in:)`、`GatewayConfigWriter.archivePath` 使用，不新增硬编码文件名。
+- 契约结构：顶层必须保留 `contract_version: 1`；本仓 `GatewayResources.supportsContract` 对版本不符或文件缺失直接失败，不做兼容回退。契约副本与生成物不一致时先修 gateway 导出，不手改本仓副本。
+
+## 校验入口
+
+```bash
+python3 scripts/check-contracts.py
+python3 scripts/gen-contracts.py --check
+python3 scripts/check-config-contract.py --generated <agent-gateway.yaml>
+bash scripts/run-tests.sh
+bash scripts/e2e-settings.sh
+```
+
+## 修改后的自检
+
+1. 确认没有手改 `Sources/Gateway/*.json` 或 `Sources/Core/Gateway*Contract.swift`、`GatewayConfigSchema.swift` 等生成文件。
+2. 确认新增的 gateway 文件名、错误码、端点、服务名没有以字符串字面量散落入业务代码，均引用契约生成的常量或契约校验入口。
+3. 确认协议变更通过上述命令，且 gateway 仓自身的契约导出与测试通过后再进入提交检查。

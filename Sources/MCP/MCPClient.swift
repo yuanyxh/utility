@@ -73,7 +73,7 @@ final class MCPClient {
     /// Clear the gateway process prompt cache after prompt overrides are saved.
     func reloadPrompts() async throws {
         let response: ReloadPromptsResponse = try await postJSON(
-            "/api/prompts/reload",
+            GatewayPromptContract.reloadEndpoint,
             body: [:],
             timeout: 5
         )
@@ -99,7 +99,7 @@ final class MCPClient {
         filterTypes: [String] = []
     ) async throws -> QualityBatchResponse {
         try await postJSON(
-            "/api/quality/score_batch",
+            GatewayQualityContract.scoreBatchEndpoint,
             body: Self.qualityBatchBody(
                 items: items,
                 profile: profile,
@@ -172,7 +172,7 @@ final class MCPClient {
         }
 
         guard httpResp.statusCode == 200 else {
-            let msg = (try? JSONDecoder().decode(ErrorBody.self, from: body))?.error ?? "unknown"
+            let msg = GatewayErrorEnvelope.message(from: body) ?? "unknown"
             throw MCPError.serverError(httpResp.statusCode, msg)
         }
 
@@ -290,16 +290,12 @@ enum MCPError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .invalidURL(e):
+        case .invalidURL(let e):
             "Invalid URL: \(e)"
         case .invalidResponse:
             "Invalid server response"
-        case let .serverError(code, msg):
+        case .serverError(let code, let msg):
             "Server \(code): \(msg)"
         }
     }
-}
-
-private struct ErrorBody: Decodable {
-    let error: String
 }

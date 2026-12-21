@@ -196,10 +196,9 @@ struct SettingsCheckCommand: ParsableCommand {
             let runtime = search["runtime"] as? [String: Any],
             (runtime["timeoutSeconds"] as? Double) == 9.5,
             (runtime["parallel"] as? Bool) == true,
-            (runtime["concurrency"] as? Int) == 2,
-            runtime["legacyExtra"] as? String == "keep"
+            (runtime["concurrency"] as? Int) == 2
         else {
-            throw ValidationError("search settings missing in agent-gateway.yaml")
+            throw ValidationError("search settings missing in \(GatewayConfigWriter.fileName)")
         }
         guard let llm = gateway["llm"] as? [String: Any],
             (llm["model"] as? String) == "test-model",
@@ -210,7 +209,7 @@ struct SettingsCheckCommand: ParsableCommand {
             let neuron = memory["neuron"] as? [String: Any],
             (neuron["maxDepth"] as? Int) == 4
         else {
-            throw ValidationError("mutated values missing in agent-gateway.yaml")
+            throw ValidationError("mutated values missing in \(GatewayConfigWriter.fileName)")
         }
 
         let beforeInvalid = savedText
@@ -246,7 +245,6 @@ enum SettingsCheckSample {
         model.config.app.hideDockIcon = expected.appHideDock
         model.config.app.showTerminalOnLaunch = false
         model.config.notifications.enabled = false
-        model.config.runtime.selfManaged = true
         model.config.general.language = "zh"
         model.config.general.proxyEnabled = true
         model.config.general.logMaxSize = 2048
@@ -292,8 +290,6 @@ enum SettingsCheckSample {
         model.mcpBinding(\.fastembedCacheDir).wrappedValue = "/tmp/fastembed"
         model.mcpBinding(\.embedderModel).wrappedValue = "embed-model"
         model.mcpBinding(\.embedderIdleUnloadSeconds).wrappedValue = 30
-        model.mcpBinding(\.hotRetentionDays).wrappedValue = 10
-        model.mcpBinding(\.archiveDays).wrappedValue = 5
         model.mcpBinding(\.memoryProtectImportance).wrappedValue = 8
         model.mcpBinding(\.memoryMaxContentChars).wrappedValue = 500
         model.mcpBinding(\.memoryMaxSummaries).wrappedValue = 20

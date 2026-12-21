@@ -92,6 +92,19 @@ enum GatewayResources {
         return nil
     }
 
+    static func contractVersion(named name: String) -> Int? {
+        guard let path = contractPath(named: name),
+            let data = FileManager.default.contents(atPath: path),
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let version = object["contract_version"] as? Int
+        else { return nil }
+        return version
+    }
+
+    static func supportsContract(_ name: String) -> Bool {
+        contractVersion(named: name) == ProtocolConventions.contractVersion
+    }
+
     /// Wheel shipped inside the app, when the packaging step included one.
     static func bundledWheel() -> String? {
         for root in resourceRoots {

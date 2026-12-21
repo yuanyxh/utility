@@ -33,7 +33,7 @@ final class WorkspaceInboxWatcher {
 
     private func fileNames(in url: URL) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: url.path)
-            .filter { $0.hasSuffix(".json") }
+            .filter { $0.hasSuffix(GatewayMeshContract.inboxSuffix) }
     }
 
     func pollNow() {

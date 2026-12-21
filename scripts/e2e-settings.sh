@@ -26,9 +26,10 @@ hash_of() {
     fi
 }
 
+GATEWAY_FILE_NAME="$(python3 -c 'import json; print(json.load(open("Sources/Gateway/config.json"))["config_file"])')"
 PROD_DIR="$REAL_HOME/.config/utility"
 PROD_CONFIG_BEFORE="$(hash_of "$PROD_DIR/config.yaml")"
-PROD_GATEWAY_BEFORE="$(hash_of "$PROD_DIR/agent-gateway.yaml")"
+PROD_GATEWAY_BEFORE="$(hash_of "$PROD_DIR/$GATEWAY_FILE_NAME")"
 PROD_BAK_BEFORE="$(hash_of "$PROD_DIR/config.yaml.bak")"
 
 TMP_BASE="${TMPDIR:-/tmp}"
@@ -54,10 +55,11 @@ echo "$OUT" | grep -Eq "^coverage: [0-9]+/[0-9]+$"
 
 echo "=== 2/4 isolated artifacts ==="
 CONFIG="$HOME_DIR/.config/utility/config.yaml"
-GATEWAY="$HOME_DIR/.config/utility/agent-gateway.yaml"
+GATEWAY="$HOME_DIR/.config/utility/$GATEWAY_FILE_NAME"
 [ -f "$CONFIG" ] || { echo "isolated config missing"; false; }
 [ -f "$CONFIG.bak" ] || { echo "config backup missing"; false; }
 [ -f "$GATEWAY" ] || { echo "gateway config missing"; false; }
+python3 scripts/check-config-contract.py --generated "$GATEWAY"
 grep -q "settingsCheckUnknown:" "$CONFIG"
 echo "isolated config, backup and gateway config written"
 
@@ -82,7 +84,7 @@ fi
 
 echo "=== 4/4 production data untouched ==="
 PROD_CONFIG_AFTER="$(hash_of "$PROD_DIR/config.yaml")"
-PROD_GATEWAY_AFTER="$(hash_of "$PROD_DIR/agent-gateway.yaml")"
+PROD_GATEWAY_AFTER="$(hash_of "$PROD_DIR/$GATEWAY_FILE_NAME")"
 PROD_BAK_AFTER="$(hash_of "$PROD_DIR/config.yaml.bak")"
 [ "$PROD_CONFIG_BEFORE" = "$PROD_CONFIG_AFTER" ] || {
     echo "production config changed"

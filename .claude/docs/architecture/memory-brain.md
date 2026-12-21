@@ -75,15 +75,21 @@
 - 锚点强相关复核：事实须属于主体自身的稳定个人画像属性并由来源直接以主体为陈述对象；来源体裁不决定
   真假，维度开放无白名单，指令/规则与记忆系统/图谱元数据不是画像。独立 `anchor_validate` 逐项校验
   `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/
-  `stable_general`/`profile_value` 且理由非空，来源缺失、校验失败/未知均 fail-closed 清除；写入与
-  `--rejudge-anchors` 共用同一契约。提示词只写通用原则，行为回归用合成中性数据。
+  `stable_general`/`profile_value` 且理由非空；来源缺失、校验不可用/异常/未得出结论保留 `anchor_worthy=NULL`
+  （仍 fail-closed，不进画像/recall），只有明确判否才写 0。写入与自动重判、`--rejudge-anchors` 共用同一契约；
+  提示词只写通用原则，行为回归用合成中性数据。
+- 自动重判：`memory_edges` 中 active fact 且 `anchor_worthy IS NULL` 的边由 `services/memory/anchor_rejudge.py`
+  在 `consolidation_scheduler` 小时 tick 自动处理，每轮最多 80 条、批 ≤40、并发 ≤2、单次超时 60s；无待判或
+  LLM 未配置不调用。失败/未知保持 NULL 并将 `anchor_rejudge_attempts`/`anchor_rejudge_next_at` 写入 metadata，
+  指数退避 3600s 起、上限 86400s，新边优先；成功写 0/1 并清理重试键，不覆盖其他 metadata。无新增配置键或 schema 迁移。
 - recall 命中：隐式自我锚点只匹配 `role='self_ref'` 的自指别名（任意语种）；泛化标签与身份名只精确解析，
   `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse）直带最多 3 条，其余候选
   按排序取前 20 送 `anchor_relevance` 判定，超时/失败 `relevance_degraded=True` 并回退排序，结果缓存
   LRU 128 / TTL 600s。
 - 历史回填：`scripts/backfill_memory_facts.py --db <path> [--dry-run] [--reclassify] [--extract]
-  [--merge-entities] [--anchor NAME] [--limit N] [--batch N] [--classify-batch N] [--concurrency 1..4] [--force]`（reclassify 并发上限 2，extract 上限 4）；
-  写模式先 `VACUUM INTO` 备份为 `<stem>.pre-fact-backfill-<stamp>.sqlite`，`--dry-run` 只读。
+  [--merge-entities] [--rejudge-anchors] [--anchor NAME] [--limit N] [--batch N] [--classify-batch N] [--concurrency 1..4] [--force]`（reclassify 并发上限 2，extract 上限 4）；
+  写模式先 `VACUUM INTO` 备份为 `<stem>.pre-fact-backfill-<stamp>.sqlite`，`--dry-run` 只读；
+  `--rejudge-anchors` 与自动重判共用 `anchor_rejudge.py` 实现，保留手动游标分页与备份语义。
 
 ## v3 建边
 
@@ -135,8 +141,7 @@
 | `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
 
-跑脚本必须显式注入 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`；否则会回退到
-嵌入模型维度不一致时产生新的混维数据。
+运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。
 
 ## 生产基线（2026-11-12）
 
@@ -148,8 +153,8 @@
 - 提示词：`agent-gateway/src/agent_gateway/prompts/` 是唯一事实源，`package-utility.sh`
   会先删后拷到 `Sources/Gateway/prompts/`；仓内副本必须与源一致（含 `entity_extract.md`、
   `replay_sequence.md`）。
-- 契约：`Sources/Gateway/{env,entries,graph,data}.json` 由打包脚本从 gateway 仓导出，
-  `scripts/check-gateway-entries.py` 校验入口一致。
+- 契约：`Sources/Gateway/` 下 16 个契约（`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh`）由打包脚本从 gateway 仓同步；`scripts/check-contracts.py` 校验 16 项，`scripts/gen-contracts.py --check` 校验 7 个生成器，`scripts/check-gateway-entries.py` 校验入口一致。
+- 记忆快照：`agent-gateway/memory-snapshot/v1` 将 Qdrant 热层、`_archive` 与冷层一起导出到 `data/snapshots/memory`，采用 manifest + 分片 + sha256；verify/export/restore CLI 与 `/api/memory/snapshot/*` 端点由 `memory.json` 契约提供，embedder 模型目录来自 `memory.json` 的 `embedder.models`。
 - 配置：`mcp.neuron.*` 与 `mcp.brain.*` 都由宿主写入 `agent-gateway.yaml`；
   `brain` 键（`pairMode`/`sparseFloor`/`attractor`/`forgetting`/`buffer`/`replay`/`semantic`）
   默认即生产推荐值，改用户 `config.yaml` 的 `mcp.brain` 后重启生效。

@@ -19,7 +19,10 @@ final class ScannerConfig {
 
     init(projectPath: String) {
         self.projectPath = projectPath
-        let configPath = (projectPath as NSString).appendingPathComponent(".agent-gateway/config.json")
+        let statePath = (projectPath as NSString)
+            .appendingPathComponent(GatewayGraphProtocol.stateDir)
+        let configPath = (statePath as NSString)
+            .appendingPathComponent(GatewayGraphProtocol.projectConfigFile)
 
         if let data = try? Data(contentsOf: URL(fileURLWithPath: configPath)),
             let decoded = try? JSONDecoder().decode(Config.self, from: data)
@@ -40,7 +43,7 @@ final class ScannerConfig {
             config.excludes ?? [
                 ".build/**", "build/**", "dist/**", "DerivedData/**",
                 "node_modules/**", "coverage/**", "__pycache__/**",
-                "**/*.app/**", ".git/**", ".agent-gateway/**", ".utility/**",
+                "**/*.app/**", ".git/**", "\(GatewayGraphProtocol.stateDir)/**",
                 "Pods/**", ".venv/**",
             ]
         includeRegexes = resolvedIncludes.compactMap {

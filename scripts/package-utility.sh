@@ -29,11 +29,9 @@ ls Sources/Gateway/*.whl >/dev/null 2>&1 || { echo "错误: wheel 构建失败: 
 [ -d Sources/Gateway/prompts ] || { echo "错误: prompts 未拷入 Sources/Gateway/"; exit 1; }
 # 入口契约/环境契约从 gateway 源现导，不依赖对方仓的提交状态
 PYTHONPATH="$GATEWAY_REPO/src" "$PYTHON" -m agent_gateway.cli.minod --export-contracts --contracts-out "$PWD/Sources/Gateway" >/dev/null
-python3 scripts/check-gateway-entries.py --entries Sources/Gateway/entries.json
-python3 scripts/check-graph-contract.py --contract Sources/Gateway/graph.json
-python3 scripts/check-data-contract.py --contract Sources/Gateway/data.json
-[ -f Sources/Gateway/prompts.json ] || { echo "error: prompts contract not exported: Sources/Gateway/prompts.json"; exit 1; }
-python3 scripts/check-prompts-contract.py --contract Sources/Gateway/prompts.json --prompts-dir "$GATEWAY_REPO/src/agent_gateway/prompts"
+python3 scripts/check-contracts.py --contracts-dir Sources/Gateway --prompts-dir "$GATEWAY_REPO/src/agent_gateway/prompts"
+python3 scripts/gen-contracts.py --check --contracts-dir Sources/Gateway
+python3 scripts/check-api-paths.py --contract Sources/Gateway/api.json
 python3 scripts/check-architecture.py
 # 依赖快照：首启按这份 constraints 装，上游发新版也不会改掉已发布 app 的依赖树
 "$PYTHON" -m pip freeze --exclude-editable | grep -vi '^agent[-_]gateway' > Sources/Gateway/constraints.txt

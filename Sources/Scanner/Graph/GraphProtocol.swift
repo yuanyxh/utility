@@ -2,26 +2,11 @@ import Foundation
 
 /// Version identity written into `graph.sqlite` meta. Bumping either forces a full rebuild.
 enum GraphProtocol {
-    static let engineVersion = "2"
-    static let schemaVersion = "1"
+    static let engineVersion = GatewayGraphProtocol.engineVersion
+    static let schemaVersion = GatewayGraphProtocol.schemaVersion
 
     /// Extension to language name; shared by full scans and incremental updates.
-    static let languagesByExtension: [String: String] = [
-        "swift": "swift",
-        "py": "python",
-        "ts": "typescript",
-        "tsx": "typescript",
-        "js": "javascript",
-        "jsx": "javascript",
-        "mjs": "javascript",
-        "cjs": "javascript",
-        "vue": "vue",
-        "java": "java",
-        "kt": "kotlin",
-        "kts": "kotlin",
-        "m": "objc",
-        "h": "objc",
-    ]
+    static let languagesByExtension: [String: String] = GatewayGraphProtocol.languagesByExtension
 
     static func language(forExtension ext: String) -> String? {
         languagesByExtension[ext.lowercased()]
@@ -56,7 +41,6 @@ struct GraphIndexRequest: Codable {
         case contentHash = "content_hash"
     }
 }
-
 
 struct GraphBatchFile: Codable {
     var path: String
@@ -211,7 +195,7 @@ enum GraphLog {
         ]
         if let file { payload["file"] = file }
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
-              var line = String(data: data, encoding: .utf8)
+            var line = String(data: data, encoding: .utf8)
         else { return }
         line += "\n"
 

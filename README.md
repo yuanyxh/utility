@@ -198,8 +198,8 @@ Memory is layered:
 
 | Layer | Storage | Content | Lifecycle |
 | --- | --- | --- | --- |
-| hot | mem0 + local Qdrant | raw memory facts | `mcp.hotRetentionDays` (default 180) |
-| cold | Qdrant collection `knowledge_base` | consolidated summaries | long-lived; `mcp.archiveDays` |
+| hot | mem0 + local Qdrant | raw memory facts | managed by gateway archive/tier policy |
+| cold | Qdrant collection `knowledge_base` | consolidated summaries | long-lived |
 | notes | Markdown / text under the notes dir | sedimented documents | permanent |
 
 Archived hot points are physically relocated to a sibling `<hot>_archive` Qdrant collection during the archive pass; `GET/POST /api/memories/archive` reports status and accepts `run`/`rollback`, and `memory_get` plus lifecycle operations read and move points across hot and archive.
@@ -243,7 +243,6 @@ Key settings (the full list and defaults are in `Sources/Resources/default-confi
 | `mcp.enabled` / `port` | `true` / `0` | start the service; `0` auto-picks a free port |
 | `mcp.knowledgeBasePath` / `qdrantPath` | `""` | notes dir and vector store; empty uses defaults |
 | `mcp.embedderModel` / `embedderIdleUnloadSeconds` | `""` / `600` | embedding model; idle unload |
-| `mcp.hotRetentionDays` / `archiveDays` | `180` / `90` | hot retention and archive age |
 | `mcp.summaryEnabled` / `summaryHour` | `true` / `17` | daily summary schedule |
 | `mcp.synonyms` | `{}` | user-defined search synonym expansion |
 | `mcp.toolDefaults` | `{}` | empty = gateway built-in caps |
@@ -300,9 +299,9 @@ The start command resolves in order: workspace `protocol.startCommand` → `work
 
 ## Migrating to another Mac
 
-On the old Mac: Settings (`⌘,`) → Data & Migration → Export User Data…, choose categories and save the ZIP. API keys are stripped unless you enable "Include API keys".
+On the old Mac: Settings (`⌘,`) → Data & Migration → Export User Data…, choose categories and save the ZIP. API keys are stripped unless you enable "Include API keys". When memory is selected, `data/snapshots/memory/` carries the Qdrant hot, archive and cold snapshot (`agent-gateway/memory-snapshot/v1`), validated before the ZIP is written.
 
-On the new Mac: the first launch opens the setup wizard. Choose the ZIP, keep each external directory at its original path or choose a new one, choose skip/overwrite for existing files, then check and install missing dependencies (Homebrew, Python 3.12+, tmux, gateway wheel, embedding and reranker models).
+On the new Mac: the first launch opens the setup wizard. Choose the ZIP, keep each external directory at its original path or choose a new one (including `mcp.qdrantPath`), choose skip/overwrite for existing files, then check and install missing dependencies (Homebrew, Python 3.12+, tmux, gateway wheel, embedding and reranker models). Import validates the snapshot schema, embedder dimensions and point counts, then restores through the gateway `memorySnapshot` CLI or `/api/memory/snapshot/restore`; when the gateway is not installed yet, restore is retried after installation and failures block finishing the wizard.
 
 Import backs up the current config to `~/.config/utility.backup-<timestamp>/`. Roll back with:
 
@@ -386,6 +385,8 @@ swift build
 bash scripts/run-tests.sh
 python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py
+python3 scripts/check-contracts.py
+python3 scripts/gen-contracts.py --check
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 bash scripts/e2e-isolated.sh
 bash scripts/e2e-settings.sh

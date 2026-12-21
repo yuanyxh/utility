@@ -62,187 +62,10 @@ final class TokenProxyManager {
         return ""
     }
 
-    /// providers serialized to JSON and passed to Python (config.yaml modelProxy.providers).
-    /// Returns nil when empty, falling back to the legacy single upstream (MODEL_PROXY_URL).
-    private func providersJSON() -> String? {
-        guard let providers = proxyConfig?.providers, !providers.isEmpty else { return nil }
-        struct Payload: Encodable {
-            let name: String
-            let url: String
-            let apiFormat: String
-            let apiKey: String
-            let models: [String]
-
-            /// The JSON side uses snake_case uniformly (the Python `proxy_provider.py` parses by that naming).
-            /// Property names keep the Swift convention, mapped by CodingKeys.
-            enum CodingKeys: String, CodingKey {
-                case name, url, models
-                case apiFormat = "api_format"
-                case apiKey = "api_key"
-            }
-        }
-        let payload = providers.map {
-            Payload(
-                name: $0.name, url: $0.url,
-                apiFormat: $0.apiFormat.rawValue, apiKey: $0.apiKey,
-                models: $0.models,
-            )
-        }
-        guard let data = try? JSONEncoder().encode(payload) else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// classifier acceleration whitelist serialized to JSON (config.yaml `modelProxy.clientAccel`).
-    ///
-    /// The JSON side uses snake_case uniformly -- the Python `proxy_client.load_client_accel` parses by that naming.
-    /// Returns nil when unconfigured (no injection); the Python side uses the built-in default whitelist.
-    private func clientAccelJSON() -> String? {
-        guard let accel = proxyConfig?.clientAccel else { return nil }
-
-        struct MatcherPayload: Encodable {
-            let name: String
-            let user_agent_contains: [String]
-            let header_present: [String]
-        }
-        struct AccelPayload: Encodable {
-            let enabled: Bool
-            let replaceDefaults: Bool
-            let clients: [MatcherPayload]
-
-            enum CodingKeys: String, CodingKey {
-                case enabled
-                case replaceDefaults = "replace_defaults"
-                case clients
-            }
-        }
-
-        let payload = AccelPayload(
-            enabled: accel.enabled,
-            replaceDefaults: accel.replaceDefaults,
-            clients: accel.clients.map {
-                MatcherPayload(
-                    name: $0.name,
-                    user_agent_contains: $0.userAgentContains,
-                    header_present: $0.headerPresent,
-                )
-            },
-        )
-        guard let data = try? JSONEncoder().encode(payload) else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Client injection text/tag table serialized to JSON (config.yaml `modelProxy.clientText`).
-    ///
-    /// Returns nil when unconfigured (no injection); the Python side uses the built-in default table (= historical behavior).
-    private func clientTextJSON() -> String? {
-        guard let text = proxyConfig?.clientText else { return nil }
-
-        struct TextPayload: Encodable {
-            let replaceDefaults: Bool
-            let continuationPrefixes: [String]
-            let summaryPrefixes: [String]
-            let injectedTags: [String]
-
-            enum CodingKeys: String, CodingKey {
-                case replaceDefaults = "replace_defaults"
-                case continuationPrefixes = "continuation_prefixes"
-                case summaryPrefixes = "summary_prefixes"
-                case injectedTags = "injected_tags"
-            }
-        }
-
-        let payload = TextPayload(
-            replaceDefaults: text.replaceDefaults,
-            continuationPrefixes: text.continuationPrefixes,
-            summaryPrefixes: text.summaryPrefixes,
-            injectedTags: text.injectedTags,
-        )
-        guard let data = try? JSONEncoder().encode(payload) else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Env name for the shell tool output slimming config (same value as Python `proxy_output_filter.OUTPUT_FILTER_ENV_KEY`)
-    static let outputFilterEnvKey = "MODEL_PROXY_OUTPUT_FILTER"
-    /// Env name for the response annotation switch (same value as Python `proxy_response_note.RESPONSE_NOTE_ENV_KEY`)
-    static let responseNoteEnvKey = "MODEL_PROXY_RESPONSE_NOTE"
-    static let contextWarnEnvKey = "MODEL_PROXY_CONTEXT_WARN"
-
-    /// Shell tool output slimming config. **Always injected** (except when proxyConfig is nil), so the Python
-    /// side does not depend on its own default -- same reasoning as the skill dedup switch.
-    private func outputFilterJSON() -> String? {
-        guard let filter = proxyConfig?.outputFilter else { return nil }
-
-        // The JSON side uses snake_case uniformly (the Python `proxy_output_filter._parse_config` parses by that
-        // naming), consistent with the existing convention for providers / clientAccel.
-        struct RulePayload: Encodable {
-            let command: String
-            let subcommand: String
-            let max_bytes: Int
-            let drop_lines: [String]
-            let keep_lines: [String]
-        }
-        struct FilterPayload: Encodable {
-            let enabled: Bool
-            let max_bytes: Int
-            let format_compress: Bool
-            let fold_repeated_lines: Bool
-            let bypass_tools: [String]
-            let shell_tools: [String]
-            let rules: [RulePayload]
-        }
-
-        let payload = FilterPayload(
-            enabled: filter.enabled,
-            max_bytes: filter.maxBytes,
-            format_compress: filter.formatCompress,
-            fold_repeated_lines: filter.foldRepeatedLines,
-            bypass_tools: filter.bypassTools,
-            shell_tools: filter.shellTools,
-            rules: filter.rules.map {
-                RulePayload(
-                    command: $0.command,
-                    subcommand: $0.subcommand,
-                    max_bytes: $0.maxBytes,
-                    drop_lines: $0.dropLines,
-                    keep_lines: $0.keepLines,
-                )
-            },
-        )
-        guard let data = try? JSONEncoder().encode(payload) else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Script-specific environment variables (the common part is provided by PythonScriptRunner.baseEnvironment()).
-    /// Read live -- PythonDaemon calls this property through the environment closure on every launch.
+    /// Proxy runtime overrides; config values come from agent-gateway.yaml.
     private var proxyEnvironment: [String: String] {
         var overrides: [String: String] = [:]
-        overrides["MODEL_PROXY_PORT"] = String(currentPort)
-        if let providersJSON = providersJSON() {
-            overrides["MODEL_PROXY_PROVIDERS"] = providersJSON
-        } else {
-            overrides["MODEL_PROXY_URL"] = upstreamURL
-        }
-        if let clientAccelJSON = clientAccelJSON() {
-            overrides["MODEL_PROXY_CLIENT_ACCEL"] = clientAccelJSON
-        }
-        overrides["MODEL_PROXY_CLASSIFIER_MODEL"] =
-            (proxyConfig?.classifierModel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if let clientTextJSON = clientTextJSON() {
-            overrides["MODEL_PROXY_CLIENT_TEXT"] = clientTextJSON
-        }
-        // identical tool_result dedup switch: always injected ("1"/"0"), so Python does not use its default
-        overrides["MODEL_PROXY_TOOL_OUTPUT_DEDUP"] =
-            (proxyConfig?.toolOutputDedup ?? true) ? "1" : "0"
-        if let outputFilterJSON = outputFilterJSON() {
-            overrides[Self.outputFilterEnvKey] = outputFilterJSON
-        }
-        // response annotation switch: always injected ("1"/"0"), so the Python side does not depend on its own default
-        overrides[Self.responseNoteEnvKey] =
-            (proxyConfig?.responseAnnotationEnabled ?? true) ? "1" : "0"
-        // context-size warning threshold: always injected, so changing it takes effect on reload
-        // without the Python side keeping its own copy of the default
-        overrides[Self.contextWarnEnvKey] =
-            String(proxyConfig?.contextWarnTokens ?? ModelProxyConfig().contextWarnTokens)
+        overrides[GatewayRuntimeContract.proxyPortEnv] = String(currentPort)
         return PythonScriptRunner.environment(overrides: overrides)
     }
 
@@ -313,7 +136,7 @@ final class TokenProxyManager {
     func fetchTodaySummary() async -> TodaySummary {
         // Must use currentPort (the cached value): with a freshly re-probed port, while the proxy is running it
         // occupies 8613 itself and probes 8614, so the request cannot reach its own query endpoint.
-        guard let url = HTTP.localURL(port: currentPort, path: "/usage/summary") else {
+        guard let url = HTTP.localURL(port: currentPort, path: GatewayProxyContract.usageSummaryPath) else {
             return TodaySummary()
         }
         do {
@@ -337,7 +160,7 @@ final class TokenProxyManager {
                 // The fallback value shares the same source as PortProbe.Base.tokenProxy, avoiding two literals drifting apart
                 self?.currentPort ?? PortProbe.Base.tokenProxy
             },
-            healthPath: "/health",
+            healthPath: GatewayRuntimeContract.healthPath,
             service: nil,  // token_proxy does not validate the service field
             readySignals: [],  // silent launch, health-check directly
             environment: { [weak self] in

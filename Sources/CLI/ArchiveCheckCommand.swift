@@ -34,6 +34,9 @@ struct ArchiveCheckCommand: ParsableCommand {
     @Option(help: ArgumentHelp(L10n.CLI.archiveRemapHelp))
     var remap: [String] = []
 
+    @Option(help: ArgumentHelp(L10n.CLI.archiveQdrantHelp))
+    var qdrantDestination: String?
+
     @Option(help: ArgumentHelp(L10n.CLI.archivePolicyHelp))
     var policy = "skip"
 
@@ -139,22 +142,70 @@ struct ArchiveCheckCommand: ParsableCommand {
                 remaps: remaps,
             )
         }
+        if let qdrantDestination, !qdrantDestination.isEmpty {
+            let destination = URL(
+                fileURLWithPath: (qdrantDestination as NSString).expandingTildeInPath,
+                isDirectory: true,
+            )
+            try ConfigArchive.rewriteQdrantPath(
+                configFile: plan.stagingDir.appendingPathComponent("config/config.yaml"),
+                gatewayConfigFile: plan.stagingDir
+                    .appendingPathComponent(GatewayConfigWriter.archivePath),
+                destination: destination,
+            )
+        }
 
         let backup = try ConfigArchive.applyCore(plan, configDir: directory, log: { print($0) })
+        if let qdrantDestination, !qdrantDestination.isEmpty {
+            let destination = URL(
+                fileURLWithPath: (qdrantDestination as NSString).expandingTildeInPath,
+                isDirectory: true
+            )
+            try ConfigArchive.rewriteQdrantPath(
+                configFile: directory.appendingPathComponent("config.yaml"),
+                gatewayConfigFile: GatewayConfigWriter.fileURL(in: directory),
+                destination: destination
+            )
+        }
         if plan.manifest.gatewayWheel != GatewayInstaller.bundledWheelName {
             GatewayInstaller.invalidateStamp()
         }
         print("apply-core: ok")
-        let result = try ConfigArchive.applyExternal(
-            decisions: decisions,
-            plan: plan,
-            backup: backup,
-            log: { print($0) },
-        )
-        print(
-            "apply-external: ok copied=\(result.copied) "
-                + "skipped=\(result.skipped) overwritten=\(result.overwritten)",
-        )
+        do {
+            let result = try ConfigArchive.applyExternal(
+                decisions: decisions,
+                plan: plan,
+                backup: backup,
+                log: { print($0) },
+            )
+            print(
+                "apply-external: ok copied=\(result.copied) "
+                    + "skipped=\(result.skipped) overwritten=\(result.overwritten)",
+            )
+            let snapshotDir = MemorySnapshotService.snapshotDirectory(configDir: directory)
+            if plan.manifest.scope.contains(.memory),
+                FileManager.default.fileExists(atPath: snapshotDir.path)
+            {
+                if MemorySnapshotService.gatewayCLIAvailable {
+                    let applied = try loadConfig(directory)
+                    _ = try MemorySnapshotService.restore(
+                        from: snapshotDir,
+                        config: applied,
+                        configDir: directory,
+                        log: { print($0) },
+                    )
+                    MemorySnapshotService.clearPending(configDir: directory)
+                    print("restore-snapshot: ok")
+                } else {
+                    MemorySnapshotService.markPending(configDir: directory)
+                    print("restore-snapshot: pending")
+                }
+            }
+        } catch {
+            try? ConfigArchive.rollbackCore(backup: backup, configDir: directory, plan: plan)
+            ConfigArchive.discard(plan)
+            throw error
+        }
         ConfigArchive.discard(plan)
     }
 
@@ -187,7 +238,7 @@ struct ArchiveCheckCommand: ParsableCommand {
             """,
             to: sourceRoot.appendingPathComponent("config.yaml"),
         )
-        try write("{\"llm\":{\"apiKey\":\"secret\"}}", to: sourceRoot.appendingPathComponent("agent-gateway.yaml"))
+        try write("{\"llm\":{\"apiKey\":\"secret\"}}", to: GatewayConfigWriter.fileURL(in: sourceRoot))
         try write("[]", to: sourceRoot.appendingPathComponent("workspaces.json"))
         try write("[]", to: sourceRoot.appendingPathComponent("terminal-sessions.json"))
         try write("junk", to: sourceRoot.appendingPathComponent("mcp-venv/junk.txt"))
@@ -197,18 +248,18 @@ struct ArchiveCheckCommand: ParsableCommand {
             sql: "CREATE TABLE probe (value TEXT); INSERT INTO probe VALUES ('ok');",
         )
         try createDatabase(
-            at: sourceRoot.appendingPathComponent("memory_graph.sqlite"),
+            at: sourceRoot.appendingPathComponent(GatewayDataContract.memoryGraphDB),
             sql: "CREATE TABLE memory (id TEXT);",
         )
         try createWALDatabase(
-            at: sourceRoot.appendingPathComponent("cold_sync.sqlite"),
+            at: sourceRoot.appendingPathComponent(GatewaySummarizeContract.coldSyncDB),
             sql: "CREATE TABLE sync (id TEXT);",
         )
         let config = try loadConfig(sourceRoot)
         let archive = base.appendingPathComponent("archive.zip")
         let manifest = try ConfigArchive.export(
             options: ArchiveOptions(
-                scopes: [.config, .memory, .local, .terminal, .notes],
+                scopes: [.config, .local, .terminal, .notes],
             ),
             config: config,
             configDir: sourceRoot,
@@ -233,7 +284,7 @@ struct ArchiveCheckCommand: ParsableCommand {
             try JSONSerialization.jsonObject(
                 with: Data(
                     contentsOf: plan.stagingDir.appendingPathComponent(
-                        "config/agent-gateway.yaml",
+                        GatewayConfigWriter.archivePath,
                     )
                 ),
             ) as? [String: Any]

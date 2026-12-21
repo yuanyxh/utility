@@ -43,7 +43,7 @@ enum AppPaths {
 
     /// ~/.cache/utility/models/reranker；RERANK_MODEL_DIR 覆盖，旧目录布局作回退。
     static var rerankerModelDir: URL {
-        let override = (ProcessInfo.processInfo.environment["RERANK_MODEL_DIR"] ?? "")
+        let override = (ProcessInfo.processInfo.environment[EnvKeys.rerankModelDir] ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if !override.isEmpty {
             return URL(
@@ -70,12 +70,7 @@ enum AppPaths {
     }
 
     /// ~/.cache/utility/debug.log
-    static let debugLog: String = {
-        let dir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".cache/utility")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return "\(NSHomeDirectory())/.cache/utility/debug.log"
-    }()
+    static let debugLog: String = cacheDir.appendingPathComponent("debug.log").path
 }
 
 // MARK: - UserDefaults Keys
@@ -95,6 +90,7 @@ enum GatewayEntry {
     static let tokenProxy = "agent_gateway.services.proxy.token_proxy"
     static let summarize = "agent_gateway.services.summarize.summarize"
     static let graphIndexer = "agent_gateway.services.graph.indexer"
+    static let memorySnapshot = "agent_gateway.services.memory.snapshot"
 }
 
 // MARK: - Python Subprocess Environment Variable Names
@@ -107,57 +103,13 @@ enum GatewayEntry {
 /// and the symptom of a miss is the Python side reading an empty value and the feature silently degrading (e.g. `config.ai_api_key()` returns "",
 /// and summary and embedding grind to a silent halt). Hence all cross-language env vars are registered here; env vars used only inside a single script are not included.
 enum EnvKeys {
-    /// Generic AI API key. AI text generation and vector embedding share the same key, decoupled from any specific provider,
-    /// hence it is not named `DEEPSEEK_API_KEY` — switching providers requires no env var rename.
-    static let aiAPIKey = "AI_API_KEY"
-
-    /// Single LLM inference timeout (seconds, from `ai.llmTimeout`).
-    /// Applies only to Python-side LLM calls.
-    static let aiLLMTimeout = "AI_LLM_TIMEOUT"
-
     /// UI/prompt language (`zh-Hans` / `en`), from `general.language` (empty = system preference).
-    /// The Python side uses this to pick prompts under `prompts/<lang>/` — same source of truth as `L10n.resolvedLanguage`.
     static let gatewayLang = "GATEWAY_LANG"
-
-    /// Note scanning rules (JSON arrays), from `mcp.noteExcludeDirs` / `mcp.noteExtensions`.
-    /// Both the MCP service and the scheduled summary read them, so they need two injection points.
-    static let noteExcludeDirs = "NOTE_EXCLUDE_DIRS"
-    static let noteExtensions = "NOTE_EXTENSIONS"
-
-    /// Log rotation shared by Swift `debug.log` and every Python logger (`logging.*`).
-    static let logMaxSize = "GATEWAY_LOG_MAX_SIZE"
-    static let logBackupCount = "GATEWAY_LOG_BACKUP_COUNT"
-
-    /// Memory write and consolidation budgets, from `mcp.memory*` (0 = feature off).
-    static let memoryProtectImportance = "MEMORY_PROTECT_IMPORTANCE"
-    static let memoryMaxContentChars = "MEMORY_MAX_CONTENT_CHARS"
-    static let memoryMaxSummaries = "MEMORY_MAX_SUMMARIES"
-    static let memoryMaxSummariesPerEpisode = "MEMORY_MAX_SUMMARIES_PER_EPISODE"
-
-    /// Optional ranking signals, from `mcp.rankSignal*` (all zero = plain score order).
-    static let rankSignalRecency = "RANK_SIGNAL_RECENCY"
-    static let rankSignalAccess = "RANK_SIGNAL_ACCESS"
-    static let rankSignalQuality = "RANK_SIGNAL_QUALITY"
-
-    /// Memory neuron network, from `mcp.neuron*`; read by both the service and `.sh` tasks.
-    static let neuronEnabled = "MEMORY_NEURON_ENABLED"
-    static let neuronBuild = "MEMORY_NEURON_BUILD"
-    static let neuronMaintenance = "MEMORY_NEURON_MAINTENANCE"
-    static let neuronMaxDepth = "MEMORY_NEURON_MAX_DEPTH"
-    static let neuronBeam = "MEMORY_NEURON_BEAM"
-    static let neuronActivationFloor = "MEMORY_NEURON_ACTIVATION_FLOOR"
-    static let neuronArchiveDays = "MEMORY_NEURON_ARCHIVE_DAYS"
-    static let neuronTrashDays = "MEMORY_NEURON_TRASH_DAYS"
-    static let neuronLlmPairs = "MEMORY_NEURON_LLM_PAIRS"
-    static let neuronReviewConcurrency = "MEMORY_NEURON_REVIEW_CONCURRENCY"
-    static let neuronOrphanSweep = "MEMORY_NEURON_ORPHAN_SWEEP"
-    static let neuronOrphanLlmPairs = "MEMORY_NEURON_ORPHAN_LLM_PAIRS"
 
     /// Cross-encoder model directory; `RECALL_RERANK=0` disables re-ranking.
     static let rerankModelDir = "RERANK_MODEL_DIR"
     static let recallRerank = "RECALL_RERANK"
 
     /// Offscreen renderer command for the gateway `read_url` render tier (JSON).
-    /// Injected by both the service process and `.sh` tasks.
     static let gatewayRenderProvider = "GATEWAY_RENDER_PROVIDER"
 }

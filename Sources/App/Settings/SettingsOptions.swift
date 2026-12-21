@@ -7,22 +7,14 @@ enum SettingsOptions {
 
     static let qualityOnError = ["keep", "filter"]
 
-    /// Mirrors `TOOL_ARG_DEFAULTS` in agent-gateway; keep in sync with its contract.
-    static let toolDefaultArgs: [String: [String]] = [
-        "recall": ["limit"],
-        "catch_up": ["limit", "max_chars"],
-        "project_lookup": ["limit"],
-        "project_impact": ["limit", "depth"],
-        "websearch_engine": ["limit", "fetch_top", "max_chars"],
-        "read_url": ["max_chars"],
-    ]
+    static let toolDefaultArgs: [String: [String]] = GatewayToolCatalog.defaultArgs
 
     static var toolNames: [String] {
-        ["recall", "catch_up", "project_lookup", "project_impact", "websearch_engine", "read_url"]
+        GatewayToolCatalog.configurableTools
     }
 
     static var qualityProfileNames: [String] {
-        qualityProfileNames(in: GatewayConfigWriter.activeConfigFile)
+        qualityProfileNames(in: GatewayConfigWriter.fileURL)
     }
 
     /// Built-in `default` plus profile keys under `quality.profiles` in the gateway config.

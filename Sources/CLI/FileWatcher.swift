@@ -51,24 +51,26 @@ final class FileWatcher {
         let paths = [projectPath]
         let latency: CFTimeInterval = 3.0
 
-        guard let ref = FSEventStreamCreate(
-            kCFAllocatorDefault,
-            { _, info, numEvents, pathsPtr, flagsPtr, _ in
-                guard let info else { return }
-                let watcher = Unmanaged<FileWatcher>.fromOpaque(info).takeUnretainedValue()
-                let paths = Unmanaged<CFArray>.fromOpaque(pathsPtr).takeUnretainedValue() as! [String]
-                var flagArray: [FSEventStreamEventFlags] = []
-                for i in 0 ..< numEvents {
-                    flagArray.append(flagsPtr[i])
-                }
-                watcher.onEvent(paths: paths, flags: flagArray)
-            },
-            &context,
-            paths as CFArray,
-            FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-            latency,
-            FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents),
-        ) else {
+        guard
+            let ref = FSEventStreamCreate(
+                kCFAllocatorDefault,
+                { _, info, numEvents, pathsPtr, flagsPtr, _ in
+                    guard let info else { return }
+                    let watcher = Unmanaged<FileWatcher>.fromOpaque(info).takeUnretainedValue()
+                    let paths = Unmanaged<CFArray>.fromOpaque(pathsPtr).takeUnretainedValue() as! [String]
+                    var flagArray: [FSEventStreamEventFlags] = []
+                    for i in 0..<numEvents {
+                        flagArray.append(flagsPtr[i])
+                    }
+                    watcher.onEvent(paths: paths, flags: flagArray)
+                },
+                &context,
+                paths as CFArray,
+                FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+                latency,
+                FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents),
+            )
+        else {
             debugLog("[Watcher] Failed to create FSEventStream")
             return
         }
@@ -110,7 +112,8 @@ final class FileWatcher {
             let isDir = (flag & itemIsDir) != 0
             let isRemoved = (flag & itemRemoved) != 0
             let isRenamed = (flag & itemRenamed) != 0
-            let isModified = (flag & itemModified) != 0
+            let isModified =
+                (flag & itemModified) != 0
                 || (flag & itemCreated) != 0
                 || isRemoved || isRenamed
 
@@ -130,7 +133,7 @@ final class FileWatcher {
             if relPath.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
                 continue
             }
-            let stateDirs = [".agent-gateway", ".utility"]
+            let stateDirs = [".agent-gateway"]
             if stateDirs.contains(where: {
                 relPath == $0 || relPath.hasPrefix($0 + "/")
             }) {

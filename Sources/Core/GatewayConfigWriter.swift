@@ -1,22 +1,40 @@
 import Foundation
 import Yams
 
-/// Writes the gateway-native `agent-gateway.yaml` beside the user-facing config.
+enum GatewayConfigWriterError: Error, LocalizedError {
+    case unknownSchemaPaths([String])
+
+    var errorDescription: String? {
+        switch self {
+        case .unknownSchemaPaths(let paths):
+            "gateway config keys outside schema: \(paths.joined(separator: ", "))"
+        }
+    }
+}
+
+/// Writes the gateway-native config file beside the user-facing config.
 ///
 /// The payload is JSON, which is valid YAML; this avoids a second hand-written
 /// serializer while keeping one file the gateway can parse with PyYAML.
 enum GatewayConfigWriter {
+    static let fileName = GatewayConfigSchema.configFile
+    static let archivePath = "config/\(fileName)"
+
     static var fileURL: URL {
-        AppPaths.configDir.appendingPathComponent("agent-gateway.yaml")
+        fileURL(in: AppPaths.configDir)
     }
 
-    /// The generated file when present; the legacy `config.yaml` otherwise.
-    static var activeConfigFile: URL {
-        FileManager.default.fileExists(atPath: fileURL.path) ? fileURL : AppPaths.configFile
+    static func fileURL(in configDir: URL) -> URL {
+        configDir.appendingPathComponent(fileName)
     }
 
     static func write(_ config: AppConfig) throws {
-        var root = existing()
+        try write(config, to: fileURL)
+    }
+
+    static func write(_ config: AppConfig, to fileURL: URL) throws {
+        let existingRoot = existing(at: fileURL)
+        var root = existingRoot
         root["llm"] = merge(
             root["llm"],
             [
@@ -38,16 +56,19 @@ enum GatewayConfigWriter {
             config, existing: root["server"] as? [String: Any]
         )
         root["graph"] = graph(config.graph, existing: root["graph"] as? [String: Any])
-        if let search = legacySearch() {
-            root["search"] = search
+        if let search = object(config.search) as? [String: Any] {
+            root["search"] = merge(root["search"], search)
         }
         if let mcp = config.mcp {
             root["memory"] = mergeMemory(mcp, existing: root["memory"] as? [String: Any])
             root["notes"] = merge(root["notes"], notes(mcp))
-            root["summary"] = merge(
-                root["summary"],
-                ["enabled": mcp.summaryEnabled, "hour": mcp.summaryHour],
-            )
+        }
+        let existingPaths = Set(Self.leafPaths(existingRoot))
+        let unknown = Self.leafPaths(root).filter {
+            !GatewayConfigSchema.covers($0) && !existingPaths.contains($0)
+        }
+        if !unknown.isEmpty {
+            throw GatewayConfigWriterError.unknownSchemaPaths(unknown.sorted())
         }
         let data = try JSONSerialization.data(
             withJSONObject: root,
@@ -56,7 +77,19 @@ enum GatewayConfigWriter {
         try data.write(to: fileURL, options: .atomic)
     }
 
-    private static func existing() -> [String: Any] {
+    static func leafPaths(_ value: Any, prefix: String = "") -> [String] {
+        if let maps = value as? [String: Any] {
+            var paths: [String] = []
+            for (key, child) in maps {
+                let path = prefix.isEmpty ? key : "\(prefix).\(key)"
+                paths.append(contentsOf: leafPaths(child, prefix: path))
+            }
+            return paths.isEmpty && !prefix.isEmpty ? [prefix] : paths
+        }
+        return prefix.isEmpty ? [] : [prefix]
+    }
+
+    private static func existing(at fileURL: URL) -> [String: Any] {
         if let data = try? Data(contentsOf: fileURL),
             let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         {
@@ -66,14 +99,6 @@ enum GatewayConfigWriter {
             let loaded = try? Yams.load(yaml: text) as? [String: Any]
         else { return [:] }
         return loaded
-    }
-
-    /// `search` is still owned by the host config; the native schema has no Swift model for it.
-    private static func legacySearch() -> Any? {
-        guard let text = try? String(contentsOf: AppPaths.configFile, encoding: .utf8),
-            let root = try? Yams.load(yaml: text) as? [String: Any]
-        else { return nil }
-        return root["search"]
     }
 
     static func serverPayload(
@@ -196,10 +221,9 @@ enum GatewayConfigWriter {
         existing: [String: Any]?,
     ) -> [String: Any] {
         var payload = existing ?? [:]
-        payload["enabled"] = graph.enabled
         payload["languages"] = graph.languages
         if payload["stateDir"] == nil {
-            payload["stateDir"] = ".agent-gateway"
+            payload["stateDir"] = GatewayGraphProtocol.stateDir
         }
         return payload
     }

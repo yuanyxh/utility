@@ -16,14 +16,14 @@ import Foundation
 enum PortProbe {
     /// Default start port for each service.
     enum Base {
-        static let mcp = 9001
-        static let tokenProxy = 8613
+        static let mcp = GatewayRuntimeContract.mcpBasePort
+        static let tokenProxy = GatewayRuntimeContract.proxyBasePort
     }
 
     /// Runtime-state file names, matching `daemon.SERVICE_*` on the Python side.
     enum Service {
-        static let mcp = "mcp"
-        static let tokenProxy = "proxy"
+        static let mcp = GatewayRuntimeContract.mcpService
+        static let tokenProxy = GatewayRuntimeContract.proxyService
     }
 
     /// Finds the first bindable port at or after `startPort`, trying up to 100.
@@ -32,7 +32,7 @@ enum PortProbe {
     /// report an error is easier to diagnose than silently returning a value
     /// that "passed probing" but is not actually usable.
     static func detectAvailable(startingFrom startPort: Int) -> Int {
-        for port in startPort ..< startPort + 100 where isAvailable(port) {
+        for port in startPort..<startPort + 100 where isAvailable(port) {
             return port
         }
         return startPort
@@ -42,34 +42,39 @@ enum PortProbe {
     ///
     /// A stale file is ignored: the recorded PID must still be alive. Explicit config and the
     /// cached value are consulted before this, so it only supplies auto-detected ports.
-    static func recordedPort(service: String) -> Int? {
-        let url = AppPaths.configDir
-            .appendingPathComponent("runtime")
+    static func stateFileURL(service: String) -> URL {
+        AppPaths.configDir
+            .appendingPathComponent(GatewayRuntimeContract.runtimeDir)
             .appendingPathComponent("\(service).json")
+    }
+
+    static func recordedPort(service: String) -> Int? {
+        let url = stateFileURL(service: service)
         guard let data = try? Data(contentsOf: url),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let port = object["port"] as? Int, port > 0,
-              let pid = object["pid"] as? Int, isAlive(pid)
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let port = object[GatewayRuntimeContract.statePortField] as? Int, port > 0,
+            let pid = object[GatewayRuntimeContract.statePIDField] as? Int, isAlive(pid)
         else { return nil }
         return port
     }
 
     /// Mirrors the Python daemon's runtime file so the CLI can find an auto port.
     static func recordState(service: String, port: Int, pid: Int = Int(getpid())) {
-        let dir = AppPaths.configDir.appendingPathComponent("runtime")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = stateFileURL(service: service)
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let payload: [String: Any] = [
-            "service": service, "port": port, "pid": pid,
-            "startedAt": Date().timeIntervalSince1970,
+            GatewayRuntimeContract.stateServiceField: service,
+            GatewayRuntimeContract.statePortField: port,
+            GatewayRuntimeContract.statePIDField: pid,
+            GatewayRuntimeContract.stateStartedAtField: Date().timeIntervalSince1970,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
-        try? data.write(to: dir.appendingPathComponent("\(service).json"), options: .atomic)
+        try? data.write(to: url, options: .atomic)
     }
 
     static func clearState(service: String) {
-        let url = AppPaths.configDir
-            .appendingPathComponent("runtime")
-            .appendingPathComponent("\(service).json")
+        let url = stateFileURL(service: service)
         try? FileManager.default.removeItem(at: url)
     }
 

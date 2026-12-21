@@ -146,7 +146,7 @@ struct SetupImportView: View {
                 Button(L10n.Setup.chooseAgain) { model.abortImport() }
                 Button(L10n.Setup.importButton) { model.importSelectedArchive() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.validating)
+                    .disabled(model.validating || (model.needsQdrantDestination && model.qdrantDestination == nil))
             } else {
                 Button(L10n.Setup.skipImport) { model.skipImport() }
             }

@@ -474,7 +474,7 @@ final class RSSDigestService {
                     maxChars: maxChars,
                     reasonLanguage: translationTarget,
                     timeout: min(remaining, TimeInterval(timeout)),
-                    filterTypes: cfg.filterTypes
+                    filterTypes: RSSQualitySelection.normalizedFilterTypes(cfg.filterTypes)
                 )
                 if let id = response.traceId, !id.isEmpty { traceId = id }
                 if response.ok, let list = response.results {
@@ -508,7 +508,7 @@ final class RSSDigestService {
         var kept: [Entry] = []
         let fallback = L10n.RSS.filterNoLongTermValue
         let threshold = RSSQualitySelection.clampedThreshold(cfg.quality.threshold)
-        let configured = cfg.filterTypes
+        let configured = RSSQualitySelection.normalizedFilterTypes(cfg.filterTypes)
         for (index, entry) in entries.enumerated() {
             let result = results[index]
             if let result, Self.isDigest(result) {
@@ -923,8 +923,11 @@ final class RSSDigestService {
             guard page.ok, let markdown = page.markdown else {
                 let kind = page.failureKind?.trimmingCharacters(in: .whitespaces) ?? ""
                 let errorCode =
-                    !kind.isEmpty && kind != "unknown" && kind != "all_tiers_failed"
-                    ? kind : (page.errorCode ?? "fetch_failed")
+                    !kind.isEmpty
+                        && kind != ProtocolConventions.ErrorCode.Read.unknown
+                        && kind != ProtocolConventions.ErrorCode.Read.allTiersFailed
+                    ? kind
+                    : (page.errorCode ?? ProtocolConventions.ErrorCode.Read.fetchFailed)
                 return .failure(
                     FetchFailure(
                         errorCode: errorCode,
@@ -935,14 +938,17 @@ final class RSSDigestService {
             guard !text.isEmpty else {
                 return .failure(
                     FetchFailure(
-                        errorCode: page.failureKind ?? "empty_content",
+                        errorCode: page.failureKind
+                            ?? ProtocolConventions.ErrorCode.Read.emptyContent,
                         detail: "reader returned empty markdown"
                     ))
             }
             return .success((text, page))
         } catch {
             return .failure(
-                FetchFailure(errorCode: "network_error", detail: "\(error)")
+                FetchFailure(
+                    errorCode: ProtocolConventions.ErrorCode.Read.networkError,
+                    detail: "\(error)")
             )
         }
     }
@@ -958,11 +964,11 @@ final class RSSDigestService {
         let code =
             [page.failureKind, page.errorCode]
             .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty && $0 != "unknown" } ?? ""
+            .first { !$0.isEmpty && $0 != ProtocolConventions.ErrorCode.Read.unknown } ?? ""
         let status = finalAttemptStatus(page)
         let lowered = code.lowercased()
         if lowered.contains("paywall") || lowered.contains("login") || lowered.contains("blocked")
-            || status == "paywall"
+            || status == ProtocolConventions.DomainStatus.ReadAttempt.paywall
         {
             return FetchFailure(errorCode: "paywall", detail: detail)
         }
@@ -970,7 +976,8 @@ final class RSSDigestService {
             return FetchFailure(errorCode: "truncated", detail: detail)
         }
         if lowered.contains("short") || lowered.contains("thin") || lowered.contains("empty")
-            || status == "thin" || text.count < RSSBodyBudget.minBodyChars
+            || status == ProtocolConventions.DomainStatus.ReadAttempt.thin
+            || text.count < RSSBodyBudget.minBodyChars
         {
             return FetchFailure(errorCode: "too_short", detail: detail)
         }
@@ -981,7 +988,8 @@ final class RSSDigestService {
     }
 
     private static func isThin(_ text: String, page: ReadResult) -> Bool {
-        text.count < RSSBodyBudget.minBodyChars || finalAttemptStatus(page) == "thin"
+        text.count < RSSBodyBudget.minBodyChars
+            || finalAttemptStatus(page) == ProtocolConventions.DomainStatus.ReadAttempt.thin
     }
 
     private static func failureText(_ failure: FetchFailure?) -> String {

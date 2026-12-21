@@ -6,7 +6,9 @@ enum RSSQualityOutcome: Equatable {
 }
 
 enum RSSQualitySelection {
-    private static let excludedCategories: Set<String> = ["media", "document", "other"]
+    private static let excludedCategories: Set<String> = Set(
+        GatewayQualityContract.contents.filter { $0 != "text" }
+    )
 
     static func excludedCategory(_ result: QualityScoreResult?) -> String? {
         guard let result, result.ok else { return nil }
@@ -22,6 +24,17 @@ enum RSSQualitySelection {
         case "document": L10n.RSS.filterDocument
         default: L10n.RSS.filterOther
         }
+    }
+
+    static func normalizedFilterTypes(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in raw {
+            let collapsed = item.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !collapsed.isEmpty, seen.insert(collapsed).inserted else { continue }
+            result.append(collapsed)
+        }
+        return result
     }
 
     static func hardType(

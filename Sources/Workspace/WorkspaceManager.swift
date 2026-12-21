@@ -844,7 +844,11 @@ final class WorkspaceManager {
             workspace -> (workspace: Workspace, status: String, startCommand: String?)? in
             guard workspace.protocolConfig?.enabled != false else { return nil }
             let ready = isAgentRunning(workspace, sessions: sessions)
-            return (workspace, ready ? "ready" : "offline", effectiveStartCommand(for: workspace))
+            let status =
+                ready
+                ? ProtocolConventions.DomainStatus.MeshService.ready
+                : ProtocolConventions.DomainStatus.MeshService.offline
+            return (workspace, status, effectiveStartCommand(for: workspace))
         }
         debugLog(
             "[Mesh] refresh enabled=\(enabled) port=\(port) count=\(entries.count)")
@@ -974,15 +978,21 @@ final class WorkspaceManager {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return }
         let payload = json["payload"] as? [String: Any] ?? [:]
-        let kind = json["kind"] as? String ?? "notify"
-        if kind == "control", payload["action"] as? String == "start" {
+        let kind =
+            json["kind"] as? String
+            ?? ProtocolConventions.DomainStatus.MeshMessageKind.notify
+        if kind == ProtocolConventions.DomainStatus.MeshMessageKind.control,
+            payload["action"] as? String == "start"
+        {
             debugLog("[Mesh] start request for \(serviceID)")
             startRequested(serviceID: serviceID)
             return
         }
         let sender = json["sender"] as? String ?? serviceID
         let body = payload["text"] as? String ?? ""
-        if kind == "task" || kind == "reply" {
+        if kind == ProtocolConventions.DomainStatus.MeshMessageKind.task
+            || kind == ProtocolConventions.DomainStatus.MeshMessageKind.reply
+        {
             let messageID = json["id"] as? String ?? ""
             guard !messageID.isEmpty,
                 !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -993,7 +1003,7 @@ final class WorkspaceManager {
             debugLog("[Mesh] \(kind) from \(sender) id=\(messageID)")
             deliverMeshPrompt(
                 serviceID: serviceID, sender: sender, messageID: messageID, text: body,
-                expectsReply: kind == "task")
+                expectsReply: kind == ProtocolConventions.DomainStatus.MeshMessageKind.task)
             return
         }
         debugLog("[Mesh] message from \(sender)")

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import utility
 
 final class RerankEnvironmentTests: XCTestCase {
@@ -8,11 +9,11 @@ final class RerankEnvironmentTests: XCTestCase {
         XCTAssertFalse(env["RERANK_MODEL_DIR"]?.isEmpty ?? true)
     }
 
-    func testSelfManagedStillInjectsRerankModelDirectory() {
-        let env = PythonScriptRunner.baseEnvironment(selfManaged: true)
+    func testBaseAndTaskEnvironmentInjectRerankModelDirectory() {
+        let env = PythonScriptRunner.baseEnvironment()
         XCTAssertEqual(env["RERANK_MODEL_DIR"], AppPaths.rerankerModelDir.path)
         let overrides = PythonScriptRunner.taskEnvironmentOverrides(
-            memoryServerURL: "http://127.0.0.1:9001", excludeTags: "consolidated", selfManaged: true,
+            memoryServerURL: "http://127.0.0.1:9001",
         )
         XCTAssertEqual(overrides["RERANK_MODEL_DIR"], AppPaths.rerankerModelDir.path)
     }

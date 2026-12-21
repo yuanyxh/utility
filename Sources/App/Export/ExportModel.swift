@@ -122,7 +122,7 @@ final class ExportModel: ObservableObject {
             return ArchiveScope.resolveExternalDirs(config: config, configDir: configDir)
                 .reduce(0) { $0 + ArchiveExternal.scan(root: $1.root).bytes }
         }
-        return scope.members(configDir: configDir).reduce(0) {
+        return scope.members(config: config, configDir: configDir).reduce(0) {
             $0 + size(of: $1.sourceURL)
         }
     }

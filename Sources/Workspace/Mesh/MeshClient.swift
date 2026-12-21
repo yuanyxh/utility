@@ -21,12 +21,12 @@ struct MeshCard: Codable, Equatable, Sendable {
     init(
         id: String,
         name: String,
-        kind: String = "workspace",
+        kind: String = GatewayMeshContract.hostKind,
         ownerGateway: String? = nil,
-        transport: String = "directory",
+        transport: String = GatewayMeshContract.hostTransport,
         endpoint: String,
-        capabilities: [String] = ["agent"],
-        status: String = "ready",
+        capabilities: [String] = [GatewayMeshContract.hostCapability],
+        status: String = ProtocolConventions.DomainStatus.MeshService.ready,
         startCommand: String? = nil,
         startable: Bool = true,
     ) {
@@ -46,12 +46,14 @@ struct MeshCard: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? id
-        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "workspace"
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? GatewayMeshContract.hostKind
         ownerGateway = try c.decodeIfPresent(String.self, forKey: .ownerGateway)
-        transport = try c.decodeIfPresent(String.self, forKey: .transport) ?? "directory"
+        transport = try c.decodeIfPresent(String.self, forKey: .transport) ?? GatewayMeshContract.hostTransport
         endpoint = try c.decodeIfPresent(String.self, forKey: .endpoint) ?? id
         capabilities = try c.decodeIfPresent([String].self, forKey: .capabilities) ?? []
-        status = try c.decodeIfPresent(String.self, forKey: .status) ?? "ready"
+        status =
+            try c.decodeIfPresent(String.self, forKey: .status)
+            ?? ProtocolConventions.DomainStatus.MeshService.ready
         startCommand = try c.decodeIfPresent(String.self, forKey: .startCommand)
         startable = try c.decodeIfPresent(Bool.self, forKey: .startable) ?? false
     }
@@ -98,7 +100,7 @@ struct MeshClient: MeshClientProtocol, Sendable {
             "start_command": card.startCommand as Any,
             "startable": card.startable,
         ].compactMapValues { $0 }
-        let json = try await post("/mesh/register", body: body)
+        let json = try await post(GatewayMeshContract.registerPath, body: body)
         guard let stored = json["card"] as? [String: Any],
             let data = try? JSONSerialization.data(withJSONObject: stored)
         else { throw MeshError(code: "invalid_response", message: "missing card") }
@@ -108,15 +110,15 @@ struct MeshClient: MeshClientProtocol, Sendable {
     func touch(serviceID: String, status: String? = nil) async throws {
         var body: [String: Any] = ["service_id": serviceID]
         if let status { body["status"] = status }
-        _ = try await post("/mesh/heartbeat", body: body)
+        _ = try await post(GatewayMeshContract.heartbeatPath, body: body)
     }
 
     func deregister(serviceID: String) async throws {
-        _ = try await post("/mesh/deregister", body: ["service_id": serviceID])
+        _ = try await post(GatewayMeshContract.deregisterPath, body: ["service_id": serviceID])
     }
 
     func list() async throws -> [MeshCard] {
-        let json = try await get("/mesh/services")
+        let json = try await get(GatewayMeshContract.servicesPath)
         let items = json["services"] as? [[String: Any]] ?? []
         let data = try JSONSerialization.data(withJSONObject: items)
         return try JSONDecoder().decode([MeshCard].self, from: data)
@@ -135,7 +137,7 @@ struct MeshClient: MeshClientProtocol, Sendable {
         if let replyTo, !replyTo.isEmpty {
             message["reply_to"] = replyTo
         }
-        let json = try await post("/mesh/send", body: ["message": message])
+        let json = try await post(GatewayMeshContract.sendPath, body: ["message": message])
         return json["message_id"] as? String ?? ""
     }
 
@@ -157,9 +159,16 @@ struct MeshClient: MeshClientProtocol, Sendable {
         guard let http = response as? HTTPURLResponse else {
             throw MeshError(code: "no_response", message: "missing HTTP response")
         }
-        guard http.statusCode < 400, json["ok"] as? Bool != false else {
-            let code = json["error_code"] as? String ?? "http_\(http.statusCode)"
-            throw MeshError(code: code, message: json["detail"] as? String ?? "")
+        guard http.statusCode < 400,
+            json[ProtocolConventions.Envelope.ok] as? Bool != false
+        else {
+            let code =
+                json[ProtocolConventions.Envelope.errorCode] as? String
+                ?? "http_\(http.statusCode)"
+            throw MeshError(
+                code: code,
+                message: json[ProtocolConventions.Envelope.detail] as? String ?? "",
+            )
         }
         return json
     }

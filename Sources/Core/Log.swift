@@ -10,7 +10,7 @@ public func debugLog(_ msg: String) {
 
     rotateIfNeeded()
     let logPath = AppPaths.debugLog
-    let line = "[\(Date().timeIntervalSince1970)] \(msg)\n"
+    let line = "[\(DebugLogRotate.timestamp(Date()))] \(msg)\n"
     if let data = line.data(using: .utf8) {
         if let handle = FileHandle(forWritingAtPath: logPath) {
             handle.seekToEndOfFile()
@@ -39,6 +39,10 @@ private enum DebugLogRotate {
 
     /// Serialize "rotate + write" to avoid multi-threaded race conditions
     static let lock = NSLock()
+
+    static func timestamp(_ date: Date) -> String {
+        GatewayClock.timestamp(date)
+    }
 }
 
 /// Rotate when debug.log exceeds the threshold: delete the oldest backup, shift the remaining backups down, current log becomes .1

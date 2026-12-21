@@ -1,55 +1,37 @@
 #!/usr/bin/env python3
-"""Assert the host ArchiveScope matches every gateway data file contract entry."""
+"""Compare the host ArchiveScope with data.json (thin wrapper)."""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import re
 import sys
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCOPE = os.path.join(ROOT, "Sources", "Core", "Archive", "ArchiveScope.swift")
-DEFAULT_CONTRACT = os.path.join(ROOT, "Sources", "Gateway", "data.json")
-STRING_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import contract_checks as checks  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--contract", default=DEFAULT_CONTRACT)
+    parser.add_argument("--contract", default=str(checks.ROOT / "Sources" / "Gateway" / "data.json"))
     args = parser.parse_args()
-    if not os.path.isfile(args.contract):
-        print(f"[data] error: not found {args.contract}", file=sys.stderr)
+    path = Path(args.contract)
+    if not path.is_file():
+        print(f"[data] error: not found {path}", file=sys.stderr)
         return 1
-    with open(args.contract, encoding="utf-8") as handle:
-        contract = json.load(handle)
-    with open(SCOPE, encoding="utf-8") as handle:
-        literals = set(STRING_LITERAL.findall(handle.read()))
-    files = contract.get("files", [])
-    missing = [
-        item["name"]
-        for item in files
-        if item.get("archive") and item["name"] not in literals
-    ]
-    unexpected = [
-        item["name"]
-        for item in files
-        if not item.get("archive") and item["name"] in literals
-    ]
-    for name in missing:
-        print(
-            f"[data] violation: archived gateway file {name} missing from ArchiveScope",
-            file=sys.stderr,
-        )
-    for name in unexpected:
-        print(
-            f"[data] violation: gateway file {name} is not archivable but appears in ArchiveScope",
-            file=sys.stderr,
-        )
-    if missing or unexpected:
+    try:
+        problems = checks.check_data(path)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"[data] error: {exc}", file=sys.stderr)
         return 1
-    print(f"[data] ok ({len(files)} gateway data files match ArchiveScope)")
+    for message in problems:
+        print(f"[data] violation: {message}", file=sys.stderr)
+    if problems:
+        return 1
+    count = len(json.loads(path.read_text(encoding="utf-8")).get("files", []))
+    print(f"[data] ok ({count} gateway data files match ArchiveScope)")
     return 0
 
 

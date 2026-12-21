@@ -164,3 +164,7 @@ CLI 端口来源：`mcp.port > 0` 优先，否则读 `~/.config/utility/runtime/
 - CLI 与运行中的 App 同时写 `workspaces.json`：App 每 2s 合并磁盘上的 protocol 字段，其余字段以 App 为准
 - 旧版 utility 读 `workspaces.json` 会丢弃未知字段；带 `protocol` 的文件需新版本写回
 - 工作区卡在恢复会话时以 `.build/debug/utility` 自测需隔离 HOME，避免与真实注册表混淆
+
+## 契约
+
+- `contracts/mesh.json` 定义服务卡字段与默认值、`kind=workspace`/`transport=directory`/`capability=agent` 宿主取值、`notify|task|reply|control` 消息类型、inbox `{sent_at_unix_ms}-{message_id}.json` 命名与路由；宿主 `GatewayMeshContract` 由 `scripts/gen-domain-contracts.py` 生成，`MeshClient` 与 `WorkspaceMeshCoordinator` 只引用常量。

@@ -25,6 +25,7 @@ final class SetupModel: ObservableObject {
     @Published private(set) var currentConfig = AppConfig()
     @Published private(set) var archivedQdrantPath = ""
     @Published private(set) var qdrantDestination: URL?
+    @Published private(set) var snapshotRestoreFailed = false
 
     private let configDir = AppPaths.configDir
     private let onFinish: () -> Void
@@ -211,11 +212,20 @@ final class SetupModel: ObservableObject {
                 if let qdrantDestination {
                     try ConfigArchive.rewriteQdrantPath(
                         configFile: plan.stagingDir.appendingPathComponent("config/config.yaml"),
+                        gatewayConfigFile: plan.stagingDir
+                            .appendingPathComponent(GatewayConfigWriter.archivePath),
                         destination: qdrantDestination,
                     )
                 }
                 let backupURL = try ConfigArchive.applyCore(plan, configDir: configDir)
                 backup = backupURL
+                if let qdrantDestination {
+                    try ConfigArchive.rewriteQdrantPath(
+                        configFile: configDir.appendingPathComponent("config.yaml"),
+                        gatewayConfigFile: GatewayConfigWriter.fileURL(in: configDir),
+                        destination: qdrantDestination,
+                    )
+                }
                 if plan.manifest.gatewayWheel != GatewayInstaller.bundledWheelName {
                     GatewayInstaller.invalidateStamp()
                 }
@@ -224,6 +234,25 @@ final class SetupModel: ObservableObject {
                     plan: plan,
                     backup: backupURL,
                 )
+                let snapshotDir = MemorySnapshotService.snapshotDirectory(configDir: configDir)
+                if plan.manifest.scope.contains(.memory),
+                    FileManager.default.fileExists(atPath: snapshotDir.path)
+                {
+                    if MemorySnapshotService.gatewayCLIAvailable {
+                        let appliedConfig = Self.loadConfig(configDir)
+                        _ = try MemorySnapshotService.restore(
+                            from: snapshotDir,
+                            config: appliedConfig,
+                            configDir: configDir,
+                            log: { [weak self] line in
+                                DispatchQueue.main.async { self?.append(line) }
+                            },
+                        )
+                        MemorySnapshotService.clearPending(configDir: configDir)
+                    } else {
+                        MemorySnapshotService.markPending(configDir: configDir)
+                    }
+                }
                 ConfigArchive.discard(plan)
                 let config = Self.loadConfig(configDir)
                 DispatchQueue.main.async {
@@ -247,20 +276,21 @@ final class SetupModel: ObservableObject {
                         rolledBack = false
                     }
                 }
+                let detail = Self.importErrorMessage(error)
                 let message: String
                 if let backup {
                     message =
                         rolledBack
                         ? L10n.Setup.importFailedRolledBack(
-                            message: error.localizedDescription,
+                            message: detail,
                             backup: backup.path,
                         )
                         : L10n.Setup.importFailedRollbackFailed(
-                            message: error.localizedDescription,
+                            message: detail,
                             backup: backup.path,
                         )
                 } else {
-                    message = error.localizedDescription
+                    message = detail
                 }
                 DispatchQueue.main.async {
                     self?.error = message
@@ -276,10 +306,32 @@ final class SetupModel: ObservableObject {
         let config = currentConfig
         let configDir = configDir
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var restoreError: String?
+            if MemorySnapshotService.hasPending(configDir: configDir) {
+                do {
+                    let applied = Self.loadConfig(configDir)
+                    _ = try MemorySnapshotService.restorePendingIfNeeded(
+                        configDir: configDir,
+                        config: applied,
+                        log: { line in
+                            DispatchQueue.main.async { self?.append(line) }
+                        },
+                    )
+                    restoreError = nil
+                } catch {
+                    restoreError = Self.importErrorMessage(error)
+                }
+            }
             let items = SetupProbe.check(config: config, configDir: configDir)
             DispatchQueue.main.async {
                 self?.items = items
                 self?.checking = false
+                if let restoreError {
+                    self?.snapshotRestoreFailed = true
+                    self?.error = restoreError
+                } else if MemorySnapshotService.hasPending(configDir: configDir) == false {
+                    self?.snapshotRestoreFailed = false
+                }
                 completion?()
             }
         }
@@ -316,6 +368,10 @@ final class SetupModel: ObservableObject {
     }
 
     func nextFromInstall() {
+        guard !snapshotRestoreFailed else {
+            error = L10n.Setup.snapshotMissing
+            return
+        }
         if allRequiredOK {
             step = .done
             return
@@ -333,6 +389,10 @@ final class SetupModel: ObservableObject {
     }
 
     func finish() {
+        guard !snapshotRestoreFailed else {
+            error = L10n.Setup.snapshotMissing
+            return
+        }
         onFinish()
     }
 
@@ -340,6 +400,28 @@ final class SetupModel: ObservableObject {
         logLines.append(line)
         if logLines.count > 2000 {
             logLines.removeFirst(logLines.count - 2000)
+        }
+    }
+
+    private nonisolated static func importErrorMessage(_ error: Error) -> String {
+        guard let archiveError = error as? ArchiveError else {
+            return error.localizedDescription
+        }
+        switch archiveError {
+        case .snapshotMissing:
+            return L10n.Setup.snapshotMissing
+        case .snapshotInvalid(let detail):
+            return L10n.Setup.snapshotInvalid(detail: detail)
+        case .snapshotIncomplete(let detail):
+            return L10n.Setup.snapshotIncomplete(detail: detail)
+        case .snapshotEmbedderMismatch(let detail):
+            return L10n.Setup.snapshotEmbedderMismatch(detail: detail)
+        case .snapshotPointMismatch(let detail):
+            return L10n.Setup.snapshotPointMismatch(detail: detail)
+        case .snapshotFailed(let code, let detail):
+            return L10n.Setup.snapshotFailed(code: code, detail: detail)
+        default:
+            return error.localizedDescription
         }
     }
 

@@ -16,7 +16,7 @@ final class WorkspaceMeshCoordinator {
 
     init(
         clientFactory: @escaping ClientFactory = { port in
-            MeshClient(baseURL: URL(string: "http://127.0.0.1:\(port)")!)
+            MeshClient(baseURL: URL(string: HTTP.localBaseURL(port: port))!)
         },
     ) {
         self.clientFactory = clientFactory
@@ -104,9 +104,9 @@ final class WorkspaceMeshCoordinator {
         let card = MeshCard(
             id: workspace.id,
             name: config?.serviceName ?? workspace.name,
-            kind: "workspace",
+            kind: GatewayMeshContract.hostKind,
             endpoint: workspace.id,
-            capabilities: config?.capabilities ?? ["agent"],
+            capabilities: config?.capabilities ?? [GatewayMeshContract.hostCapability],
             status: status,
             startCommand: startCommand,
             startable: startCommand?.isEmpty == false,

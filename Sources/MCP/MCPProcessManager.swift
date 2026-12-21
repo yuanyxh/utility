@@ -80,93 +80,10 @@ final class MCPProcessManager {
     /// this property through the environment closure on every launch.
     private var serverEnvironment: [String: String] {
         var overrides: [String: String] = [:]
-        overrides["MCP_PORT"] = String(currentPort)
+        overrides[GatewayRuntimeContract.mcpPortEnv] = String(currentPort)
 
-        // MEMORY_SERVER_URL: summarize.py uses this variable to reach the MCP service
-        overrides["MEMORY_SERVER_URL"] = HTTP.localBaseURL(port: currentPort)
-
-        // MCP path config (empty string = use the default path)
-        if let mcp = mcpConfig {
-            // Empty string = use the default path ~/.config/utility/data/qdrant/
-            let qdrantPath: String =
-                if mcp.qdrantPath.isEmpty {
-                    AppPaths.configDir
-                        .appendingPathComponent("data/qdrant").path
-                } else {
-                    (mcp.qdrantPath as NSString).expandingTildeInPath
-                }
-            overrides["QDRANT_PATH"] = qdrantPath
-
-            // Empty string = use the default path ~/.cache/utility/fastembed/
-            let fastembedCachePath: String =
-                if mcp.fastembedCacheDir.isEmpty {
-                    FileManager.default.homeDirectoryForCurrentUser
-                        .appendingPathComponent(".cache/utility/fastembed").path
-                } else {
-                    (mcp.fastembedCacheDir as NSString).expandingTildeInPath
-                }
-            overrides["FASTEMBED_CACHE_PATH"] = fastembedCachePath
-
-            // Empty string = use the built-in default model
-            if !mcp.embedderModel.isEmpty {
-                overrides["EMBEDDER_MODEL"] = mcp.embedderModel
-            }
-            if mcp.embedderIdleUnloadSeconds > 0 {
-                overrides["EMBEDDER_IDLE_UNLOAD_SECONDS"] =
-                    String(mcp.embedderIdleUnloadSeconds)
-            }
-
-            // Search synonym expansion table: both keys and values are user-defined
-            // and cannot be modelled by a fixed struct, so the whole thing is
-            // serialized and passed through. Merging is done in one place on the
-            // Python side — writing the merge logic twice would eventually produce
-            // an inexplicable "Swift overrode it, Python appended it" divergence.
-            if let json = Self.synonymsJSON(mcp.synonyms) {
-                overrides[Self.synonymsEnvKey] = json
-            }
-
-            // Tool argument defaults: tool and argument names come from the code
-            // side and only values are user-defined; merging (built-in +
-            // incremental) likewise happens in one place on the Python side.
-            if let json = Self.toolDefaultsJSON(mcp.toolDefaults) {
-                overrides[Self.toolDefaultsEnvKey] = json
-            }
-        }
+        overrides[GatewaySummarizeContract.memoryServerURLEnv] = HTTP.localBaseURL(port: currentPort)
         return PythonScriptRunner.environment(overrides: overrides)
-    }
-
-    /// Env name for the synonym table (a cross-language contract; the Python
-    /// side's `synonyms.SYNONYMS_ENV_KEY` holds the same value, cross-asserted
-    /// by the agent-gateway repo's contract checks).
-    static let synonymsEnvKey = "MCP_SYNONYMS"
-
-    /// Synonym table → JSON; an empty table returns nil (not injected; the Python
-    /// side falls back to built-in defaults).
-    static func synonymsJSON(_ synonyms: [String: String]) -> String? {
-        guard !synonyms.isEmpty,
-            let data = try? JSONEncoder().encode(synonyms),
-            let json = String(data: data, encoding: .utf8)
-        else {
-            return nil
-        }
-        return json
-    }
-
-    /// Env name for tool defaults (a cross-language contract; the Python side's
-    /// `tool_defaults.TOOL_DEFAULTS_ENV_KEY` holds the same value, cross-asserted
-    /// by the agent-gateway repo's contract checks).
-    static let toolDefaultsEnvKey = "MCP_TOOL_DEFAULTS"
-
-    /// Tool defaults → JSON; an empty table returns nil (not injected; the Python
-    /// side falls back to built-in defaults).
-    static func toolDefaultsJSON(_ defaults: [String: [String: Int]]) -> String? {
-        guard !defaults.isEmpty,
-            let data = try? JSONEncoder().encode(defaults),
-            let json = String(data: data, encoding: .utf8)
-        else {
-            return nil
-        }
-        return json
     }
 
     /// Reset the pre-flight cache (called after a config reload; the next start re-checks).
@@ -282,9 +199,10 @@ final class MCPProcessManager {
                 // so the two literals cannot drift apart
                 self?.currentPort ?? PortProbe.Base.mcp
             },
-            healthPath: "/health",
-            service: "demo-mcp",  // Validate the service field to avoid reusing another service on the same port
-            readySignals: ["Application startup complete", "Uvicorn running on"],
+            healthPath: GatewayRuntimeContract.healthPath,
+            // Reject another service reusing the same port
+            service: GatewayRuntimeContract.mcpExpectedService,
+            readySignals: GatewayRuntimeContract.mcpReadySignals,
             maxRestarts: maxRestarts,
             restartDelaySec: restartDelaySec,
             environment: { [weak self] in

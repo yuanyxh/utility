@@ -1,0 +1,62 @@
+import XCTest
+
+@testable import utility
+
+final class GatewayEnvironmentTests: XCTestCase {
+    func testSharedVariablesStayAlignedAcrossInjectionPoints() {
+        let base = PythonScriptRunner.baseEnvironment()
+        let task = PythonScriptRunner.taskEnvironmentOverrides(
+            memoryServerURL: "http://127.0.0.1:9001",
+        )
+        let shared = [
+            EnvKeys.gatewayLang,
+            EnvKeys.rerankModelDir,
+            GatewayRuntimeContract.gatewayHomeEnv,
+            GatewayRuntimeContract.gatewayCacheEnv,
+            GatewayRuntimeContract.gatewayConfigEnv,
+        ]
+        for key in shared {
+            XCTAssertNotNil(base[key], "base missing \(key)")
+            XCTAssertEqual(task[key], base[key], "drift for \(key)")
+        }
+        XCTAssertEqual(task[EnvKeys.gatewayRenderProvider], base[EnvKeys.gatewayRenderProvider])
+        XCTAssertEqual(task["PYTHONDONTWRITEBYTECODE"], "1")
+    }
+
+    func testRuntimeEnvironmentKeysMatchContract() {
+        let env = PythonScriptRunner.gatewayPathEnvironment()
+        XCTAssertEqual(env[GatewayRuntimeContract.gatewayHomeEnv], AppPaths.configDir.path)
+        XCTAssertEqual(env[GatewayRuntimeContract.gatewayCacheEnv], AppPaths.cacheDir.path)
+        XCTAssertEqual(env[GatewayRuntimeContract.gatewayConfigEnv], GatewayConfigWriter.fileURL.path)
+        XCTAssertEqual(GatewayRuntimeContract.healthPath, "/health")
+        XCTAssertEqual(PortProbe.Base.mcp, GatewayRuntimeContract.mcpBasePort)
+        XCTAssertEqual(PortProbe.Base.tokenProxy, GatewayRuntimeContract.proxyBasePort)
+    }
+
+    func testContractVersionMatchesSupportedProtocol() {
+        XCTAssertEqual(
+            GatewayResources.contractVersion(named: "prompts.json"),
+            ProtocolConventions.contractVersion,
+        )
+        XCTAssertTrue(GatewayResources.supportsContract("prompts.json"))
+    }
+
+    func testConfigWriterPreservesGatewayKeysAndUsesSchema() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("config-writer-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.trashItem(at: directory, resultingItemURL: nil) }
+        let file = GatewayConfigWriter.fileURL(in: directory)
+        try Data(#"{"search":{"runtime":{"legacyExtra":"keep"}}}"#.utf8).write(to: file)
+        try GatewayConfigWriter.write(AppConfig(), to: file)
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        let search = object?["search"] as? [String: Any]
+        let runtime = search?["runtime"] as? [String: Any]
+        XCTAssertEqual(runtime?["legacyExtra"] as? String, "keep")
+        XCTAssertTrue(GatewayConfigSchema.covers("llm.apiKey"))
+        XCTAssertTrue(GatewayConfigSchema.covers("search.providers"))
+        XCTAssertFalse(GatewayConfigSchema.covers("not.a.real.key"))
+        XCTAssertFalse(GatewayConfigSchema.covers("search.typo.deep"))
+        XCTAssertFalse(GatewayConfigSchema.covers("retrieval.typo"))
+    }
+}

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Detect overfitting patterns in source, prompts, tests, scripts and docs.
 
-Checks are deterministic and repo-agnostic: personal paths and private terms
-come from local configuration, never from hardcoded user data in this file.
+Checks are deterministic: personal paths, private terms and fitted numbers are
+detected structurally or from local configuration, never from hardcoded user
+data in this file.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -23,11 +25,15 @@ PERSONAL_PATH_RE = re.compile(
 MODEL_RE = re.compile(
     r"\b(?:gpt-[0-9][A-Za-z0-9._-]*|claude-(?:sonnet|opus|haiku|fable|3|4|5)"
     r"[A-Za-z0-9._-]*|deepseek-[a-z0-9._-]+|gemini-[0-9][A-Za-z0-9._-]*"
-    r"|qwen[0-9A-Za-z._-]*|llama[0-9A-Za-z._-]*|MiniLM|bge-reranker|Xenova)\b"
+    r"|qwen[0-9A-Za-z._-]*|llama[0-9A-Za-z._-]*|MiniLM|bge-reranker|Xenova"
+    r"|jinaai/[A-Za-z0-9._-]+|sentence-transformers/[A-Za-z0-9._-]+)\b"
 )
 PROMPT_ENUM_RE = re.compile(
     r"^\s*(?:[-*]\s*)?(category|slot|polarity|types?|kind)\s*[:：]\s*[^\n]*\|[^\n]*$",
     re.M,
+)
+PROMPT_INLINE_ENUM_RE = re.compile(
+    r'"(?:type|category|slot|polarity|kind)"\s*:\s*"[^"\n]*\|[^"\n]*"'
 )
 FITTED_NUMBER_RE = re.compile(
     r"(?:默认|默认值|阈值|门槛|floor|threshold|minScore|min_score|maxChars|max_chars)"
@@ -37,20 +43,55 @@ FITTED_NUMBER_RE = re.compile(
 TRUNCATION_RE = re.compile(
     r"(?:\[\s*:[A-Za-z_0-9]+\s*\]|\.prefix\(\s*\d|\[:\s*\d+\s*\])"
 )
-CONTINUATION_RE = re.compile(
-    r"truncat|next_cursor|cursor|continu|has_more|remaining|next_page|offset|"
-    r"batch|chunk|resume|剩余|续",
+SLICE_RE = re.compile(r"\[\s*:\s*([A-Za-z_][A-Za-z_0-9.]*|\d+)\s*\]")
+LIMIT_BOUND_RE = re.compile(
+    r"limit|max|cap|budget|top|keep|count|size|chars|bytes|tokens|days|members|"
+    r"facts|related|candidates|items|results|rows|entries|rules|preview|snippet|"
+    r"head|width|window|page|ceil",
     re.I,
 )
+DATA_TARGET_RE = re.compile(
+    r"\b(?:items|results|rows|entries|facts|memories|related|candidates|pairs|"
+    r"sequences|ordered|rest|out|kept|samples|groups|matches|records|content|"
+    r"body|text|data|line|lines|head)\b",
+    re.I,
+)
+SKIP_SLICE_LINE_RE = re.compile(
+    r"logger\.|write_error_log|print\(|strftime|isoformat|uuid|\.hex|digest|hash|"
+    r"encode\(|status_code|resp\.text|\berr\[|\bout\[",
+    re.I,
+)
+CONTINUATION_RE = re.compile(
+    r"truncat|next_cursor|cursor|continu|has_more|remaining|next_page|offset|"
+    r"batch|chunk|resume|budget_exhausted|剩余|续",
+    re.I,
+)
+CONTRACT_ARTIFACT_FILES = {
+    "Sources/Core/GatewayMemoryContract.swift",
+    "Sources/Core/GatewayConfigSchema.swift",
+}
+CONFIG_EXT = {".json", ".yaml", ".yml", ".toml"}
 
 TEXT_EXT = {
-    ".py", ".swift", ".md", ".json", ".yaml", ".yml", ".sh", ".txt", ".toml",
-    ".jsonl", ".mjs", ".js", ".ts",
+    ".py",
+    ".swift",
+    ".md",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".sh",
+    ".txt",
+    ".toml",
+    ".jsonl",
+    ".mjs",
+    ".js",
+    ".ts",
 }
 SKIP_DIRS = {".git", ".build", "node_modules", "__pycache__", ".venv", "dist"}
-PROMPT_MARKERS = ("/prompts/", "/prompt/", "/prompts\\")
 TEST_MARKERS = ("/tests/", "/test/", "/Tests/", "/examples/")
 SOURCE_MARKERS = ("/src/", "/Sources/", "/scripts/")
+SCRIPT_MARKERS = ("/scripts/",)
+SELF_NAME = "check-overfitting.py"
 
 
 @dataclass
@@ -127,92 +168,160 @@ def is_test_or_example(path: str) -> bool:
     return any(m in norm for m in TEST_MARKERS)
 
 
+def is_script(path: str) -> bool:
+    norm = path.replace(os.sep, "/")
+    return any(m in norm for m in SCRIPT_MARKERS)
+
+
 def is_source(path: str) -> bool:
     norm = path.replace(os.sep, "/")
     return any(m in norm for m in SOURCE_MARKERS)
 
 
-def allow_same(lines: list[str], idx: int) -> bool:
-    return bool(ALLOW_RE.search(lines[idx]))
+def allow_prev_or_same(lines: list[str], idx: int) -> bool:
+    return 0 <= idx < len(lines) and bool(ALLOW_RE.search(lines[idx]))
+
+
+def is_contract_artifact(rel: str) -> bool:
+    if rel in CONTRACT_ARTIFACT_FILES:
+        return True
+    return rel.startswith("Sources/Gateway/") and rel.endswith(".json")
+
+
+def _strip_comment(line: str) -> str:
+    stripped = line.lstrip()
+    if stripped.startswith("#"):
+        return ""
+    if " #" in line:
+        return line.split(" #", 1)[0]
+    return line
 
 
 def scan_file(repo: str, path: str, terms: list[str], report: ScanReport) -> None:
     rel = os.path.relpath(path, repo)
-    if os.path.basename(path) == "check-overfitting.py":
+    if os.path.basename(path) in (SELF_NAME, "check_overfitting.py"):
         return
+    norm = rel.replace(os.sep, "/")
     try:
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
     except (UnicodeDecodeError, OSError):
         return
     report.files += 1
     lines = text.splitlines()
     prompt = is_prompt(path)
     testish = is_test_or_example(path)
-    source = is_source(path)
+    script = is_script(path)
+    source = is_source(path) and not script and not testish
+    configish = (
+        not prompt
+        and not testish
+        and not script
+        and os.path.splitext(path)[1].lower() in CONFIG_EXT
+    )
     for idx, line in enumerate(lines, start=1):
         if PERSONAL_PATH_RE.search(line):
             report.add(
-                "P0", "personal-path", rel, idx,
-                "personal absolute path in tracked file",
+                "P0",
+                "personal-path",
+                rel,
+                idx,
+                "personal absolute or legacy host path in tracked file",
             )
         for term in terms:
             if term in line:
                 report.add(
-                    "P0", "private-term", rel, idx,
+                    "P0",
+                    "private-term",
+                    rel,
+                    idx,
                     f"private term from local denylist: {term}",
                 )
-        allowed = allow_same(lines, idx - 1)
-        if MODEL_RE.search(line):
-            if prompt:
+        model_text = _strip_comment(line) if (source or configish) else line
+        model_match = MODEL_RE.search(model_text)
+        if model_match and prompt:
+            report.add(
+                "P0",
+                "model-in-prompt",
+                rel,
+                idx,
+                "model/vendor name hardcoded in prompt",
+            )
+        if allow_prev_or_same(lines, idx - 1):
+            continue
+        if model_match:
+            if testish:
                 report.add(
-                    "P0", "model-in-prompt", rel, idx,
-                    "model/vendor name hardcoded in prompt",
-                )
-            elif allowed:
-                continue
-            elif testish:
-                report.add(
-                    "P1", "model-in-test", rel, idx,
+                    "P1",
+                    "model-in-test",
+                    rel,
+                    idx,
                     "model/vendor name hardcoded in test/example",
                 )
-            elif source and not path.endswith((".json", ".yaml", ".yml")):
+            elif script:
                 report.add(
-                    "P2", "model-in-source", rel, idx,
-                    "model/vendor name hardcoded in source",
+                    "P2",
+                    "model-in-script",
+                    rel,
+                    idx,
+                    "model/vendor name hardcoded in script default",
                 )
-            elif path.endswith((".json", ".yaml", ".yml")) or (
-                path.endswith(".md") and "/.agent/plans/" not in "/" + rel
-            ):
-                report.add(
-                    "P2", "model-in-doc-config", rel, idx,
-                    "model/vendor name hardcoded in config or doc",
-                )
+            elif source or configish:
+                if not is_contract_artifact(norm):
+                    kind = "model-in-source" if source else "model-in-config"
+                    report.add(
+                        "P2",
+                        kind,
+                        rel,
+                        idx,
+                        "model/vendor name hardcoded outside contract export",
+                    )
     if prompt:
         for match in PROMPT_ENUM_RE.finditer(text):
             line_no = text[: match.start()].count("\n") + 1
-            if allow_same(lines, line_no - 1):
+            if allow_prev_or_same(lines, line_no - 1):
                 continue
             report.add(
-                "P1", "closed-enum-prompt", rel, line_no,
+                "P1",
+                "closed-enum-prompt",
+                rel,
+                line_no,
                 "closed category/slot/type enum in prompt",
+            )
+        for match in PROMPT_INLINE_ENUM_RE.finditer(text):
+            line_no = text[: match.start()].count("\n") + 1
+            if allow_prev_or_same(lines, line_no - 1):
+                continue
+            report.add(
+                "P1",
+                "closed-enum-prompt",
+                rel,
+                line_no,
+                "inline closed enum in prompt",
             )
         for match in re.finditer(r"^\s*[^\n]*?\b(0?\.\d{2,})\b[^\n]*$", text, re.M):
             line_no = text[: match.start()].count("\n") + 1
             if FITTED_NUMBER_RE.search(match.group(0)):
-                if allow_same(lines, line_no - 1):
+                if allow_prev_or_same(lines, line_no - 1):
                     continue
                 report.add(
-                    "P2", "fitted-number-prompt", rel, line_no,
+                    "P2",
+                    "fitted-number-prompt",
+                    rel,
+                    line_no,
                     "numeric threshold baked into prompt",
                 )
     history_doc = rel.startswith((".agent/plans/", ".agent/research.md", ".agent/sandbox.md"))
     if rel.endswith((".md",)) and not prompt and not history_doc:
         for idx, line in enumerate(lines, start=1):
-            if FITTED_NUMBER_RE.search(line) and not allow_same(lines, idx - 1):
+            if FITTED_NUMBER_RE.search(line) and not allow_prev_or_same(lines, idx - 1):
                 if "标定" in line or "calibrat" in line.lower():
                     continue
                 report.add(
-                    "P2", "fitted-number-doc", rel, idx,
+                    "P2",
+                    "fitted-number-doc",
+                    rel,
+                    idx,
                     "fitted numeric threshold written into doc",
                 )
     if source and path.endswith(".py"):
@@ -223,18 +332,49 @@ def scan_truncation(rel: str, text: str, lines: list[str], report: ScanReport) -
     suspicious = ("summarize", "retrieval", "memory", "mcp", "read", "search")
     if not any(part in rel for part in suspicious):
         return
-    func_re = re.compile(r"^(?:async\s+)?def\s+(\w+)\s*\(")
+    func_re = re.compile(r"^(\s*)(?:async\s+)?def\s+(\w+)\s*\(")
     starts = [i for i, line in enumerate(lines) if func_re.match(line)]
     for pos, start in enumerate(starts):
         end = starts[pos + 1] if pos + 1 < len(starts) else len(lines)
-        block = "\n".join(lines[start:end])
+        block_lines = lines[start:end]
+        block = "\n".join(block_lines)
         if not TRUNCATION_RE.search(block):
             continue
         if CONTINUATION_RE.search(block):
             continue
-        name = func_re.match(lines[start]).group(1)
+        sig_text = "\n".join(block_lines[:8])
+        explicit_params = set(
+            re.findall(r"\b(limit|cap|width|max_[A-Za-z_0-9]+|top_k)\b", sig_text)
+        )
+        suspicious = False
+        for offset, line in enumerate(block_lines):
+            if allow_prev_or_same(block_lines, offset):
+                continue
+            if SKIP_SLICE_LINE_RE.search(line):
+                continue
+            match = SLICE_RE.search(line)
+            if not match:
+                continue
+            bound = match.group(1).split(".")[-1]
+            if bound in explicit_params:
+                continue
+            before = line[: match.start()]
+            if re.search(r"\brow\s*$", before) and bound.isdigit():
+                continue
+            if LIMIT_BOUND_RE.search(bound) or (
+                DATA_TARGET_RE.search(before)
+                and (bound.isdigit() or LIMIT_BOUND_RE.search(line))
+            ):
+                suspicious = True
+                break
+        if not suspicious:
+            continue
+        name = func_re.match(lines[start]).group(2)
         report.add(
-            "P2", "truncation-no-continuation", rel, start + 1,
+            "P2",
+            "truncation-no-continuation",
+            rel,
+            start + 1,
             f"function {name} slices/truncates without continuation marker",
         )
 
@@ -269,7 +409,10 @@ def main() -> int:
                 file=sys.stderr,
             )
         summary = ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "clean"
-        print(f"[overfitting] {repo}: {report.files} files, {len(report.findings)} findings ({summary})")
+        print(
+            f"[overfitting] {repo}: {report.files} files, "
+            f"{len(report.findings)} findings ({summary})"
+        )
         if report.findings:
             failed = True
     return 1 if failed else 0

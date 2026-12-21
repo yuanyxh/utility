@@ -15,7 +15,13 @@ struct PromptCatalogEntry: Codable, Equatable {
 }
 
 private struct PromptContract: Codable {
+    let contractVersion: Int
     let prompts: [PromptCatalogEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case prompts
+        case contractVersion = "contract_version"
+    }
 }
 
 struct PromptGroup: Equatable {
@@ -198,6 +204,10 @@ final class PromptCatalog {
         }
         do {
             let contract = try JSONDecoder().decode(PromptContract.self, from: data)
+            guard contract.contractVersion == ProtocolConventions.contractVersion else {
+                debugLog("[PromptCatalog] contract_version mismatch at \(path)")
+                return []
+            }
             debugLog("[PromptCatalog] loaded \(contract.prompts.count) entries from \(path)")
             return contract.prompts
         } catch {

@@ -69,9 +69,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         // (no-op after the first launch of a given version).
         GatewayInstaller.ensureInstalled { [weak self] in
             guard let self, !self.isTerminating else { return }
-            self.startMCPService()
-            self.startTokenProxy()
-            self.updateRSSDailyTask()
+            let finish = {
+                self.startMCPService()
+                self.startTokenProxy()
+                InternalTasks.syncRSSDaily()
+            }
+            if MemorySnapshotService.hasPending(configDir: AppPaths.configDir) {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        _ = try MemorySnapshotService.restorePendingIfNeeded(
+                            configDir: AppPaths.configDir,
+                            config: ConfigManager.shared.config,
+                            log: { debugLog($0) },
+                        )
+                    } catch {
+                        debugLog("[Snapshot] pending restore failed: \(error.localizedDescription)")
+                        EventBus.shared.publish(
+                            AppEvent.notify,
+                            payload: NotificationPayload(
+                                title: L10n.Notify.configLoadFailed,
+                                body: error.localizedDescription,
+                            ),
+                        )
+                    }
+                    DispatchQueue.main.async(execute: finish)
+                }
+            } else {
+                finish()
+            }
         }
 
         registerAllHotkeys()
@@ -158,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         }
         debugLog("[MCP] Starting service...")
         MCPProcessManager.shared.start()
-        updateMCPSummaryTask()
+        InternalTasks.syncSummary()
     }
 
     /// Start the Token proxy monitor
@@ -188,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
             // is read in real time in PythonScriptRunner.baseEnvironment() + serverEnvironment
             debugLog("[MCP] Restarting with new config...")
             MCPProcessManager.shared.forceRestart()
-            updateMCPSummaryTask()
+            InternalTasks.syncSummary()
         }
 
         // Token proxy: restart or stop depending on config
@@ -201,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         }
 
         // RSS daily: re-evaluate the built-in task against the new config
-        updateRSSDailyTask()
+        InternalTasks.syncRSSDaily()
 
         // App shape: hideDockIcon takes effect without a restart
         applyActivationPolicy()
@@ -223,77 +248,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
             }
         }
         return true
-    }
-
-    /// Register/unregister the built-in memory summary task. Idempotent: unregister when disabled; register directly when enabled.
-    /// Note: when enabled, do not unregister first — unregister clears last_fire, and after register,
-    /// handleMissed would misjudge "already fired at today 17:00" as not fired, causing an extra summary run
-    /// after every restart/reload past 17:00 each day.
-    private func updateMCPSummaryTask() {
-        guard let mcp = ConfigManager.shared.config.mcp,
-            mcp.summaryEnabled,
-            mcp.enabled,
-            PythonScriptRunner.isGatewayAvailable
-        else {
-            TaskScheduler.shared.unregisterInternalTask(named: "mcp-summary")
-            debugLog("[MCP] Summary task disabled or unavailable")
-            return
-        }
-
-        let hour = mcp.summaryHour
-        let trigger = "0 \(hour) * * *"
-        let serverURL = HTTP.localBaseURL(port: MCPProcessManager.shared.currentPort)
-        let excludeTagsStr = mcp.excludeTags.joined(separator: ",")
-        let cmd = PythonScriptRunner.shellCommand(
-            entry: GatewayEntry.summarize,
-            // Values come from the **same source** as the MCP service process (`PythonScriptRunner.taskEnvironmentOverrides`).
-            // This used to keep its own whitelist, so newly added `AI_LLM_TIMEOUT` / `GATEWAY_LANG` were only added on
-            // the service-process side, making the scheduled summary always use a 120s timeout and still use the Chinese prompt under an English UI.
-            environmentOverrides: PythonScriptRunner.taskEnvironmentOverrides(
-                memoryServerURL: serverURL,
-                excludeTags: excludeTagsStr,
-            ),
-        )
-
-        let task = TaskConfig(
-            name: "mcp-summary",
-            trigger: trigger,
-            exec: .sh(cmd),
-            enabled: true,
-            mode: .cron,
-        )
-        TaskScheduler.shared.registerInternalTask(task)
-        debugLog("[MCP] Summary task registered (cron: \(trigger))")
-    }
-
-    /// Register/unregister the built-in RSS daily task. Idempotent: unregister only when disabled;
-    /// register directly when enabled (same-name replacement — unregistering first would clear last_fire
-    /// and make handleMissed re-fire the task after every restart).
-    private func updateRSSDailyTask() {
-        let daily = ConfigManager.shared.config.rss.daily
-        guard daily.enabled, PythonScriptRunner.isGatewayAvailable else {
-            TaskScheduler.shared.unregisterInternalTask(named: "rss-daily")
-            debugLog("[RSS] Daily task disabled or unavailable")
-            return
-        }
-
-        guard let executable = Bundle.main.executablePath else {
-            TaskScheduler.shared.unregisterInternalTask(named: "rss-daily")
-            debugLog("[RSS] executable path unavailable, daily task disabled")
-            return
-        }
-        let cmd = "\(PythonScriptRunner.shellQuote(executable)) rss --digest --fetch"
-
-        let cron = daily.cron.trimmingCharacters(in: .whitespacesAndNewlines)
-        let task = TaskConfig(
-            name: "rss-daily",
-            trigger: cron,
-            exec: .sh(cmd),
-            enabled: true,
-            mode: cron.isEmpty ? .manual : .cron,
-        )
-        TaskScheduler.shared.registerInternalTask(task)
-        debugLog("[RSS] Daily task registered (\(cron.isEmpty ? "manual" : "cron: \(cron)"))")
     }
 
     private func registerAllHotkeys() {

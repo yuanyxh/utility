@@ -34,7 +34,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
     var rss: RSSConfig = .init()
     var tasks: [TaskConfig] = []
     var notifications: NotificationConfig = .init()
-    var runtime: RuntimeConfig = .init()
     var mcp: MCPConfig? = nil
     var modelProxy: ModelProxyConfig? = nil
     var terminal: TerminalConfig = .init()
@@ -55,7 +54,6 @@ public struct AppConfig: Codable, @unchecked Sendable {
         rss = (try? c.decode(RSSConfig.self, forKey: .rss)) ?? .init()
         tasks = (try? c.decode([TaskConfig].self, forKey: .tasks)) ?? []
         notifications = (try? c.decode(NotificationConfig.self, forKey: .notifications)) ?? .init()
-        runtime = (try? c.decodeIfPresent(RuntimeConfig.self, forKey: .runtime)) ?? .init()
         mcp = try? c.decodeIfPresent(MCPConfig.self, forKey: .mcp)
         modelProxy = try? c.decodeIfPresent(ModelProxyConfig.self, forKey: .modelProxy)
         terminal = (try? c.decodeIfPresent(TerminalConfig.self, forKey: .terminal)) ?? .init()
@@ -158,21 +156,6 @@ public struct WorkspaceConfig: Codable {
     }
 }
 
-// MARK: - Runtime
-
-/// Python-layer runtime switches (config.yaml `runtime`).
-public struct RuntimeConfig: Codable {
-    /// The Python layer reads config.yaml itself; Swift stops injecting those values as env.
-    var selfManaged: Bool = false
-
-    public init() {}
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        selfManaged = (try? c.decodeIfPresent(Bool.self, forKey: .selfManaged)) ?? false
-    }
-}
-
 // MARK: - MCP
 
 public struct MCPConfig: Codable {
@@ -195,10 +178,6 @@ public struct MCPConfig: Codable {
     var embedderModel: String = ""
     /// Release the embedding model after this many idle seconds (0 = keep resident)
     var embedderIdleUnloadSeconds: Int = 600
-
-    // Memory lifecycle
-    var hotRetentionDays: Int = 180
-    var archiveDays: Int = 90
 
     /// Importance at or above which contradiction checks and archiving skip a memory (0 = disabled)
     var memoryProtectImportance: Int = 0
@@ -251,8 +230,6 @@ public struct MCPConfig: Codable {
         fastembedCacheDir = decodeOr(c, .fastembedCacheDir, "")
         embedderModel = decodeOr(c, .embedderModel, "")
         embedderIdleUnloadSeconds = decodeOr(c, .embedderIdleUnloadSeconds, 600)
-        hotRetentionDays = decodeOr(c, .hotRetentionDays, 180)
-        archiveDays = decodeOr(c, .archiveDays, 90)
         memoryProtectImportance = decodeOr(c, .memoryProtectImportance, 0)
         memoryMaxContentChars = decodeOr(c, .memoryMaxContentChars, 0)
         memoryMaxSummaries = decodeOr(c, .memoryMaxSummaries, 0)

@@ -24,6 +24,8 @@ python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py          # 加 --python-root ../agent-gateway/src/agent_gateway 连 Python 侧一起查
 python3 scripts/check-examples-parity.py
 python3 scripts/check-architecture.py
+python3 scripts/check-contracts.py
+python3 scripts/gen-contracts.py --check
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 python3 scripts/check-data-contract.py --contract ../agent-gateway/contracts/data.json
 python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json

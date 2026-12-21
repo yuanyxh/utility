@@ -24,7 +24,7 @@ final class PythonDaemon: @unchecked Sendable {
         /// Port (closure: applies the new port after a config reload, avoiding a port race between the old and new processes)
         var port: () -> Int
         /// Health check path, defaults to /health
-        var healthPath = "/health"
+        var healthPath = GatewayRuntimeContract.healthPath
         /// The service field validated by the health check; nil means no validation (TokenProxy case)
         var service: String?
         /// stderr ready signals; if non-empty, listen on stderr after launch until the signal arrives and only then
@@ -471,9 +471,11 @@ final class PythonDaemon: @unchecked Sendable {
 /// process but keeps judging it not ready" that only reproduces through a single entry point.
 private func isHealthyBody(_ data: Data, service: String?) -> Bool {
     guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          (json["status"] as? String) == "ok"
+        (json[ProtocolConventions.Health.statusField] as? String)
+            == ProtocolConventions.Health.statusOK
     else {
         return false
     }
-    return service == nil || (json["service"] as? String) == service
+    return service == nil
+        || (json[ProtocolConventions.Health.serviceField] as? String) == service
 }

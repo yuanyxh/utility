@@ -124,7 +124,8 @@ for entry in entries:
     os.kill(int(entry["pid"]), 0)
 print("indexer registry: live")
 PY
-[ -f "$HOME_DIR/.config/utility/agent-gateway.yaml" ] || { echo "isolated config missing"; false; }
+GATEWAY_FILE_NAME="$(python3 -c 'import json; print(json.load(open("Sources/Gateway/config.json"))["config_file"])')"
+[ -f "$HOME_DIR/.config/utility/$GATEWAY_FILE_NAME" ] || { echo "isolated config missing"; false; }
 [ -f "$HOME_DIR/.config/utility/data.sqlite" ] || { echo "isolated app database missing"; false; }
 [ ! -e "$PROJECT/.utility" ] || { echo "legacy .utility directory created"; false; }
 echo "initial graph: 4 symbols / 2 edges"

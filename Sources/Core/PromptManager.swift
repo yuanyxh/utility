@@ -17,10 +17,10 @@ public final class PromptManager {
 
     /// Baseline language: fall back to it when the current language has no such template.
     /// Same value as `prompt_loader.FALLBACK_LANG`—the two sides' judgment of "is this language present" must agree.
-    static let fallbackLanguage = "zh-Hans"
+    static let fallbackLanguage = GatewayPromptContract.fallbackLanguage
 
     /// Prompt directory name (under `Gateway/`).
-    private static let promptsDir = "prompts"
+    private static let promptsDir = GatewayPromptContract.overrideDirName
 
     /// Get the prompt for the specified feature, with variable substitution.
     /// - Parameters:
@@ -145,8 +145,8 @@ public final class PromptManager {
                 + "\n" + body
     }
 
-    static let systemPromptsDelimiter = "---system_prompts"
-    static let contentDelimiter = "---content"
+    static let systemPromptsDelimiter = GatewayPromptContract.systemPromptsDelimiter
+    static let contentDelimiter = GatewayPromptContract.contentDelimiter
 
     /// Fold a system prompt into one user message; identical format to gateway `compose_user_prompt`.
     static func composeUserPrompt(system: String?, content: String) -> String {
