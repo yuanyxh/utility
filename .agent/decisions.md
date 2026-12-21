@@ -175,3 +175,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **复核修正（2026-12-18）**：`EventBus.unsubscribe(_:id:)` / `unsubscribeAll(for:)` 属 2026-11-22 决策保留的预留 API，已恢复；`TodaySummary.cache_read_tokens`、`core/synonyms.py` 未动。
 
 **兼容层移除（2026-12-18）**：按用户指令移除 gateway 旧 `config.yaml` / `UTILITY_*` / `.utility` 回退，utility `ScannerConfig` 去掉 `.utility/config.json` 回退；`scripts/run-tests.sh` 165 tests 通过。
+
+## 2026-12-21 SwiftPM 依赖升级
+
+**决策**：用户授权后分两批升级 `Package.resolved`：补丁批 GRDB.swift 7.12.0→7.12.1、SwiftTerm 1.99.2→1.99.6、swift-png 4.5.2→4.5.3；次要批 Yams 6.2.2→6.4.1。`Package.swift` 约束无需改动，未动 args-parser 1.8.2 与 h 1.0.1。
+
+**理由**：OSV 无当前公告；逐项核查发布说明无影响本仓用法的破坏性变更（Yams 仅异常类型变化，SwiftTerm 签名变化仅影响未使用的 AppleTerminalView）。
+
+**验证**：每批后 `swift build` 与 `bash scripts/run-tests.sh` 通过（203 tests，9/9 检查）；终端交互 L3 待验。回滚点：`git checkout -- Package.resolved && swift package resolve`。

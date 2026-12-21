@@ -70,3 +70,12 @@
 | 协议 | `./.build/debug/utility` | `curl 127.0.0.1:9001/health` | 响应与端口状态 | 待补 |
 
 首次回路运行：升级到 1.6.0 时无交互改动，按 TST-09 人工移交。
+
+## 2026-12-21（刷新）
+
+| 项 | 值 | 状态 |
+| --- | --- | --- |
+| Swift | 6.4.4 (swiftlang-6.4.4.3.6) | 可用 |
+| Utility.app | 1.3.12（已安装并运行） | 可用 |
+| SwiftPM 依赖 | GRDB 7.12.1、Yams 6.4.1、SwiftTerm 1.99.6、swift-png 4.5.3 | 2026-12-21 升级，见 `.agent/upgrades.md` |
+| 宿主生产 venv | 已同步 gateway 已测版本（保留 protobuf 6.33.6/tokenizers 0.23.3），jusText 已移除 | 需重启 Utility 与所有 `utility -a` 会话生效 |
