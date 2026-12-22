@@ -15,7 +15,7 @@
 - 2026-12-22 两仓类型安全改造已完成代码、两轮独立 review、复核修复、VM 隔离端到端验证并随 Utility 1.3.19 部署核验，用户已明确授权本轮提交推送；残余限制见 `.agent/plans/2026-12-21-two-repo-type-safety/tasks.md`。
 - 2026-12-19 架构整改已完成并验证：Core 去 UI（UI 移入 App/UI，平台适配与协议移入 Platform，`check-architecture.py` 守卫）、`workspaces.json` flock 串行与 protocol 合并（损坏先隔离）、`EventBus` 类型化 `EventKey<Payload>`、gateway `contracts/data.json` 双向校验、隔离 E2E 回归。
 - 待用户 L3：设置窗口真实交互与保存生效（当前覆盖 125/125 键）；终端/SwiftTerm 升级后交互回归。
-- 12-02 审查遗留观察项：recall p95 4,144.73 ms（已加埋点，待归因）；冷层 1,023 条空正文（暂不动）；RSS 285 条无 `created_at`。
+- 12-02 审查遗留观察项：recall 延迟优化已随 Utility 1.3.24 部署验证（warm trace p50 3,760→2,540 ms、hidden p50 4,279→8 ms，首次冷启动 5,732 ms，expand 686 ms 未改善，p95 待更多样本）；冷层 1,023 条空正文（暂不动）；RSS 285 条无 `created_at`。
 - 待办：Dock 退出误报（exit 0 后仍显示「在后台运行」）；换机迁移剩余「真实依赖安装与 Homebrew 拉起」L3。
 - 2026-12-11 下线知识卡片、12-15 质量评分、12-16 设置项改造、12-20 提示词模板设置均已完成代码与 L2 验证；12-17 起记忆事实 v6 与锚点迭代已随 gateway 上线。
 
