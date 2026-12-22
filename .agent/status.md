@@ -25,6 +25,7 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-22 | 基座升级 1.8.0 → 1.9.0 后 `verify-instantiation.sh` | 0 errors / 0 warnings |
 | 2026-12-22 | 1.3.19 部署核验（L3） | 应用签名有效；包内 17 契约/wheel 191 py/venv 191 py/50 提示词与源一致；9001/8613 健康；真实 recall 与 project_lookup 成功；隔离 HOME settings/archive/workspace 往返通过；启动后日志无 ERROR/Traceback |
 | 2026-12-22 | `bash scripts/run-tests.sh` / `bash scripts/e2e-settings.sh` | 通过（253 tests，9/9 检查，dynamic access 2 hits 均在白名单，overfitting 536 files 0 findings；coverage 127/127、roundtrip ok、14 分类渲染、生产配置哈希未变） |
 | 2026-12-22 | gateway 全量验证 | 1487 tests OK（skipped=1）、mypy strict 380 source files Success、ruff format 429 files / check、契约/配置 schema/overfitting 513 files/pip check/git diff --check 通过、cast(Any)/type: ignore 扫描 0 |
@@ -48,3 +49,4 @@
 ## 基座
 
 - `seed_version: 1.8.0`（2026-12-21 16:14 升级 1.7.3 → 1.8.0：`agent.platform: claude-code` 迁移为 `agent.platforms: [claude-code]`；9 个路径规则权威正文迁入 `.agent/rules/`、`.claude/rules/` 改为 `paths` 头部加指针；7 个技能权威正文迁入 `.agent/skills/<name>/SKILL.md`、`.claude/skills/` 改为 `name`/`description` 加指针；`collaboration.md` 增补 COL-09；跳过 `protocols/zh/protocol.md`（种子协议层，不复制进项目）；无冲突；回退依据：升级前提交 `a91311f`，回退恢复 `.claude` 原文件并移除新增 `.agent` 权威副本、写回 `seed_version: 1.7.3` 与 `agent.platform: claude-code`；`verify-instantiation.sh` 0 errors / 0 warnings）。
+- `seed_version: 1.9.0`（2026-12-22 14:33 UTC+8 升级 1.8.0 → 1.9.0：`.agent/rules/engineering.md` 将 ENG-03 更新为强类型检查并新增 ENG-08 程序化检测（种子正文逐字一致）；`.agent/profile.yaml` 更新 `seed_version: 1.9.0`；`.agent/status.md` 记录升级；跳过项：`protocols`/`adapters` 属种子层不复制；冲突：无；回退依据：本次 diff（上述三文件）；`verify-instantiation.sh` 0 errors / 0 warnings）。
