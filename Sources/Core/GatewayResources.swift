@@ -95,8 +95,8 @@ enum GatewayResources {
     static func contractVersion(named name: String) -> Int? {
         guard let path = contractPath(named: name),
             let data = FileManager.default.contents(atPath: path),
-            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let version = object["contract_version"] as? Int
+            let object = try? ConfigValue.loadJSON(data),
+            let version = object["contract_version"]?.flexibleIntValue
         else { return nil }
         return version
     }

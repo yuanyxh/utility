@@ -144,10 +144,13 @@ enum PythonScriptRunner {
     /// Search providers injected into the gateway. The gateway never discovers this binary itself.
     private static func gatewaySearchProviders(binary: String) -> String {
         let command = [binary, "websearch", "--query", "{q}", "--limit", "{limit}"]
-        let payload: [String: Any] = [
-            "google": ["command": command, "timeout": 25]
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+        let payload: ConfigValue = .object([
+            "google": .object([
+                "command": .array(command.map { .string($0) }),
+                "timeout": .int(25),
+            ])
+        ])
+        guard let data = try? payload.jsonData(pretty: false, sortedKeys: true),
             let json = String(data: data, encoding: .utf8)
         else { return "" }
         return json
@@ -158,8 +161,11 @@ enum PythonScriptRunner {
         let command = [
             binary, "render", "--url", "{url}", "--timeout", "{timeout}",
         ]
-        let payload: [String: Any] = ["command": command, "timeout": 30]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+        let payload: ConfigValue = .object([
+            "command": .array(command.map { .string($0) }),
+            "timeout": .int(30),
+        ])
+        guard let data = try? payload.jsonData(pretty: false, sortedKeys: true),
             let json = String(data: data, encoding: .utf8)
         else { return "" }
         return json

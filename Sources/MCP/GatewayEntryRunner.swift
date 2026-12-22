@@ -5,11 +5,11 @@ struct GatewayEntryRunResult {
     let exitCode: Int32
     let stdout: String
     let stderr: String
-    let payload: [String: Any]?
+    let payload: ConfigValue?
 
-    var ok: Bool { exitCode == 0 && payload?["ok"] as? Bool != false }
-    var errorCode: String? { payload?[ProtocolConventions.Envelope.errorCode] as? String }
-    var detail: String? { GatewayErrorEnvelope.message(from: payload ?? [:]) }
+    var ok: Bool { exitCode == 0 && payload?["ok"] != .bool(false) }
+    var errorCode: String? { payload?[ProtocolConventions.Envelope.errorCode]?.stringValue }
+    var detail: String? { GatewayErrorEnvelope.message(from: payload ?? .null) }
 }
 
 enum GatewayEntryRunner {
@@ -36,7 +36,7 @@ enum GatewayEntryRunner {
         )
     }
 
-    static func parsePayload(stdout: String, stderr: String) -> [String: Any]? {
+    static func parsePayload(stdout: String, stderr: String) -> ConfigValue? {
         for text in [stdout, stderr] {
             if let payload = parseJSONObject(in: text) {
                 return payload
@@ -45,13 +45,14 @@ enum GatewayEntryRunner {
         return nil
     }
 
-    private static func parseJSONObject(in text: String) -> [String: Any]? {
+    private static func parseJSONObject(in text: String) -> ConfigValue? {
         let lines = text.split(separator: "\n").reversed()
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard trimmed.hasPrefix("{"), trimmed.hasSuffix("}"),
                 let data = trimmed.data(using: .utf8),
-                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let object = try? ConfigValue.loadJSON(data),
+                object.objectValue != nil
             else { continue }
             return object
         }

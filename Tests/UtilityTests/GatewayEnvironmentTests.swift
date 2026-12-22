@@ -49,10 +49,8 @@ final class GatewayEnvironmentTests: XCTestCase {
         let file = GatewayConfigWriter.fileURL(in: directory)
         try Data(#"{"search":{"runtime":{"legacyExtra":"keep"}}}"#.utf8).write(to: file)
         try GatewayConfigWriter.write(AppConfig(), to: file)
-        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
-        let search = object?["search"] as? [String: Any]
-        let runtime = search?["runtime"] as? [String: Any]
-        XCTAssertEqual(runtime?["legacyExtra"] as? String, "keep")
+        let object = try ConfigValue.loadJSON(Data(contentsOf: file))
+        XCTAssertEqual(object["search"]?["runtime"]?["legacyExtra"], .string("keep"))
         XCTAssertTrue(GatewayConfigSchema.covers("llm.apiKey"))
         XCTAssertTrue(GatewayConfigSchema.covers("search.providers"))
         XCTAssertFalse(GatewayConfigSchema.covers("not.a.real.key"))

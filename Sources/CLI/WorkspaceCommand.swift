@@ -1,6 +1,5 @@
 import ArgumentParser
 import Foundation
-import Yams
 
 private final class ResultBox<T: Sendable>: @unchecked Sendable {
     var result: Result<T, Error>?
@@ -9,9 +8,8 @@ private final class ResultBox<T: Sendable>: @unchecked Sendable {
 enum WorkspaceMeshCLI {
     static func gatewayPort(configURL: URL = AppPaths.configFile) -> Int? {
         if let text = try? String(contentsOf: configURL, encoding: .utf8),
-            let yaml = (try? Yams.load(yaml: text)) as? [String: Any],
-            let mcp = yaml["mcp"] as? [String: Any],
-            let port = mcp["port"] as? Int, port > 0
+            let yaml = try? ConfigValue.loadYAML(text),
+            case .int(let port)? = yaml["mcp"]?["port"], port > 0
         {
             return port
         }

@@ -1,5 +1,4 @@
 import XCTest
-import Yams
 
 @testable import utility
 
@@ -47,9 +46,9 @@ final class LegacyPromptMigrationTests: XCTestCase {
         try text.write(to: configFile, atomically: true, encoding: .utf8)
     }
 
-    private func loadRoot() throws -> [String: Any] {
+    private func loadRoot() throws -> ConfigValue {
         let text = try String(contentsOf: configFile, encoding: .utf8)
-        return try XCTUnwrap(Yams.load(yaml: text) as? [String: Any])
+        return try ConfigValue.loadYAML(text)
     }
 
     func testMigratesLegacyPromptsAndRemovesKeys() throws {
@@ -83,8 +82,8 @@ final class LegacyPromptMigrationTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: configFile.path + ".bak"))
 
         let rootMap = try loadRoot()
-        let translation = rootMap["translation"] as? [String: Any]
-        XCTAssertEqual(translation?["hotkey"] as? String, "option+d")
+        let translation = rootMap["translation"]
+        XCTAssertEqual(translation?["hotkey"]?.stringValue, "option+d")
         XCTAssertNil(translation?["prompt"])
         XCTAssertNil(rootMap["prompts"])
         let log = try String(contentsOf: logFile, encoding: .utf8)
@@ -155,10 +154,9 @@ final class LegacyPromptMigrationTests: XCTestCase {
         XCTAssertEqual(report.skipped.sorted(), ["translate", "translate_auto"])
         XCTAssertTrue(report.migrated.isEmpty)
         let rootMap = try loadRoot()
-        let translation = rootMap["translation"] as? [String: Any]
-        XCTAssertEqual(translation?["prompt"] as? String, "legacy {source}")
-        let prompts = rootMap["prompts"] as? [String: Any]
-        let templates = prompts?["templates"] as? [String: Any]
-        XCTAssertEqual(templates?["translate_auto"] as? String, "auto {first} {second}")
+        let translation = rootMap["translation"]
+        XCTAssertEqual(translation?["prompt"]?.stringValue, "legacy {source}")
+        let templates = rootMap["prompts"]?["templates"]
+        XCTAssertEqual(templates?["translate_auto"]?.stringValue, "auto {first} {second}")
     }
 }

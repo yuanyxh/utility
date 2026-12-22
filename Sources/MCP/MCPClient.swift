@@ -31,12 +31,9 @@ final class MCPClient {
     ) async throws -> ReadResult {
         try await postJSON(
             "/api/read",
-            body: [
-                "url": url,
-                "max_chars": maxChars,
-                "use_proxy": useProxy,
-                "render": render,
-            ],
+            body: ReadRequest(
+                url: url, maxChars: maxChars, useProxy: useProxy, render: render
+            ),
             timeout: timeout
         )
     }
@@ -48,20 +45,20 @@ final class MCPClient {
         maxTokens: Int = 1024,
         timeout: TimeInterval = 120,
         disableThinking: Bool = false,
-        extraBody: [String: Any] = [:],
+        extraBody: [String: ConfigValue] = [:],
         label: String = "host_chat"
     ) async throws -> String {
         let result: ChatResult = try await postJSON(
             "/api/llm/chat",
-            body: [
-                "prompt": prompt,
-                "system": system,
-                "max_tokens": maxTokens,
-                "timeout": timeout,
-                "disable_thinking": disableThinking,
-                "extra_body": extraBody,
-                "label": label,
-            ],
+            body: ChatRequest(
+                prompt: prompt,
+                system: system,
+                maxTokens: maxTokens,
+                timeout: timeout,
+                disableThinking: disableThinking,
+                extraBody: extraBody,
+                label: label
+            ),
             timeout: timeout + 30
         )
         guard result.ok, let text = result.text else {
@@ -74,7 +71,7 @@ final class MCPClient {
     func reloadPrompts() async throws {
         let response: ReloadPromptsResponse = try await postJSON(
             GatewayPromptContract.reloadEndpoint,
-            body: [:],
+            body: EmptyRequest(),
             timeout: 5
         )
         guard response.ok else {
@@ -119,33 +116,25 @@ final class MCPClient {
         reasonLanguage: String,
         timeout: TimeInterval,
         filterTypes: [String] = []
-    ) -> [String: Any] {
-        [
-            "items": items.map {
-                [
-                    "id": $0.id,
-                    "text": $0.text,
-                    "title": $0.title,
-                    "source": $0.source,
-                    "truncated": $0.truncated,
-                ]
-            },
-            "profile": profile,
-            "max_chars": maxChars,
-            "reason_language": reasonLanguage,
-            "timeout": timeout,
-            "filter_types": filterTypes,
-        ]
+    ) -> QualityBatchRequest {
+        QualityBatchRequest(
+            items: items,
+            profile: profile,
+            maxChars: maxChars,
+            reasonLanguage: reasonLanguage,
+            timeout: timeout,
+            filterTypes: filterTypes
+        )
     }
 
     private func postJSON<T: Decodable>(
         _ endpoint: String,
-        body: [String: Any],
+        body: some Encodable,
         timeout: TimeInterval
     ) async throws -> T {
         try await send(
             endpoint,
-            data: JSONSerialization.data(withJSONObject: body),
+            data: try JSONEncoder().encode(body),
             timeout: timeout
         )
     }
@@ -177,6 +166,56 @@ final class MCPClient {
         }
 
         return try decoder.decode(T.self, from: body)
+    }
+}
+
+// MARK: - Request types
+
+private struct EmptyRequest: Encodable {}
+
+private struct ReadRequest: Encodable {
+    let url: String
+    let maxChars: Int
+    let useProxy: Bool
+    let render: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case url, render
+        case maxChars = "max_chars"
+        case useProxy = "use_proxy"
+    }
+}
+
+private struct ChatRequest: Encodable {
+    let prompt: String
+    let system: String
+    let maxTokens: Int
+    let timeout: TimeInterval
+    let disableThinking: Bool
+    let extraBody: [String: ConfigValue]
+    let label: String
+
+    enum CodingKeys: String, CodingKey {
+        case prompt, system, timeout, label
+        case maxTokens = "max_tokens"
+        case disableThinking = "disable_thinking"
+        case extraBody = "extra_body"
+    }
+}
+
+struct QualityBatchRequest: Encodable {
+    let items: [QualityScoreItem]
+    let profile: String
+    let maxChars: Int
+    let reasonLanguage: String
+    let timeout: TimeInterval
+    let filterTypes: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case items, profile, timeout
+        case maxChars = "max_chars"
+        case reasonLanguage = "reason_language"
+        case filterTypes = "filter_types"
     }
 }
 

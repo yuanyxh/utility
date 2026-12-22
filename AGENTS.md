@@ -40,6 +40,7 @@
 - **禁过拟合**：禁止样本固化、词表硬编码、单例建模、浅层抽象、一刀切截断与环境假设；改动必须通过 `python3 scripts/check-overfitting.py`（规则 `.claude/rules/overfitting.md` 与 `.agent/rules/generalization.md`）。
 - **私人信息禁止落库**：真实私人信息、个人路径与生产样本不得写入跟踪文件、文档或提交记录，只使用合成占位；规则见 `.claude/rules/privacy.md`。
 - **完成汇报**：禁止空泛「遗留项与风险」清单；只写事实结果与真实未解决问题，需要用户操作的单独列「待你确认」，规则见 `.claude/rules/completion-report.md`。
+- **类型化边界**：生产与测试代码的未知键树、跨语言 JSON/YAML 读写统一用 `ConfigValue`/`Codable` DTO，禁止新增 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`；验证跑 `python3 scripts/check-dynamic-access.py`
 - **配置同步**：新增或修改配置键必须同步可视化设置（`SettingsCatalog` + 对应视图 + i18n）与文档契约（默认模板、`README` 双语、`.claude/CLAUDE.md`、`AGENTS.md`、`config.md`），并跑 `scripts/run-tests.sh` 与 `scripts/e2e-settings.sh`。
 
 ## 加载策略
@@ -118,6 +119,7 @@
 | 测试与契约 | `bash scripts/run-tests.sh` |
 | i18n | `python3 scripts/gen-l10n.py --check` + `python3 scripts/check-l10n-contract.py` |
 | 示例一致性 | `python3 scripts/check-examples-parity.py` |
+| 动态访问门禁 | `python3 scripts/check-dynamic-access.py`（`Sources/` 与 `Tests/` 禁止新增 `[String: Any]` / `JSONSerialization`，白名单只减不增） |
 | 契约总门禁 | `python3 scripts/check-contracts.py`（16 项）与 `python3 scripts/gen-contracts.py --check`（7 个生成器） |
 | 入口契约 | `python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json` |
 | 提示词契约 | `python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json` |

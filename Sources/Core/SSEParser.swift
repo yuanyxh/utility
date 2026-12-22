@@ -50,10 +50,10 @@ public final class SSEParser {
             return true
         }
         guard let data = jsonStr.data(using: .utf8),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let choices = json["choices"] as? [[String: Any]],
-            let delta = choices.first?["delta"] as? [String: Any],
-            let content = delta["content"] as? String,
+            let chunk = try? ConfigValue.loadJSON(data),
+            let choices = chunk["choices"]?.arrayValue,
+            let delta = choices.first?["delta"],
+            let content = delta["content"]?.stringValue,
             !content.isEmpty
         else { return false }
         onToken(content)

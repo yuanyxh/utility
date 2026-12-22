@@ -5,9 +5,11 @@ import XCTest
 final class GatewayDomainContractTests: XCTestCase {
     func testTaskSnapshotFieldsMatchScheduleContract() throws {
         let snapshot = TaskStatusSnapshot.initial(task: "mcp-summary", enabled: true)
-        let data = try JSONEncoder().encode(snapshot)
-        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        XCTAssertEqual(Set(object?.keys.map { $0 } ?? []), Set(GatewayMemoryContract.scheduleTaskFields))
+        let object = try ConfigValue.fromEncodable(snapshot)
+        XCTAssertEqual(
+            Set(object.objectValue?.keys.map { $0 } ?? []),
+            Set(GatewayMemoryContract.scheduleTaskFields)
+        )
         XCTAssertEqual(TaskStatusSnapshot.fieldNames.sorted(), GatewayMemoryContract.scheduleTaskFields.sorted())
         XCTAssertTrue(GatewayMemoryContract.scheduleStatuses.contains(snapshot.status))
         let disabled = TaskStatusSnapshot.initial(task: "rss-daily", enabled: false)
@@ -37,8 +39,8 @@ final class GatewayDomainContractTests: XCTestCase {
         XCTAssertEqual(GatewaySummarizeContract.module, GatewayEntry.summarize)
     }
 
-    func testQualityRequestFieldsAndFilterTypeNormalization() {
-        let body = MCPClient.qualityBatchBody(
+    func testQualityRequestFieldsAndFilterTypeNormalization() throws {
+        let request = MCPClient.qualityBatchBody(
             items: [QualityScoreItem(id: "1", text: "t", title: "ti", source: "s")],
             profile: "default",
             maxChars: 1000,
@@ -46,7 +48,8 @@ final class GatewayDomainContractTests: XCTestCase {
             timeout: 30,
             filterTypes: ["  ai   news ", "AI news", "ai news", " "]
         )
-        let keys = Set(body.keys)
+        let body = try ConfigValue.fromEncodable(request)
+        let keys = Set(body.objectValue?.keys.map { $0 } ?? [])
         XCTAssertTrue(keys.isSubset(of: Set(GatewayQualityContract.scoreBatchBodyFields)))
         for required in GatewayQualityContract.scoreBatchRequiredFields {
             XCTAssertTrue(keys.contains(required), "missing required field \(required)")

@@ -421,7 +421,8 @@ enum ConfigArchive {
     ) throws {
         guard !remaps.isEmpty else { return }
         guard let text = try? String(contentsOf: configFile, encoding: .utf8),
-            var root = (try? Yams.load(yaml: text)) as? [String: Any]
+            var root = try? ConfigValue.loadYAML(text),
+            root.objectValue != nil
         else {
             throw ArchiveError.invalidManifest("cannot parse config.yaml")
         }
@@ -431,12 +432,12 @@ enum ConfigArchive {
         for (role, url) in remaps {
             switch role {
             case .notes:
-                setValue(url.path, at: notesKey, in: &root)
+                setValue(.string(url.path), at: notesKey, in: &root)
             case .rss:
-                setValue(url.path, at: rssKey, in: &root)
+                setValue(.string(url.path), at: rssKey, in: &root)
             }
         }
-        let dumped = try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
+        let dumped = try root.yamlString(sortedKeys: true)
         let content = "\(L10n.Config.headerComment)\n\(dumped)"
         try Data(content.utf8).write(to: configFile, options: .atomic)
     }
@@ -449,35 +450,35 @@ enum ConfigArchive {
     ) throws {
         if FileManager.default.fileExists(atPath: configFile.path) {
             guard let text = try? String(contentsOf: configFile, encoding: .utf8),
-                var root = (try? Yams.load(yaml: text)) as? [String: Any]
+                var root = try? ConfigValue.loadYAML(text),
+                root.objectValue != nil
             else {
                 throw ArchiveError.invalidManifest("cannot parse config.yaml")
             }
-            setValue(destination.path, at: qdrantKey, in: &root)
-            let dumped = try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
+            setValue(.string(destination.path), at: qdrantKey, in: &root)
+            let dumped = try root.yamlString(sortedKeys: true)
             let content = "\(L10n.Config.headerComment)\n\(dumped)"
             try Data(content.utf8).write(to: configFile, options: .atomic)
         }
         guard let gatewayConfigFile,
             FileManager.default.fileExists(atPath: gatewayConfigFile.path)
         else { return }
-        var gatewayRoot: [String: Any]
+        var gatewayRoot: ConfigValue
         if let data = try? Data(contentsOf: gatewayConfigFile),
-            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let object = try? ConfigValue.loadJSON(data),
+            object.objectValue != nil
         {
             gatewayRoot = object
         } else if let gatewayText = try? String(contentsOf: gatewayConfigFile, encoding: .utf8),
-            let object = try? Yams.load(yaml: gatewayText) as? [String: Any]
+            let object = try? ConfigValue.loadYAML(gatewayText),
+            object.objectValue != nil
         {
             gatewayRoot = object
         } else {
             throw ArchiveError.invalidManifest("cannot parse \(GatewayConfigWriter.fileName)")
         }
-        setValue(destination.path, at: ["memory", "qdrantPath"], in: &gatewayRoot)
-        let data = try JSONSerialization.data(
-            withJSONObject: gatewayRoot,
-            options: [.prettyPrinted, .sortedKeys],
-        )
+        setValue(.string(destination.path), at: ["memory", "qdrantPath"], in: &gatewayRoot)
+        let data = try gatewayRoot.jsonData(pretty: true, sortedKeys: true)
         try data.write(to: gatewayConfigFile, options: .atomic)
     }
 
@@ -500,7 +501,7 @@ enum ConfigArchive {
         key: [String],
         oldParent: String,
         newParent: URL,
-        in root: inout [String: Any],
+        in root: inout ConfigValue,
     ) {
         guard
             let raw = stringValue(at: key, in: root)?
@@ -512,33 +513,35 @@ enum ConfigArchive {
         let parent = URL(fileURLWithPath: (oldParent as NSString).expandingTildeInPath)
             .standardizedFileURL.path
         if child == parent {
-            setValue(newParent.path, at: key, in: &root)
+            setValue(.string(newParent.path), at: key, in: &root)
             return
         }
         let prefix = parent.hasSuffix("/") ? parent : parent + "/"
         guard child.hasPrefix(prefix) else { return }
         let relative = String(child.dropFirst(prefix.count))
-        setValue(newParent.appendingPathComponent(relative).path, at: key, in: &root)
+        setValue(
+            .string(newParent.appendingPathComponent(relative).path), at: key, in: &root
+        )
     }
 
-    private static func stringValue(at keys: [String], in root: [String: Any]) -> String? {
+    private static func stringValue(at keys: [String], in root: ConfigValue) -> String? {
         guard let first = keys.first else { return nil }
-        guard keys.count > 1 else { return root[first] as? String }
-        guard let child = root[first] as? [String: Any] else { return nil }
+        guard keys.count > 1 else { return root[first]?.stringValue }
+        guard let child = root[first] else { return nil }
         return stringValue(at: Array(keys.dropFirst()), in: child)
     }
 
     private static func setValue(
-        _ value: Any,
+        _ value: ConfigValue,
         at keys: [String],
-        in root: inout [String: Any],
+        in root: inout ConfigValue,
     ) {
         guard let first = keys.first else { return }
         guard keys.count > 1 else {
             root[first] = value
             return
         }
-        var child = root[first] as? [String: Any] ?? [:]
+        var child = root[first] ?? .object([:])
         setValue(value, at: Array(keys.dropFirst()), in: &child)
         root[first] = child
     }
@@ -789,41 +792,39 @@ enum ConfigArchive {
 
     private static func sanitizedConfig(_ url: URL) throws -> Data {
         let text = try String(contentsOf: url, encoding: .utf8)
-        guard let root = (try? Yams.load(yaml: text)) as? [String: Any] else {
+        guard let root = try? ConfigValue.loadYAML(text), root.objectValue != nil else {
             throw ArchiveError.invalidManifest("cannot parse \(url.lastPathComponent)")
         }
         let sanitized = blankAPIKeys(in: root)
-        let dumped = try Yams.dump(object: sanitized, allowUnicode: true, sortKeys: true)
+        let dumped = try sanitized.yamlString(sortedKeys: true)
         let content = "\(L10n.Config.headerComment)\n\(dumped)"
         return Data(content.utf8)
     }
 
     private static func sanitizedGatewayConfig(_ url: URL) throws -> Data {
         let data = try Data(contentsOf: url)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let root = try? ConfigValue.loadJSON(data),
+            root.objectValue != nil
+        else {
             throw ArchiveError.invalidManifest("cannot parse \(url.lastPathComponent)")
         }
         let sanitized = blankAPIKeys(in: root)
-        return try JSONSerialization.data(
-            withJSONObject: sanitized,
-            options: [.prettyPrinted, .sortedKeys],
-        )
+        return try sanitized.jsonData(pretty: true, sortedKeys: true)
     }
 
-    private static func blankAPIKeys(in value: Any) -> Any {
-        if let dictionary = value as? [String: Any] {
-            var result = dictionary
-            for key in Array(result.keys) {
+    private static func blankAPIKeys(in value: ConfigValue) -> ConfigValue {
+        if case .object(var dictionary) = value {
+            for key in Array(dictionary.keys) {
                 if key == "apiKey" {
-                    result[key] = ""
-                } else if let child = result[key] {
-                    result[key] = blankAPIKeys(in: child)
+                    dictionary[key] = .string("")
+                } else if let child = dictionary[key] {
+                    dictionary[key] = blankAPIKeys(in: child)
                 }
             }
-            return result
+            return .object(dictionary)
         }
-        if let array = value as? [Any] {
-            return array.map(blankAPIKeys)
+        if case .array(let array) = value {
+            return .array(array.map(blankAPIKeys))
         }
         return value
     }

@@ -103,7 +103,7 @@ enum L10n {
             debugLog("[L10n] cannot read \(language).json from the resource bundle")
             return nil
         }
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: String] else {
+        guard let json = try? JSONDecoder().decode([String: String].self, from: data) else {
             debugLog("[L10n] \(language).json is not a flat string dictionary")
             return nil
         }

@@ -6,7 +6,7 @@ final class RSSDigestServiceJSONTests: XCTestCase {
     func testStrictJSONPassesThrough() {
         let raw = #"{"items":[{"index":0,"summary":"ok"}]}"#
         let parsed = RSSDigestService.jsonObject(raw)
-        XCTAssertEqual((parsed?["items"] as? [[String: Any]])?.count, 1)
+        XCTAssertEqual(parsed?["items"]?.arrayValue?.count, 1)
     }
 
     func testSalvageRecoversAllCompleteItemsInTruncatedResponse() {
@@ -16,10 +16,10 @@ final class RSSDigestServiceJSONTests: XCTestCase {
             + "{\"index\":1,\"title_translation\":\"\",\"summary\":\"nested {braces} [ok]\",\"keep_reason\":\"r\"},"
             + "{\"index\":2,\"title_translation\":\"\",\"summary\":\"cut off"
         let parsed = RSSDigestService.jsonObject(raw)
-        let items = parsed?["items"] as? [[String: Any]]
+        let items = parsed?["items"]?.arrayValue
         XCTAssertEqual(items?.count, 2)
-        XCTAssertEqual(items?.first?["summary"] as? String, "line1\nline2")
-        XCTAssertEqual(items?.last?["summary"] as? String, "nested {braces} [ok]")
+        XCTAssertEqual(items?.first?["summary"]?.stringValue, "line1\nline2")
+        XCTAssertEqual(items?.last?["summary"]?.stringValue, "nested {braces} [ok]")
     }
 
     func testSalvageRecoversArbitraryArrayField() {
@@ -28,9 +28,9 @@ final class RSSDigestServiceJSONTests: XCTestCase {
             + "{\"title\":\"A\",\"url\":\"https://a.example/post\"},"
             + "{\"title\":\"B\",\"url\":\"https://b.example/post\",\"why\":\"cut"
         let parsed = RSSDigestService.jsonObject(raw)
-        let entries = parsed?["entries"] as? [[String: Any]]
+        let entries = parsed?["entries"]?.arrayValue
         XCTAssertEqual(entries?.count, 1)
-        XCTAssertEqual(entries?.first?["url"] as? String, "https://a.example/post")
+        XCTAssertEqual(entries?.first?["url"]?.stringValue, "https://a.example/post")
     }
 
     func testSalvageIgnoresNestedArraysBeforeTopLevelField() {
@@ -39,8 +39,8 @@ final class RSSDigestServiceJSONTests: XCTestCase {
             + "{\"index\":0,\"summary\":\"ok\"},"
             + "{\"index\":1,\"summary\":\"cut"
         let parsed = RSSDigestService.jsonObject(raw)
-        let items = parsed?["items"] as? [[String: Any]]
+        let items = parsed?["items"]?.arrayValue
         XCTAssertEqual(items?.count, 1)
-        XCTAssertEqual(items?.first?["summary"] as? String, "ok")
+        XCTAssertEqual(items?.first?["summary"]?.stringValue, "ok")
     }
 }

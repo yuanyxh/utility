@@ -53,7 +53,7 @@ final class URLSessionManager {
 
     /// Read proxy settings from macOS System Preferences
     static func readSystemProxy() -> URL? {
-        guard let proxies = SCDynamicStoreCopyProxies(nil) as? [String: Any] else {
+        guard let proxies = SCDynamicStoreCopyProxies(nil) as NSDictionary? else {
             return nil
         }
 

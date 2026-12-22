@@ -14,19 +14,19 @@ struct RenderedPage {
     let error: String?
 
     var json: String {
-        var payload: [String: Any] = [
-            "ok": ok,
-            "status": status,
-            "requested_url": requestedURL,
-            "final_url": finalURL,
-            "html": html,
-            "truncated": truncated,
-            "text_chars": textChars,
-            "elapsed_ms": elapsedMS,
+        var payload: [String: ConfigValue] = [
+            "ok": .bool(ok),
+            "status": .string(status),
+            "requested_url": .string(requestedURL),
+            "final_url": .string(finalURL),
+            "html": .string(html),
+            "truncated": .bool(truncated),
+            "text_chars": .int(textChars),
+            "elapsed_ms": .int(elapsedMS),
         ]
-        if let error { payload["error"] = error }
+        if let error { payload["error"] = .string(error) }
         let data =
-            (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]))
+            (try? ConfigValue.object(payload).jsonData(pretty: false, sortedKeys: true))
             ?? Data("{}".utf8)
         return String(data: data, encoding: .utf8) ?? "{}"
     }
@@ -105,13 +105,13 @@ final class OffscreenPageRenderer: NSObject, WKNavigationDelegate, WKUIDelegate 
             guard
                 let text = value as? String,
                 let data = text.data(using: .utf8),
-                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                let object = try? ConfigValue.loadJSON(data)
             else {
                 schedulePoll(0.5)
                 return
             }
-            let ready = object["ready"] as? String ?? ""
-            let length = object["text"] as? Int ?? 0
+            let ready = object["ready"]?.stringValue ?? ""
+            let length = object["text"]?.flexibleIntValue ?? 0
             let stable = length > 0 && length == lastTextLength
             lastTextLength = length
             stableSamples = stable ? stableSamples + 1 : 0

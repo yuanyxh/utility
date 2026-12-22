@@ -184,17 +184,17 @@ enum GraphLog {
         edgeCount: Int,
         unresolvedCount: Int
     ) {
-        var payload: [String: Any] = [
-            "ts": ISO8601DateFormatter().string(from: Date()),
-            "trace_id": traceID,
-            "op": op,
-            "project": project,
-            "elapsed_ms": elapsedMs,
-            "edge_count": edgeCount,
-            "unresolved_count": unresolvedCount,
+        var payload: [String: ConfigValue] = [
+            "ts": .string(ISO8601DateFormatter().string(from: Date())),
+            "trace_id": .string(traceID),
+            "op": .string(op),
+            "project": .string(project),
+            "elapsed_ms": .int(elapsedMs),
+            "edge_count": .int(edgeCount),
+            "unresolved_count": .int(unresolvedCount),
         ]
-        if let file { payload["file"] = file }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+        if let file { payload["file"] = .string(file) }
+        guard let data = try? ConfigValue.object(payload).jsonData(pretty: false, sortedKeys: true),
             var line = String(data: data, encoding: .utf8)
         else { return }
         line += "\n"

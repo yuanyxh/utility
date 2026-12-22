@@ -1,5 +1,4 @@
 import Foundation
-import Yams
 
 struct PromptMigrationReport: Equatable {
     var migrated: [String] = []
@@ -21,29 +20,30 @@ enum LegacyPromptMigration {
     ) -> PromptMigrationReport {
         var report = PromptMigrationReport()
         guard let text = try? String(contentsOf: configFile, encoding: .utf8),
-            var root = (try? Yams.load(yaml: text)) as? [String: Any]
+            var root = try? ConfigValue.loadYAML(text),
+            case .object = root
         else { return report }
 
-        let translation = root["translation"] as? [String: Any]
-        let prompts = root["prompts"] as? [String: Any]
-        let templates = prompts?["templates"] as? [String: Any]
+        let translation = root["translation"]
+        let prompts = root["prompts"]
+        let templates = prompts?["templates"]?.objectValue ?? [:]
         let hasLegacyKeys = translation?["prompt"] != nil || prompts?["templates"] != nil
         guard hasLegacyKeys else { return report }
 
-        let inlinePrompt = (translation?["prompt"] as? String) ?? ""
+        let inlinePrompt = translation?["prompt"]?.stringValue ?? ""
         var candidates: [(feature: String, body: String)] = []
         var logs: [String] = []
         if !inlinePrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             candidates.append(("translate", inlinePrompt))
-            let target = (translation?["targetLang"] as? String) ?? "auto"
+            let target = translation?["targetLang"]?.stringValue ?? "auto"
             if target == "auto" {
                 logs.append(
                     "warn translate: legacy translation.prompt also applied to auto target; auto now uses translate_auto.md"
                 )
             }
         }
-        for key in (templates ?? [:]).keys.sorted() {
-            guard let body = templates?[key] as? String else { continue }
+        for key in templates.keys.sorted() {
+            guard let body = templates[key]?.stringValue else { continue }
             let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else {
                 logs.append("skip \(key): empty legacy template")
@@ -123,19 +123,19 @@ enum LegacyPromptMigration {
         }
 
         if canCleanConfig {
-            if var section = translation {
+            if case .object(var section)? = translation {
                 section.removeValue(forKey: "prompt")
-                root["translation"] = section
+                root["translation"] = .object(section)
             }
-            if var section = prompts {
+            if case .object(var section)? = prompts {
                 section.removeValue(forKey: "templates")
                 if section.isEmpty {
-                    root.removeValue(forKey: "prompts")
+                    root["prompts"] = nil
                 } else {
-                    root["prompts"] = section
+                    root["prompts"] = .object(section)
                 }
             }
-            if let yaml = try? Yams.dump(object: root, allowUnicode: true, sortKeys: true) {
+            if let yaml = try? root.yamlString(sortedKeys: true) {
                 let content = "\(L10n.Config.headerComment)\n\(yaml)"
                 do {
                     try ConfigManager.writeWithBackup(content, to: configFile)

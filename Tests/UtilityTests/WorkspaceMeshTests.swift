@@ -271,3 +271,15 @@ final class WorkspaceInboxWatcherTests: XCTestCase {
         watcher.stop()
     }
 }
+
+final class MeshErrorEnvelopeTests: XCTestCase {
+    func testDecodesTolerantlyWithBadFieldTypes() throws {
+        let data = Data(#"{"ok":false,"error_code":"bad","detail":123}"#.utf8)
+        let envelope = try JSONDecoder().decode(MeshErrorEnvelope.self, from: data)
+        XCTAssertEqual(envelope.ok, false)
+        XCTAssertEqual(envelope.errorCode, "bad")
+        XCTAssertNil(envelope.detail)
+        let nonObject = Data("[1,2]".utf8)
+        XCTAssertNil(try? JSONDecoder().decode(MeshErrorEnvelope.self, from: nonObject))
+    }
+}

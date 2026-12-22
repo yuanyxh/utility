@@ -86,58 +86,47 @@ public final class ConfigManager {
     ]
 
     static func mergeUnknownKeys(
-        _ updated: [String: Any], original: [String: Any], path: String,
-    ) -> [String: Any] {
-        if dynamicMapPaths.contains(path) { return updated }
-        var result = updated
-        for (key, value) in original where result[key] == nil {
-            result[key] = value
-        }
-        for (key, value) in updated {
-            let childPath = path.isEmpty ? key : "\(path).\(key)"
-            if dynamicMapPaths.contains(childPath) { continue }
-            guard let updatedMap = value as? [String: Any],
-                let originalMap = original[key] as? [String: Any]
-            else { continue }
-            result[key] = mergeUnknownKeys(updatedMap, original: originalMap, path: childPath)
-        }
-        return result
+        _ updated: ConfigValue, original: ConfigValue, path: String,
+    ) -> ConfigValue {
+        original.merging(updated, dynamicMapPaths: dynamicMapPaths, path: path)
     }
 
     private func mergedWithUnknownKeys(_ encoded: String) throws -> String {
+        guard let updated = try? ConfigValue.loadYAML(encoded) else { return encoded }
         guard let originalText = try? String(contentsOf: configFile, encoding: .utf8),
-            let original = (try? Yams.load(yaml: originalText)) as? [String: Any],
-            let updated = (try? Yams.load(yaml: encoded)) as? [String: Any]
+            let original = try? ConfigValue.loadYAML(originalText)
         else { return encoded }
         let merged = Self.mergeUnknownKeys(updated, original: original, path: "")
-        return try Yams.dump(object: merged, allowUnicode: true, sortKeys: true)
+        return try merged.yamlString(sortedKeys: true)
     }
 
     /// Fills keys present in the template but missing from `original`.
     static func mergedWithTemplate(
-        _ original: [String: Any], _ template: [String: Any], path: String = ""
-    ) -> (value: [String: Any], added: [String]) {
-        var value = original
+        _ original: ConfigValue, _ template: ConfigValue, path: String = ""
+    ) -> (value: ConfigValue, added: [String]) {
+        guard case .object(var value) = original,
+            case .object(let templateMap) = template
+        else { return (original, []) }
         var added: [String] = []
-        for (key, item) in template {
+        for (key, item) in templateMap {
             let name = path.isEmpty ? key : "\(path).\(key)"
             if value[key] == nil {
                 value[key] = item
                 added.append(contentsOf: Self.leafNames(item, path: name))
-            } else if let nested = item as? [String: Any],
-                let current = value[key] as? [String: Any]
-            {
-                let merged = mergedWithTemplate(current, nested, path: name)
+            } else if case .object = item, case .object = value[key] {
+                let merged = mergedWithTemplate(value[key]!, item, path: name)
                 value[key] = merged.value
                 added.append(contentsOf: merged.added)
             }
         }
-        return (value, added)
+        return (.object(value), added.sorted())
     }
 
-    private static func leafNames(_ item: Any, path: String) -> [String] {
-        guard let dict = item as? [String: Any], !dict.isEmpty else { return [path] }
-        return dict.flatMap { leafNames($0.value, path: "\(path).\($0.key)") }.sorted()
+    private static func leafNames(_ item: ConfigValue, path: String) -> [String] {
+        guard case .object(let dict) = item, !dict.isEmpty else { return [path] }
+        return dict.keys.sorted().flatMap { key in
+            leafNames(dict[key]!, path: "\(path).\(key)")
+        }
     }
 
     /// Yams renders every `Double` in scientific notation (`3e-1`), which PyYAML

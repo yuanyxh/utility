@@ -1,33 +1,53 @@
 import Foundation
 
-struct MemorySnapshotEmbedder: Equatable, Sendable {
+struct MemorySnapshotEmbedder: Codable, Equatable, Sendable {
     let model: String
     let tag: String
     let dims: Int
     let identity: String
 }
 
-struct MemorySnapshotShard: Equatable, Sendable {
+struct MemorySnapshotShard: Codable, Equatable, Sendable {
     let file: String
     let pointCount: Int
     let payloadCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case file
+        case pointCount = "point_count"
+        case payloadCount = "payload_count"
+    }
 }
 
-struct MemorySnapshotCollection: Equatable, Sendable {
+struct MemorySnapshotCollection: Codable, Equatable, Sendable {
     let store: String
     let name: String
     let pointCount: Int
     let expectedPointCount: Int
     let payloadCount: Int
     let shards: [MemorySnapshotShard]
+
+    enum CodingKeys: String, CodingKey {
+        case store, name, shards
+        case pointCount = "point_count"
+        case expectedPointCount = "expected_point_count"
+        case payloadCount = "payload_count"
+    }
 }
 
-struct MemorySnapshotManifest: Equatable, Sendable {
+struct MemorySnapshotManifest: Codable, Equatable, Sendable {
     let embedder: MemorySnapshotEmbedder
     let collections: [MemorySnapshotCollection]
     let pointCount: Int
     let payloadCount: Int
     let shardCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case embedder, collections
+        case pointCount = "point_count"
+        case payloadCount = "payload_count"
+        case shardCount = "shard_count"
+    }
 }
 
 enum MemorySnapshotValidator {
@@ -48,7 +68,8 @@ enum MemorySnapshotValidator {
             throw ArchiveError.snapshotMissing(manifestURL.lastPathComponent)
         }
         guard let data = try? Data(contentsOf: manifestURL),
-            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let root = try? ConfigValue.loadJSON(data),
+            root.objectValue != nil
         else {
             throw ArchiveError.snapshotInvalid("manifest.json is not a JSON object")
         }
@@ -57,19 +78,21 @@ enum MemorySnapshotValidator {
                 throw ArchiveError.snapshotInvalid("manifest missing \(field)")
             }
         }
-        guard string(root["schema"]) == GatewayMemoryContract.snapshotSchema,
-            integer(root["schema_version"]) == GatewayMemoryContract.snapshotSchemaVersion,
-            integer(root["contract_version"]) == ProtocolConventions.contractVersion
+        guard root["schema"]?.stringValue == GatewayMemoryContract.snapshotSchema,
+            root["schema_version"]?.flexibleIntValue == GatewayMemoryContract.snapshotSchemaVersion,
+            root["contract_version"]?.flexibleIntValue == ProtocolConventions.contractVersion
         else {
             throw ArchiveError.snapshotInvalid("schema or version mismatch")
         }
-        let status = string(root["status"]) ?? ""
+        let status = root["status"]?.stringValue ?? ""
         guard status == GatewayMemoryContract.snapshotStatusComplete else {
             throw ArchiveError.snapshotIncomplete("status=\(status)")
         }
         let embedder = try parseEmbedder(root["embedder"])
         try validateEmbedder(embedder, configuredModel: configuredModel)
-        guard let collectionRows = root["collections"] as? [[String: Any]] else {
+        guard let collectionRows = root["collections"]?.arrayValue,
+            collectionRows.allSatisfy({ $0.objectValue != nil })
+        else {
             throw ArchiveError.snapshotInvalid("collections missing")
         }
         var collections: [MemorySnapshotCollection] = []
@@ -95,18 +118,20 @@ enum MemorySnapshotValidator {
             totalShards += collection.shards.count
             collections.append(collection)
         }
-        guard integer(root["point_count"]) == totalPoints,
-            integer(root["payload_count"]) == totalPayloads,
-            integer(root["shard_count"]) == totalShards
+        guard root["point_count"]?.flexibleIntValue == totalPoints,
+            root["payload_count"]?.flexibleIntValue == totalPayloads,
+            root["shard_count"]?.flexibleIntValue == totalShards
         else {
             throw ArchiveError.snapshotPointMismatch("manifest totals do not match collections")
         }
-        let names = root["collection_names"] as? [String] ?? []
+        let rawNames = root["collection_names"]?.arrayValue ?? []
+        let parsedNames = rawNames.compactMap { $0.stringValue }
+        let names = parsedNames.count == rawNames.count ? parsedNames : []
         let expectedNames = collections.map { "\($0.store):\($0.name)" }
         guard Set(names) == Set(expectedNames) else {
             throw ArchiveError.snapshotPointMismatch("collection_names mismatch")
         }
-        if let flat = root["shards"] as? [Any], flat.count != totalShards {
+        if let flat = root["shards"]?.arrayValue, flat.count != totalShards {
             throw ArchiveError.snapshotPointMismatch("flat shard list count mismatch")
         }
         return MemorySnapshotManifest(
@@ -118,12 +143,12 @@ enum MemorySnapshotValidator {
         )
     }
 
-    private static func parseEmbedder(_ value: Any?) throws -> MemorySnapshotEmbedder {
-        guard let row = value as? [String: Any],
-            let model = string(row["model"]), !model.isEmpty,
-            let tag = string(row["tag"]), !tag.isEmpty,
-            let dims = integer(row["dims"]), dims > 0,
-            let identity = string(row["identity"]), !identity.isEmpty
+    private static func parseEmbedder(_ value: ConfigValue?) throws -> MemorySnapshotEmbedder {
+        guard let row = value?.objectValue,
+            let model = row["model"]?.stringValue, !model.isEmpty,
+            let tag = row["tag"]?.stringValue, !tag.isEmpty,
+            let dims = row["dims"]?.flexibleIntValue, dims > 0,
+            let identity = row["identity"]?.stringValue, !identity.isEmpty
         else {
             throw ArchiveError.snapshotInvalid("embedder fields invalid")
         }
@@ -163,29 +188,35 @@ enum MemorySnapshotValidator {
     }
 
     private static func parseCollection(
-        _ row: [String: Any],
+        _ value: ConfigValue,
         directory: URL,
         dims: Int,
     ) throws -> MemorySnapshotCollection {
-        guard let store = string(row["store"]), store == "cold" || store == "hot",
-            let name = string(row["name"]), !name.isEmpty,
-            let pointCount = integer(row["point_count"]), pointCount >= 0,
-            let expected = integer(row["expected_point_count"]), expected >= 0,
-            let payloadCount = integer(row["payload_count"]), payloadCount >= 0
+        guard let row = value.objectValue else {
+            throw ArchiveError.snapshotInvalid("collection fields invalid")
+        }
+        guard let store = row["store"]?.stringValue, store == "cold" || store == "hot",
+            let name = row["name"]?.stringValue, !name.isEmpty,
+            let pointCount = row["point_count"]?.flexibleIntValue, pointCount >= 0,
+            let expected = row["expected_point_count"]?.flexibleIntValue, expected >= 0,
+            let payloadCount = row["payload_count"]?.flexibleIntValue, payloadCount >= 0
         else {
             throw ArchiveError.snapshotInvalid("collection fields invalid")
         }
         try validateVectorConfig(row["vector_config"], dims: dims)
-        guard let shardRows = row["shards"] as? [[String: Any]] else {
+        guard let shardRows = row["shards"]?.arrayValue,
+            shardRows.allSatisfy({ $0.objectValue != nil })
+        else {
             throw ArchiveError.snapshotInvalid("\(store):\(name) shards missing")
         }
         var shards: [MemorySnapshotShard] = []
         var points = 0
         var payloads = 0
         for shardRow in shardRows {
-            guard let file = string(shardRow["file"]), !file.isEmpty,
-                let shardPoints = integer(shardRow["point_count"]), shardPoints >= 0,
-                let shardPayloads = integer(shardRow["payload_count"]), shardPayloads >= 0
+            guard let shardFields = shardRow.objectValue,
+                let file = shardFields["file"]?.stringValue, !file.isEmpty,
+                let shardPoints = shardFields["point_count"]?.flexibleIntValue, shardPoints >= 0,
+                let shardPayloads = shardFields["payload_count"]?.flexibleIntValue, shardPayloads >= 0
             else {
                 throw ArchiveError.snapshotInvalid("\(store):\(name) shard fields invalid")
             }
@@ -212,24 +243,24 @@ enum MemorySnapshotValidator {
         )
     }
 
-    private static func validateVectorConfig(_ value: Any?, dims: Int) throws {
-        guard let spec = value as? [String: Any], let kind = string(spec["kind"]) else {
+    private static func validateVectorConfig(_ value: ConfigValue?, dims: Int) throws {
+        guard let spec = value?.objectValue, let kind = spec["kind"]?.stringValue else {
             throw ArchiveError.snapshotInvalid("vector_config missing")
         }
         switch kind {
         case "dense":
-            guard integer(spec["size"]) == dims else {
+            guard spec["size"]?.flexibleIntValue == dims else {
                 throw ArchiveError.snapshotEmbedderMismatch(
                     "dense vector size != \(dims)"
                 )
             }
         case "named":
-            guard let vectors = spec["vectors"] as? [String: Any], !vectors.isEmpty else {
+            guard let vectors = spec["vectors"]?.objectValue, !vectors.isEmpty else {
                 throw ArchiveError.snapshotInvalid("named vectors missing")
             }
             for (_, item) in vectors {
-                guard let entry = item as? [String: Any],
-                    integer(entry["size"]) == dims
+                guard let entry = item.objectValue,
+                    entry["size"]?.flexibleIntValue == dims
                 else {
                     throw ArchiveError.snapshotEmbedderMismatch(
                         "named vector size != \(dims)"
@@ -261,18 +292,6 @@ enum MemorySnapshotValidator {
         }
     }
 
-    private static func string(_ value: Any?) -> String? {
-        value as? String
-    }
-
-    private static func integer(_ value: Any?) -> Int? {
-        guard let number = value as? NSNumber,
-            CFGetTypeID(number) != CFBooleanGetTypeID()
-        else { return nil }
-        let double = number.doubleValue
-        guard double.rounded() == double else { return nil }
-        return number.intValue
-    }
 }
 
 struct EmbedderSpec: Equatable {
@@ -494,22 +513,25 @@ enum MemorySnapshotService {
             )
         }
         let url = HTTP.localURL(port: port, path: GatewayMemoryContract.snapshotExportEndpoint)!
-        switch postJSON(url: url, body: ["target_dir": target.path], timeout: cliTimeout) {
+        switch postJSON(
+            url: url, body: .object(["target_dir": .string(target.path)]),
+            timeout: cliTimeout
+        ) {
         case .unreachable:
             throw ArchiveError.snapshotFailed(
                 ProtocolConventions.ErrorCode.Memory.snapshotLocked,
                 "cannot reach MCP service on port \(port)"
             )
         case .response(let status, let json):
-            if (200..<300).contains(status), json?["ok"] as? Bool == true {
+            if (200..<300).contains(status), json?["ok"]?.boolValue == true {
                 log("exported \(GatewayMemoryContract.snapshotDir) via server")
                 return
             }
             let code =
-                json?[ProtocolConventions.Envelope.errorCode] as? String
+                json?[ProtocolConventions.Envelope.errorCode]?.stringValue
                 ?? "snapshot_export_failed"
             let detail =
-                GatewayErrorEnvelope.message(from: json ?? [:])
+                GatewayErrorEnvelope.message(from: json ?? .null)
                 ?? "HTTP \(status)"
             throw mapped(code: code, detail: detail)
         }
@@ -528,22 +550,25 @@ enum MemorySnapshotService {
             )
         }
         let url = HTTP.localURL(port: port, path: GatewayMemoryContract.snapshotRestoreEndpoint)!
-        switch postJSON(url: url, body: ["source_dir": source.path], timeout: cliTimeout) {
+        switch postJSON(
+            url: url, body: .object(["source_dir": .string(source.path)]),
+            timeout: cliTimeout
+        ) {
         case .unreachable:
             throw ArchiveError.snapshotFailed(
                 ProtocolConventions.ErrorCode.Memory.snapshotLocked,
                 "cannot reach MCP service on port \(port)"
             )
         case .response(let status, let json):
-            if (200..<300).contains(status), json?["ok"] as? Bool == true {
+            if (200..<300).contains(status), json?["ok"]?.boolValue == true {
                 log("restored memory snapshot via server")
                 return
             }
             let code =
-                json?[ProtocolConventions.Envelope.errorCode] as? String
+                json?[ProtocolConventions.Envelope.errorCode]?.stringValue
                 ?? "snapshot_restore_failed"
             let detail =
-                GatewayErrorEnvelope.message(from: json ?? [:])
+                GatewayErrorEnvelope.message(from: json ?? .null)
                 ?? "HTTP \(status)"
             throw mapped(code: code, detail: detail)
         }
@@ -574,8 +599,9 @@ enum MemorySnapshotService {
             .appendingPathComponent(GatewayRuntimeContract.runtimeDir)
             .appendingPathComponent("\(GatewayRuntimeContract.mcpService).json")
         if let data = try? Data(contentsOf: state),
-            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let port = object[GatewayRuntimeContract.statePortField] as? Int, port > 0
+            let object = try? ConfigValue.loadJSON(data),
+            let port = object[GatewayRuntimeContract.statePortField]?.flexibleIntValue,
+            port > 0
         {
             return port
         }
@@ -585,18 +611,20 @@ enum MemorySnapshotService {
 
     private enum ServerResult {
         case unreachable
-        case response(Int, [String: Any]?)
+        case response(Int, ConfigValue?)
     }
 
     private final class ResponseBox: @unchecked Sendable {
         var result: ServerResult = .unreachable
     }
 
-    private static func postJSON(url: URL, body: [String: Any], timeout: TimeInterval) -> ServerResult {
+    private static func postJSON(
+        url: URL, body: ConfigValue, timeout: TimeInterval
+    ) -> ServerResult {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        request.httpBody = try? body.jsonData(pretty: false, sortedKeys: true)
         request.timeoutInterval = timeout
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = timeout
@@ -608,9 +636,9 @@ enum MemorySnapshotService {
         session.dataTask(with: request) { data, urlResponse, error in
             defer { semaphore.signal() }
             guard error == nil, let http = urlResponse as? HTTPURLResponse else { return }
-            var json: [String: Any]?
+            var json: ConfigValue?
             if let data {
-                json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+                json = try? ConfigValue.loadJSON(data)
             }
             box.result = .response(http.statusCode, json)
         }.resume()

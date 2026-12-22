@@ -26,7 +26,7 @@ enum HTTP {
     struct Response {
         let data: Data
         let statusCode: Int
-        let headers: [AnyHashable: Any]
+        let headers: [String: String]
     }
 
     enum Method: String {
@@ -77,10 +77,17 @@ enum HTTP {
                     let bodyStr = String(data: data, encoding: .utf8) ?? ""
                     throw HTTPError.httpError(httpResponse.statusCode, bodyStr)
                 }
+                let headers = [String: String](
+                    httpResponse.allHeaderFields.compactMap { pair -> (String, String)? in
+                        guard let name = pair.key as? String else { return nil }
+                        return (name, String(describing: pair.value))
+                    },
+                    uniquingKeysWith: { _, latest in latest }
+                )
                 return Response(
                     data: data,
                     statusCode: httpResponse.statusCode,
-                    headers: httpResponse.allHeaderFields,
+                    headers: headers,
                 )
             } catch {
                 lastError = error

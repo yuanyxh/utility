@@ -1,6 +1,5 @@
 import CryptoKit
 import XCTest
-import Yams
 
 @testable import utility
 
@@ -38,21 +37,36 @@ final class MemorySnapshotTests: XCTestCase {
         }
     }
 
+    func testIntegralDoubleNumbersInManifestAreAccepted() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        var root = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        root["schema_version"] = .double(1)
+        root["contract_version"] = .double(1)
+        root["point_count"] = .double(Double(root["point_count"]?.intValue ?? 0))
+        root["shard_count"] = .double(Double(root["shard_count"]?.intValue ?? 0))
+        var embedder = root["embedder"] ?? .object([:])
+        embedder["dims"] = .double(Double(embedder["dims"]?.intValue ?? 0))
+        root["embedder"] = embedder
+        try root.jsonData(pretty: true, sortedKeys: true).write(to: manifestURL, options: .atomic)
+        XCTAssertNoThrow(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: ""))
+    }
+
     func testIncompleteEmbedderAndPointMismatchesAreRejected() throws {
         let snapshot = try makeSnapshot()
         let manifestURL = snapshot.appendingPathComponent("manifest.json")
-        let original = try JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as! [String: Any]
+        let original = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
 
         var incomplete = original
-        incomplete["status"] = "incomplete"
+        incomplete["status"] = .string("incomplete")
         try writeJSON(incomplete, to: manifestURL)
         XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
             guard case ArchiveError.snapshotIncomplete = $0 else { return XCTFail("unexpected \($0)") }
         }
 
         var mismatch = original
-        var embedder = mismatch["embedder"] as! [String: Any]
-        embedder["model"] = "other/model"
+        var embedder = mismatch["embedder"] ?? .object([:])
+        embedder["model"] = .string("other/model")
         mismatch["embedder"] = embedder
         try writeJSON(mismatch, to: manifestURL)
         XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
@@ -60,7 +74,7 @@ final class MemorySnapshotTests: XCTestCase {
         }
 
         var points = original
-        points["point_count"] = 2
+        points["point_count"] = .int(2)
         try writeJSON(points, to: manifestURL)
         XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
             guard case ArchiveError.snapshotPointMismatch = $0 else { return XCTFail("unexpected \($0)") }
@@ -70,35 +84,35 @@ final class MemorySnapshotTests: XCTestCase {
     func testEmptyCollectionSnapshotIsAccepted() throws {
         let snapshot = root.appendingPathComponent("empty-snapshot", isDirectory: true)
         try FileManager.default.createDirectory(at: snapshot, withIntermediateDirectories: true)
-        let manifest: [String: Any] = [
-            "package": "agent-gateway",
-            "contract_version": 1,
-            "schema": GatewayMemoryContract.snapshotSchema,
-            "schema_version": GatewayMemoryContract.snapshotSchemaVersion,
-            "created_at": "2026-12-21T00:00:00.000Z",
-            "updated_at": "2026-12-21T00:00:00.000Z",
-            "status": "complete",
-            "embedder": [
-                "model": GatewayMemoryContract.defaultEmbedderModel,
-                "tag": GatewayMemoryContract.defaultEmbedderTag,
-                "dims": GatewayMemoryContract.defaultEmbedderDims,
-                "identity": GatewayMemoryContract.defaultEmbedderIdentity,
-                "query_prefix": "",
-                "doc_prefix": "",
-                "max_tokens": GatewayMemoryContract.defaultEmbedderMaxTokens,
-            ],
-            "batch_size": 256,
-            "max_points": NSNull(),
-            "time_budget_seconds": NSNull(),
-            "collections": [],
-            "collection_names": [],
-            "point_count": 0,
-            "payload_count": 0,
-            "expected_point_count": 0,
-            "shard_count": 0,
-            "shards": [],
-            "cursor": [:],
-        ]
+        let manifest: ConfigValue = .object([
+            "package": .string("agent-gateway"),
+            "contract_version": .int(1),
+            "schema": .string(GatewayMemoryContract.snapshotSchema),
+            "schema_version": .int(GatewayMemoryContract.snapshotSchemaVersion),
+            "created_at": .string("2026-12-21T00:00:00.000Z"),
+            "updated_at": .string("2026-12-21T00:00:00.000Z"),
+            "status": .string("complete"),
+            "embedder": .object([
+                "model": .string(GatewayMemoryContract.defaultEmbedderModel),
+                "tag": .string(GatewayMemoryContract.defaultEmbedderTag),
+                "dims": .int(GatewayMemoryContract.defaultEmbedderDims),
+                "identity": .string(GatewayMemoryContract.defaultEmbedderIdentity),
+                "query_prefix": .string(""),
+                "doc_prefix": .string(""),
+                "max_tokens": .int(GatewayMemoryContract.defaultEmbedderMaxTokens),
+            ]),
+            "batch_size": .int(256),
+            "max_points": .null,
+            "time_budget_seconds": .null,
+            "collections": .array([]),
+            "collection_names": .array([]),
+            "point_count": .int(0),
+            "payload_count": .int(0),
+            "expected_point_count": .int(0),
+            "shard_count": .int(0),
+            "shards": .array([]),
+            "cursor": .object([:]),
+        ])
         try writeJSON(manifest, to: snapshot.appendingPathComponent("manifest.json"))
         let parsed = try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")
         XCTAssertEqual(parsed.pointCount, 0)
@@ -139,16 +153,16 @@ final class MemorySnapshotTests: XCTestCase {
     func testArchiveValidationRequiresSnapshotForMemoryScope() throws {
         let staging = root.appendingPathComponent("staging", isDirectory: true)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        let manifest: [String: Any] = [
-            "formatVersion": 1,
-            "appVersion": "test",
-            "createdAt": "2026-12-21T00:00:00Z",
-            "includesSecrets": false,
-            "scope": ["memory"],
-            "files": [],
-            "external": [],
-            "sourcePaths": [:],
-        ]
+        let manifest: ConfigValue = .object([
+            "formatVersion": .int(1),
+            "appVersion": .string("test"),
+            "createdAt": .string("2026-12-21T00:00:00Z"),
+            "includesSecrets": .bool(false),
+            "scope": .array([.string("memory")]),
+            "files": .array([]),
+            "external": .array([]),
+            "sourcePaths": .object([:]),
+        ])
         try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
         let archive = root.appendingPathComponent("archive.zip")
         let zip = ProcessRunner.runSync(
@@ -174,7 +188,7 @@ final class MemorySnapshotTests: XCTestCase {
             encoding: .utf8
         )
         try makeSnapshotFiles(at: snapshot)
-        var files: [[String: Any]] = []
+        var files: [ConfigValue] = []
         let enumerator = FileManager.default.enumerator(at: staging, includingPropertiesForKeys: [.isRegularFileKey])
         while let url = enumerator?.nextObject() as? URL {
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
@@ -183,22 +197,23 @@ final class MemorySnapshotTests: XCTestCase {
             let relative = String(filePath.dropFirst(rootPath.count + 1))
             if relative == "manifest.json" { continue }
             let data = try Data(contentsOf: url)
-            files.append([
-                "path": relative,
-                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                "bytes": data.count,
-            ])
+            files.append(
+                .object([
+                    "path": .string(relative),
+                    "sha256": .string(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()),
+                    "bytes": .int(data.count),
+                ]))
         }
-        let manifest: [String: Any] = [
-            "formatVersion": 1,
-            "appVersion": "test",
-            "createdAt": "2026-12-21T00:00:00Z",
-            "includesSecrets": false,
-            "scope": ["memory"],
-            "files": files,
-            "external": [],
-            "sourcePaths": [:],
-        ]
+        let manifest: ConfigValue = .object([
+            "formatVersion": .int(1),
+            "appVersion": .string("test"),
+            "createdAt": .string("2026-12-21T00:00:00Z"),
+            "includesSecrets": .bool(false),
+            "scope": .array([.string("memory")]),
+            "files": .array(files),
+            "external": .array([]),
+            "sourcePaths": .object([:]),
+        ])
         try writeJSON(manifest, to: staging.appendingPathComponent("manifest.json"))
         let archive = root.appendingPathComponent("valid.zip")
         let zip = ProcessRunner.runSync(
@@ -223,13 +238,12 @@ final class MemorySnapshotTests: XCTestCase {
         try ConfigArchive.rewriteQdrantPath(
             configFile: configFile, gatewayConfigFile: gatewayFile, destination: destination
         )
-        let host = try Yams.load(yaml: String(contentsOf: configFile, encoding: .utf8)) as? [String: Any]
-        let mcp = host?["mcp"] as? [String: Any]
-        XCTAssertEqual(mcp?["qdrantPath"] as? String, destination.path)
+        let hostText = try String(contentsOf: configFile, encoding: .utf8)
+        let host = try ConfigValue.loadYAML(hostText)
+        XCTAssertEqual(host["mcp"]?["qdrantPath"]?.stringValue, destination.path)
         let gatewayData = try Data(contentsOf: gatewayFile)
-        let gateway = try JSONSerialization.jsonObject(with: gatewayData) as? [String: Any]
-        let memory = gateway?["memory"] as? [String: Any]
-        XCTAssertEqual(memory?["qdrantPath"] as? String, destination.path)
+        let gateway = try ConfigValue.loadJSON(gatewayData)
+        XCTAssertEqual(gateway["memory"]?["qdrantPath"]?.stringValue, destination.path)
     }
 
     func testHotPathUsesLegacyNameForDefaultTag() throws {
@@ -262,71 +276,73 @@ final class MemorySnapshotTests: XCTestCase {
         let shard = shards.appendingPathComponent("cold_knowledge_base_000000.jsonl")
         try line.write(to: shard, atomically: true, encoding: .utf8)
         let digest = SHA256.hash(data: Data(line.utf8)).map { String(format: "%02x", $0) }.joined()
-        let manifest: [String: Any] = [
-            "package": "agent-gateway",
-            "contract_version": 1,
-            "schema": GatewayMemoryContract.snapshotSchema,
-            "schema_version": GatewayMemoryContract.snapshotSchemaVersion,
-            "created_at": "2026-12-21T00:00:00.000Z",
-            "updated_at": "2026-12-21T00:00:00.000Z",
-            "status": "complete",
-            "embedder": [
-                "model": GatewayMemoryContract.defaultEmbedderModel,
-                "tag": GatewayMemoryContract.defaultEmbedderTag,
-                "dims": GatewayMemoryContract.defaultEmbedderDims,
-                "identity": GatewayMemoryContract.defaultEmbedderIdentity,
-                "query_prefix": "",
-                "doc_prefix": "",
-                "max_tokens": GatewayMemoryContract.defaultEmbedderMaxTokens,
-            ],
-            "batch_size": 256,
-            "max_points": NSNull(),
-            "time_budget_seconds": NSNull(),
-            "collections": [
-                [
-                    "store": "cold",
-                    "name": "knowledge_base",
-                    "point_count": 1,
-                    "payload_count": 1,
-                    "expected_point_count": 1,
-                    "vector_config": [
-                        "kind": "dense", "size": GatewayMemoryContract.defaultEmbedderDims, "distance": "Cosine",
-                    ],
-                    "sparse_vectors": [],
-                    "status": "complete",
-                    "cursor": NSNull(),
-                    "shards": [
-                        [
-                            "file": "shards/cold_knowledge_base_000000.jsonl",
-                            "point_count": 1,
-                            "payload_count": 1,
-                            "sha256": digest,
-                        ]
-                    ],
-                ]
-            ],
-            "collection_names": ["cold:knowledge_base"],
-            "point_count": 1,
-            "payload_count": 1,
-            "expected_point_count": 1,
-            "shard_count": 1,
-            "shards": [
-                [
-                    "store": "cold",
-                    "collection": "knowledge_base",
-                    "file": "shards/cold_knowledge_base_000000.jsonl",
-                    "point_count": 1,
-                    "payload_count": 1,
-                    "sha256": digest,
-                ]
-            ],
-            "cursor": ["cold:knowledge_base": NSNull()],
-        ]
+        let manifest: ConfigValue = .object([
+            "package": .string("agent-gateway"),
+            "contract_version": .int(1),
+            "schema": .string(GatewayMemoryContract.snapshotSchema),
+            "schema_version": .int(GatewayMemoryContract.snapshotSchemaVersion),
+            "created_at": .string("2026-12-21T00:00:00.000Z"),
+            "updated_at": .string("2026-12-21T00:00:00.000Z"),
+            "status": .string("complete"),
+            "embedder": .object([
+                "model": .string(GatewayMemoryContract.defaultEmbedderModel),
+                "tag": .string(GatewayMemoryContract.defaultEmbedderTag),
+                "dims": .int(GatewayMemoryContract.defaultEmbedderDims),
+                "identity": .string(GatewayMemoryContract.defaultEmbedderIdentity),
+                "query_prefix": .string(""),
+                "doc_prefix": .string(""),
+                "max_tokens": .int(GatewayMemoryContract.defaultEmbedderMaxTokens),
+            ]),
+            "batch_size": .int(256),
+            "max_points": .null,
+            "time_budget_seconds": .null,
+            "collections": .array([
+                .object([
+                    "store": .string("cold"),
+                    "name": .string("knowledge_base"),
+                    "point_count": .int(1),
+                    "payload_count": .int(1),
+                    "expected_point_count": .int(1),
+                    "vector_config": .object([
+                        "kind": .string("dense"),
+                        "size": .int(GatewayMemoryContract.defaultEmbedderDims),
+                        "distance": .string("Cosine"),
+                    ]),
+                    "sparse_vectors": .array([]),
+                    "status": .string("complete"),
+                    "cursor": .null,
+                    "shards": .array([
+                        .object([
+                            "file": .string("shards/cold_knowledge_base_000000.jsonl"),
+                            "point_count": .int(1),
+                            "payload_count": .int(1),
+                            "sha256": .string(digest),
+                        ])
+                    ]),
+                ])
+            ]),
+            "collection_names": .array([.string("cold:knowledge_base")]),
+            "point_count": .int(1),
+            "payload_count": .int(1),
+            "expected_point_count": .int(1),
+            "shard_count": .int(1),
+            "shards": .array([
+                .object([
+                    "store": .string("cold"),
+                    "collection": .string("knowledge_base"),
+                    "file": .string("shards/cold_knowledge_base_000000.jsonl"),
+                    "point_count": .int(1),
+                    "payload_count": .int(1),
+                    "sha256": .string(digest),
+                ])
+            ]),
+            "cursor": .object(["cold:knowledge_base": .null]),
+        ])
         try writeJSON(manifest, to: snapshot.appendingPathComponent("manifest.json"))
     }
 
-    private func writeJSON(_ object: [String: Any], to url: URL) throws {
-        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    private func writeJSON(_ object: ConfigValue, to url: URL) throws {
+        let data = try object.jsonData(pretty: false, sortedKeys: true)
         try data.write(to: url, options: .atomic)
     }
 }

@@ -416,7 +416,7 @@ extension ClipboardPanelController: PanelProtocol {
         window
     }
 
-    func showPanel(context _: [String: Any]?) {
+    func showPanel(context _: PanelShowContext?) {
         show()
     }
 

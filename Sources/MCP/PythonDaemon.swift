@@ -470,12 +470,12 @@ final class PythonDaemon: @unchecked Sendable {
 /// places easily drift -- one widens, one tightens -- producing a state like "reused an existing
 /// process but keeps judging it not ready" that only reproduces through a single entry point.
 private func isHealthyBody(_ data: Data, service: String?) -> Bool {
-    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-        (json[ProtocolConventions.Health.statusField] as? String)
+    guard let json = try? ConfigValue.loadJSON(data),
+        json[ProtocolConventions.Health.statusField]?.stringValue
             == ProtocolConventions.Health.statusOK
     else {
         return false
     }
     return service == nil
-        || (json[ProtocolConventions.Health.serviceField] as? String) == service
+        || json[ProtocolConventions.Health.serviceField]?.stringValue == service
 }

@@ -1,5 +1,4 @@
 import Foundation
-import Yams
 
 /// Constrained option sets for settings fields that must match known names.
 enum SettingsOptions {
@@ -21,11 +20,11 @@ enum SettingsOptions {
     static func qualityProfileNames(in file: URL) -> [String] {
         var names = ["default"]
         guard let text = try? String(contentsOf: file, encoding: .utf8),
-            let root = try? Yams.load(yaml: text) as? [String: Any],
-            let quality = root["quality"] as? [String: Any],
-            let profiles = quality["profiles"] as? [String: Any]
+            let root = try? ConfigValue.loadJSONOrYAML(text),
+            let profiles = root["quality"]?["profiles"],
+            case .object(let map) = profiles
         else { return names }
-        let extras = profiles.keys.filter { !$0.isEmpty && $0 != "default" }.sorted()
+        let extras = map.keys.filter { !$0.isEmpty && $0 != "default" }.sorted()
         names.append(contentsOf: extras)
         return names
     }

@@ -50,7 +50,7 @@ final class RSSQualityTests: XCTestCase {
                 id: "0", text: "body", title: "title", source: "feed"
             )
         ]
-        let body = MCPClient.qualityBatchBody(
+        let request = MCPClient.qualityBatchBody(
             items: items,
             profile: "default",
             maxChars: 9000,
@@ -58,15 +58,19 @@ final class RSSQualityTests: XCTestCase {
             timeout: 90,
             filterTypes: ["过浅", "广告"]
         )
-        XCTAssertEqual(body["profile"] as? String, "default")
-        XCTAssertEqual(body["max_chars"] as? Int, 9000)
-        XCTAssertEqual(body["reason_language"] as? String, "zh")
-        XCTAssertEqual(body["timeout"] as? TimeInterval, 90)
-        XCTAssertEqual(body["filter_types"] as? [String], ["过浅", "广告"])
-        let encodedItems = body["items"] as? [[String: Any]]
-        XCTAssertEqual(encodedItems?.first?["id"] as? String, "0")
-        XCTAssertEqual(encodedItems?.first?["text"] as? String, "body")
-        XCTAssertEqual(encodedItems?.first?["truncated"] as? Bool, false)
+        let body = try! ConfigValue.fromEncodable(request)
+        XCTAssertEqual(body["profile"]?.stringValue, "default")
+        XCTAssertEqual(body["max_chars"]?.intValue, 9000)
+        XCTAssertEqual(body["reason_language"]?.stringValue, "zh")
+        XCTAssertEqual(body["timeout"], .double(90))
+        XCTAssertEqual(
+            body["filter_types"]?.arrayValue?.compactMap { $0.stringValue },
+            ["过浅", "广告"]
+        )
+        let encodedItems = body["items"]?.arrayValue
+        XCTAssertEqual(encodedItems?.first?["id"]?.stringValue, "0")
+        XCTAssertEqual(encodedItems?.first?["text"]?.stringValue, "body")
+        XCTAssertEqual(encodedItems?.first?["truncated"]?.boolValue, false)
     }
 
     func testQualityResponseDecodesPartialFailures() throws {

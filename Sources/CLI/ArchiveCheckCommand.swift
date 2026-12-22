@@ -280,23 +280,21 @@ struct ArchiveCheckCommand: ParsableCommand {
         )
 
         let plan = try ConfigArchive.validate(archive: archive, configDir: targetRoot)
-        let stagedGateway =
-            try JSONSerialization.jsonObject(
-                with: Data(
-                    contentsOf: plan.stagingDir.appendingPathComponent(
-                        GatewayConfigWriter.archivePath,
-                    )
-                ),
-            ) as? [String: Any]
-        let stagedLLM = stagedGateway?["llm"] as? [String: Any]
-        try require(stagedLLM?["apiKey"] as? String == "", "gateway apiKey was not stripped")
+        let stagedGatewayData = try Data(
+            contentsOf: plan.stagingDir.appendingPathComponent(
+                GatewayConfigWriter.archivePath,
+            )
+        )
+        let stagedGateway = try? ConfigValue.loadJSON(stagedGatewayData)
+        let stagedLLM = stagedGateway?["llm"]
+        try require(stagedLLM?["apiKey"]?.stringValue == "", "gateway apiKey was not stripped")
         let stagedConfigText = try String(
             contentsOf: plan.stagingDir.appendingPathComponent("config/config.yaml"),
             encoding: .utf8,
         )
-        let stagedConfig = (try? Yams.load(yaml: stagedConfigText)) as? [String: Any]
-        let stagedAI = stagedConfig?["ai"] as? [String: Any]
-        try require(stagedAI?["apiKey"] as? String == "", "config apiKey was not stripped")
+        let stagedConfig = try? ConfigValue.loadYAML(stagedConfigText)
+        let stagedAI = stagedConfig?["ai"]
+        try require(stagedAI?["apiKey"]?.stringValue == "", "config apiKey was not stripped")
         let targetNotes = targetRoot.appendingPathComponent("notes")
         try ConfigArchive.rewriteConfigPaths(
             configFile: plan.stagingDir.appendingPathComponent("config/config.yaml"),
@@ -368,14 +366,17 @@ struct ArchiveCheckCommand: ParsableCommand {
         )
         try require(extract.ok, "cannot unpack the archive")
         let forgedManifest = forgedRoot.appendingPathComponent("manifest.json")
-        var object =
-            (try JSONSerialization.jsonObject(with: Data(contentsOf: forgedManifest)))
-            as? [String: Any] ?? [:]
-        var external = object["external"] as? [[String: Any]] ?? []
+        let forgedData = try Data(contentsOf: forgedManifest)
+        guard var object = try? ConfigValue.loadJSON(forgedData),
+            object.objectValue != nil
+        else {
+            throw ValidationError("cannot parse manifest")
+        }
+        var external = object["external"]?.arrayValue ?? []
         try require(!external.isEmpty, "archive has no external entry")
-        external[0]["archivePath"] = "../escape"
-        object["external"] = external
-        try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        external[0]["archivePath"] = .string("../escape")
+        object["external"] = .array(external)
+        try object.jsonData(pretty: false, sortedKeys: true)
             .write(to: forgedManifest, options: .atomic)
         let forgedArchive = base.appendingPathComponent("forged.zip")
         let forgedZip = ProcessRunner.runSync(

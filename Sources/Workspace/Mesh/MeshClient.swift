@@ -90,86 +90,177 @@ struct MeshClient: MeshClientProtocol, Sendable {
     }
 
     func register(_ card: MeshCard) async throws -> MeshCard {
-        let body: [String: Any] = [
-            "id": card.id,
-            "name": card.name,
-            "kind": card.kind,
-            "transport": card.transport,
-            "endpoint": card.endpoint,
-            "capabilities": card.capabilities,
-            "start_command": card.startCommand as Any,
-            "startable": card.startable,
-        ].compactMapValues { $0 }
-        let json = try await post(GatewayMeshContract.registerPath, body: body)
-        guard let stored = json["card"] as? [String: Any],
-            let data = try? JSONSerialization.data(withJSONObject: stored)
-        else { throw MeshError(code: "invalid_response", message: "missing card") }
-        return try JSONDecoder().decode(MeshCard.self, from: data)
+        let body = MeshRegisterRequest(
+            id: card.id,
+            name: card.name,
+            kind: card.kind,
+            transport: card.transport,
+            endpoint: card.endpoint,
+            capabilities: card.capabilities,
+            startCommand: card.startCommand,
+            startable: card.startable
+        )
+        let data = try await postData(GatewayMeshContract.registerPath, body: body)
+        guard let root = try? ConfigValue.loadJSON(data),
+            let cardValue = root["card"],
+            cardValue.objectValue != nil,
+            let cardData = try? cardValue.jsonData(pretty: false, sortedKeys: false)
+        else {
+            throw MeshError(code: "invalid_response", message: "missing card")
+        }
+        return try JSONDecoder().decode(MeshCard.self, from: cardData)
     }
 
     func touch(serviceID: String, status: String? = nil) async throws {
-        var body: [String: Any] = ["service_id": serviceID]
-        if let status { body["status"] = status }
-        _ = try await post(GatewayMeshContract.heartbeatPath, body: body)
+        let body = MeshHeartbeatRequest(serviceID: serviceID, status: status)
+        _ = try await postData(GatewayMeshContract.heartbeatPath, body: body)
     }
 
     func deregister(serviceID: String) async throws {
-        _ = try await post(GatewayMeshContract.deregisterPath, body: ["service_id": serviceID])
+        let body = MeshDeregisterRequest(serviceID: serviceID)
+        _ = try await postData(GatewayMeshContract.deregisterPath, body: body)
     }
 
     func list() async throws -> [MeshCard] {
-        let json = try await get(GatewayMeshContract.servicesPath)
-        let items = json["services"] as? [[String: Any]] ?? []
-        let data = try JSONSerialization.data(withJSONObject: items)
-        return try JSONDecoder().decode([MeshCard].self, from: data)
+        let request = URLRequest(
+            url: baseURL.appendingPathComponent(GatewayMeshContract.servicesPath)
+        )
+        let data = try await send(request)
+        guard let root = try? ConfigValue.loadJSON(data),
+            let array = root["services"]?.arrayValue,
+            array.allSatisfy({ $0.objectValue != nil }),
+            let payload = try? ConfigValue.array(array).jsonData(
+                pretty: false, sortedKeys: false
+            )
+        else { return [] }
+        return try JSONDecoder().decode([MeshCard].self, from: payload)
     }
 
     func send(
         sender: String, recipient: String, kind: String, text: String,
         replyTo: String? = nil,
     ) async throws -> String {
-        var message: [String: Any] = [
-            "sender": sender,
-            "recipient": recipient,
-            "kind": kind,
-            "payload": ["text": text],
-        ]
-        if let replyTo, !replyTo.isEmpty {
-            message["reply_to"] = replyTo
-        }
-        let json = try await post(GatewayMeshContract.sendPath, body: ["message": message])
-        return json["message_id"] as? String ?? ""
+        let message = MeshMessageBody(
+            sender: sender,
+            recipient: recipient,
+            kind: kind,
+            payload: MeshSendPayload(text: text),
+            replyTo: (replyTo?.isEmpty ?? true) ? nil : replyTo
+        )
+        let data = try await postData(
+            GatewayMeshContract.sendPath, body: MeshSendRequest(message: message)
+        )
+        guard let root = try? ConfigValue.loadJSON(data) else { return "" }
+        return root["message_id"]?.stringValue ?? ""
     }
 
-    private func post(_ path: String, body: [String: Any]) async throws -> [String: Any] {
+    private func postData<Body: Encodable>(_ path: String, body: Body) async throws -> Data {
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpBody = try JSONEncoder().encode(body)
         return try await send(request)
     }
 
-    private func get(_ path: String) async throws -> [String: Any] {
-        try await send(URLRequest(url: baseURL.appendingPathComponent(path)))
-    }
-
-    private func send(_ request: URLRequest) async throws -> [String: Any] {
+    private func send(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
-        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         guard let http = response as? HTTPURLResponse else {
             throw MeshError(code: "no_response", message: "missing HTTP response")
         }
-        guard http.statusCode < 400,
-            json[ProtocolConventions.Envelope.ok] as? Bool != false
-        else {
-            let code =
-                json[ProtocolConventions.Envelope.errorCode] as? String
-                ?? "http_\(http.statusCode)"
-            throw MeshError(
-                code: code,
-                message: json[ProtocolConventions.Envelope.detail] as? String ?? "",
-            )
+        let envelope = try? JSONDecoder().decode(MeshErrorEnvelope.self, from: data)
+        guard http.statusCode < 400, envelope?.ok != false else {
+            let code = envelope?.errorCode ?? "http_\(http.statusCode)"
+            throw MeshError(code: code, message: envelope?.detail ?? "")
         }
-        return json
+        return data
     }
+}
+
+struct MeshErrorEnvelope: Decodable, Equatable {
+    let ok: Bool?
+    let errorCode: String?
+    let detail: String?
+
+    enum CodingKeys: String, CodingKey {
+        case ok, detail
+        case errorCode = "error_code"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = try? c.decodeIfPresent(Bool.self, forKey: .ok)
+        errorCode = try? c.decodeIfPresent(String.self, forKey: .errorCode)
+        detail = try? c.decodeIfPresent(String.self, forKey: .detail)
+    }
+}
+
+private struct MeshRegisterRequest: Encodable {
+    let id: String
+    let name: String
+    let kind: String
+    let transport: String
+    let endpoint: String
+    let capabilities: [String]
+    let startCommand: String?
+    let startable: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, transport, endpoint, capabilities, startable
+        case startCommand = "start_command"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(transport, forKey: .transport)
+        try c.encode(endpoint, forKey: .endpoint)
+        try c.encode(capabilities, forKey: .capabilities)
+        if let startCommand {
+            try c.encode(startCommand, forKey: .startCommand)
+        } else {
+            try c.encodeNil(forKey: .startCommand)
+        }
+        try c.encode(startable, forKey: .startable)
+    }
+}
+
+private struct MeshHeartbeatRequest: Encodable {
+    let serviceID: String
+    let status: String?
+
+    enum CodingKeys: String, CodingKey {
+        case status
+        case serviceID = "service_id"
+    }
+}
+
+private struct MeshDeregisterRequest: Encodable {
+    let serviceID: String
+
+    enum CodingKeys: String, CodingKey {
+        case serviceID = "service_id"
+    }
+}
+
+private struct MeshSendPayload: Encodable {
+    let text: String
+}
+
+private struct MeshMessageBody: Encodable {
+    let sender: String
+    let recipient: String
+    let kind: String
+    let payload: MeshSendPayload
+    let replyTo: String?
+
+    enum CodingKeys: String, CodingKey {
+        case sender, recipient, kind, payload
+        case replyTo = "reply_to"
+    }
+}
+
+private struct MeshSendRequest: Encodable {
+    let message: MeshMessageBody
 }

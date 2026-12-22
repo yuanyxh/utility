@@ -25,22 +25,23 @@ struct ConfigCommand: ParsableCommand {
         guard let text = try? String(contentsOf: file, encoding: .utf8) else {
             throw ValidationError("no config at \(file.path)")
         }
-        guard let original = (try? Yams.load(yaml: text)) as? [String: Any] else {
+        guard let original = try? ConfigValue.loadYAML(text),
+            case .object = original
+        else {
             throw ValidationError("config.yaml is not a mapping")
         }
         guard
             let templateURL = Bundle.module.url(
                 forResource: "default-config", withExtension: "yaml"
             ), let templateText = try? String(contentsOf: templateURL, encoding: .utf8),
-            let template = (try? Yams.load(yaml: templateText)) as? [String: Any]
+            let template = try? ConfigValue.loadYAML(templateText),
+            case .object = template
         else {
             throw ValidationError("bundled default-config.yaml is missing")
         }
 
         let merged = ConfigManager.mergedWithTemplate(original, template)
-        let yaml = ConfigManager.decimalized(
-            try Yams.dump(object: merged.value, allowUnicode: true, sortKeys: true)
-        )
+        let yaml = ConfigManager.decimalized(try merged.value.yamlString(sortedKeys: true))
         _ = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
 
         for name in merged.added.sorted() { print("added \(name)") }

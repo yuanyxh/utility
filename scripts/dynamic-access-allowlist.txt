@@ -1,0 +1,4 @@
+# Per-file limits for dynamic dictionary access. Only shrink.
+# Allowed boundaries: Yams.load mapping extraction and system proxy settings.
+Sources/Core/ConfigValue.swift=1
+Sources/Core/URLSessionManager.swift=1

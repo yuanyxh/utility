@@ -110,28 +110,26 @@ struct SettingsCheckCommand: ParsableCommand {
     private func runRoundtrip() throws {
         try Self.assertIsolatedHome()
         let file = AppPaths.configFile
-        var root = try unwrapMap(
-            Yams.load(yaml: try String(contentsOf: file, encoding: .utf8))
-        )
-        var search = root["search"] as? [String: Any] ?? [:]
-        var runtime = search["runtime"] as? [String: Any] ?? [:]
-        runtime["legacyExtra"] = "keep"
+        var root = try ConfigValue.loadYAML(try String(contentsOf: file, encoding: .utf8))
+        var search = root["search"] ?? .object([:])
+        var runtime = search["runtime"] ?? .object([:])
+        runtime["legacyExtra"] = .string("keep")
         search["runtime"] = runtime
         root["search"] = search
-        var rss = root["rss"] as? [String: Any] ?? [:]
-        var daily = rss["daily"] as? [String: Any] ?? [:]
-        var quality = daily["quality"] as? [String: Any] ?? [:]
-        quality["mode"] = "replace"
-        quality["legacyExtra"] = "keep"
+        var rss = root["rss"] ?? .object([:])
+        var daily = rss["daily"] ?? .object([:])
+        var quality = daily["quality"] ?? .object([:])
+        quality["mode"] = .string("replace")
+        quality["legacyExtra"] = .string("keep")
         daily["quality"] = quality
         rss["daily"] = daily
         root["rss"] = rss
-        var mcp = root["mcp"] as? [String: Any] ?? [:]
-        mcp["synonyms"] = ["old": "gone"]
+        var mcp = root["mcp"] ?? .object([:])
+        mcp["synonyms"] = .object(["old": .string("gone")])
         root["mcp"] = mcp
-        root["settingsCheckUnknown"] = ["keep": true]
+        root["settingsCheckUnknown"] = .object(["keep": .bool(true)])
         let original = ConfigManager.decimalized(
-            try Yams.dump(object: root, allowUnicode: true, sortKeys: true)
+            try root.yamlString(sortedKeys: true)
         )
         try original.write(to: file, atomically: true, encoding: .utf8)
         try ConfigManager.shared.load()
@@ -151,7 +149,7 @@ struct SettingsCheckCommand: ParsableCommand {
         }
 
         let savedText = try String(contentsOf: file, encoding: .utf8)
-        let savedRoot = try unwrapMap(Yams.load(yaml: savedText))
+        let savedRoot = try ConfigValue.loadYAML(savedText)
         let backup = file.appendingPathExtension("bak")
         guard FileManager.default.fileExists(atPath: backup.path),
             try String(contentsOf: backup, encoding: .utf8) == original
@@ -159,20 +157,12 @@ struct SettingsCheckCommand: ParsableCommand {
             throw ValidationError("backup file missing or does not match previous config")
         }
         guard
-            let savedUnknown = savedRoot["settingsCheckUnknown"] as? [String: Any],
-            savedUnknown["keep"] as? Bool == true,
-            let savedSearch = savedRoot["search"] as? [String: Any],
-            let savedRuntime = savedSearch["runtime"] as? [String: Any],
-            savedRuntime["legacyExtra"] as? String == "keep",
-            let savedRss = savedRoot["rss"] as? [String: Any],
-            let savedDaily = savedRss["daily"] as? [String: Any],
-            let savedQuality = savedDaily["quality"] as? [String: Any],
-            savedQuality["mode"] as? String == "replace",
-            savedQuality["legacyExtra"] as? String == "keep",
-            let savedMcp = savedRoot["mcp"] as? [String: Any],
-            let savedSynonyms = savedMcp["synonyms"] as? [String: Any],
-            savedSynonyms["old"] == nil,
-            savedSynonyms["部署"] as? String == "deploy"
+            savedRoot["settingsCheckUnknown"]?["keep"] == .bool(true),
+            savedRoot["search"]?["runtime"]?["legacyExtra"] == .string("keep"),
+            savedRoot["rss"]?["daily"]?["quality"]?["mode"] == .string("replace"),
+            savedRoot["rss"]?["daily"]?["quality"]?["legacyExtra"] == .string("keep"),
+            savedRoot["mcp"]?["synonyms"]?["old"] == nil,
+            savedRoot["mcp"]?["synonyms"]?["部署"] == .string("deploy")
         else {
             throw ValidationError("unknown keys were not preserved or map deletion was lost")
         }
@@ -191,23 +181,16 @@ struct SettingsCheckCommand: ParsableCommand {
 
         let gatewayFile = GatewayConfigWriter.fileURL
         let gatewayText = try String(contentsOf: gatewayFile, encoding: .utf8)
-        let gateway = try unwrapMap(Yams.load(yaml: gatewayText))
-        guard let search = gateway["search"] as? [String: Any],
-            let runtime = search["runtime"] as? [String: Any],
-            (runtime["timeoutSeconds"] as? Double) == 9.5,
-            (runtime["parallel"] as? Bool) == true,
-            (runtime["concurrency"] as? Int) == 2
+        let gateway = try ConfigValue.loadJSONOrYAML(gatewayText)
+        guard gateway["search"]?["runtime"]?["timeoutSeconds"] == .double(9.5),
+            gateway["search"]?["runtime"]?["parallel"] == .bool(true),
+            gateway["search"]?["runtime"]?["concurrency"] == .int(2)
         else {
             throw ValidationError("search settings missing in \(GatewayConfigWriter.fileName)")
         }
-        guard let llm = gateway["llm"] as? [String: Any],
-            (llm["model"] as? String) == "test-model",
-            let server = gateway["server"] as? [String: Any],
-            let proxy = server["proxy"] as? [String: Any],
-            (proxy["enabled"] as? Bool) == true,
-            let memory = gateway["memory"] as? [String: Any],
-            let neuron = memory["neuron"] as? [String: Any],
-            (neuron["maxDepth"] as? Int) == 4
+        guard gateway["llm"]?["model"] == .string("test-model"),
+            gateway["server"]?["proxy"]?["enabled"] == .bool(true),
+            gateway["memory"]?["neuron"]?["maxDepth"] == .int(4)
         else {
             throw ValidationError("mutated values missing in \(GatewayConfigWriter.fileName)")
         }
@@ -404,20 +387,21 @@ enum SettingsCheckSample {
         SettingsModel.clean(&model.config)
     }
 
-    static func hasPath(_ path: String, in root: Any) -> Bool {
+    static func hasPath(_ path: String, in root: ConfigValue) -> Bool {
         containsPath(path.split(separator: ".").map(String.init), in: root)
     }
 
-    private static func containsPath(_ parts: [String], in value: Any) -> Bool {
+    private static func containsPath(_ parts: [String], in value: ConfigValue) -> Bool {
         guard let first = parts.first else { return true }
-        if let map = value as? [String: Any] {
+        switch value {
+        case .object(let map):
             guard let next = map[first] else { return false }
             return containsPath(Array(parts.dropFirst()), in: next)
-        }
-        if let list = value as? [Any] {
+        case .array(let list):
             return !list.isEmpty && list.allSatisfy { containsPath(parts, in: $0) }
+        default:
+            return false
         }
-        return false
     }
 
     static func verify(_ config: AppConfig, expected: Expected) throws {
@@ -449,11 +433,4 @@ enum SettingsCheckSample {
             throw ValidationError("persisted values do not match settings edits")
         }
     }
-}
-
-private func unwrapMap(_ value: Any?) throws -> [String: Any] {
-    guard let map = value as? [String: Any] else {
-        throw ValidationError("expected a YAML mapping")
-    }
-    return map
 }

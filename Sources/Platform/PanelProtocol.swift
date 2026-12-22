@@ -1,8 +1,12 @@
 import Cocoa
 
+struct PanelShowContext: Equatable {
+    var text: String?
+}
+
 struct PanelShowRequest {
     let panel: PanelProtocol
-    var context: [String: Any]?
+    var context: PanelShowContext?
 }
 
 protocol PanelProtocol: AnyObject {
@@ -13,7 +17,7 @@ protocol PanelProtocol: AnyObject {
     /// App to focus after paste or close; nil means utility keeps focus.
     var restoreTargetApplication: NSRunningApplication? { get }
 
-    func showPanel(context: [String: Any]?)
+    func showPanel(context: PanelShowContext?)
     func closePanel()
     func handleKeyEvent(_ event: NSEvent) -> Bool
 }

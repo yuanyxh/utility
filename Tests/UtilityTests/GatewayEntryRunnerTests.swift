@@ -6,7 +6,7 @@ final class GatewayEntryRunnerTests: XCTestCase {
     func testParsesLastJSONObjectFromEitherStream() {
         let stdout = "log line\n{\"ok\":true,\"point_count\":3}\n"
         let payload = GatewayEntryRunner.parsePayload(stdout: stdout, stderr: "")
-        XCTAssertEqual(payload?["point_count"] as? Int, 3)
+        XCTAssertEqual(payload?["point_count"]?.intValue, 3)
 
         let stderr = "noise\n{\"ok\":false,\"error_code\":\"snapshot_locked\",\"detail\":\"locked\"}\n"
         let failed = GatewayEntryRunner.parsePayload(stdout: "no json", stderr: stderr)

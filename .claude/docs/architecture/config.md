@@ -25,3 +25,9 @@
 - 提示词模板页 `SettingsPromptsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 启动时由 `LegacyPromptMigration` 迁移并移除
 - 文案只在 `Sources/Resources/<lang>.json` 的 `settings.*` 命名空间，改后 `python3 scripts/gen-l10n.py`
 - 隔离验证：`utility settings-check --coverage --roundtrip --render <dir>` 配合 `scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）；`--roundtrip` 会校验当前 HOME 与系统账户 HOME 不同，否则拒绝执行；`--render` 离屏渲染各分类 PNG
+
+## 类型边界（ConfigValue）
+
+- `GatewayConfigWriter`、`ConfigManager` 与跨语言 JSON/YAML 解析统一走 `ConfigValue`（`Sources/Core/ConfigValue.swift`）：`null/bool/int/double/string/array/object` 值树提供 `loadYAML`、`yamlString(sortedKeys:)`、`jsonData(pretty:sortedKeys:)`、`fromEncodable`、`merging(_:dynamicMapPaths:path:)` 与 `leafPaths(prefix:)`；未知键保留与 `mcp.synonyms`/`mcp.toolDefaults` 整块替换语义由 `merging` 实现
+- `ConfigManager.mergeUnknownKeys(_ updated: ConfigValue, original: ConfigValue, path:)` 与 `mergedWithTemplate(_ original: ConfigValue, _ template: ConfigValue, path:)` 取代 `[String: Any]` 字典合并；`SettingsCatalog.bundledTemplate()` 返回 `ConfigValue?`
+- 生产源码与测试同口径禁止 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`；门禁 `python3 scripts/check-dynamic-access.py` 扫描 `Sources/**/*.swift` 与 `Tests/**/*.swift`，白名单 `scripts/dynamic-access-allowlist.txt` 只减不增（生成契约文件豁免），已接入 `scripts/run-tests.sh`

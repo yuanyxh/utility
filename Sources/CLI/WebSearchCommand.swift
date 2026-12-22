@@ -123,13 +123,21 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
                 return
             }
             let payload = Self.decode(value)
-            let results = payload["results"] as? [[String: String]] ?? []
+            let results =
+                payload?["results"]?.arrayValue?.compactMap { item -> [String: String]? in
+                    guard let fields = item.objectValue else { return nil }
+                    var row: [String: String] = [:]
+                    for (key, value) in fields {
+                        if let text = value.stringValue { row[key] = text }
+                    }
+                    return row
+                } ?? []
             if !results.isEmpty {
                 self.finish(status: "ok", results: results, error: nil)
-            } else if payload["captcha"] as? Bool == true {
+            } else if payload?["captcha"]?.boolValue == true {
                 self.finish(status: "captcha", results: [], error: nil)
             } else if elapsed >= self.timeout {
-                let status = payload["enablejs"] as? Bool == true ? "enablejs" : "empty"
+                let status = payload?["enablejs"]?.boolValue == true ? "enablejs" : "empty"
                 self.finish(status: status, results: [], error: nil)
             } else {
                 self.schedulePoll(generation, delay: 0.5)
@@ -158,25 +166,28 @@ private final class GoogleSearchProbe: NSObject, WKNavigationDelegate {
     private func finish(status: String, results: [[String: String]], error: String?) {
         guard !finished else { return }
         finished = true
-        var payload: [String: Any] = [
-            "ok": status == "ok",
-            "engine": "google",
-            "status": status,
-            "query": query,
-            "results": results,
-            "elapsed_ms": Int(Date().timeIntervalSince(startedAt) * 1000),
-            "final_url": webView.url?.absoluteString ?? "",
+        var payload: [String: ConfigValue] = [
+            "ok": .bool(status == "ok"),
+            "engine": .string("google"),
+            "status": .string(status),
+            "query": .string(query),
+            "results": .array(
+                results.map { row in .object(row.mapValues { .string($0) }) }
+            ),
+            "elapsed_ms": .int(Int(Date().timeIntervalSince(startedAt) * 1000)),
+            "final_url": .string(webView.url?.absoluteString ?? ""),
         ]
-        if let error { payload["error"] = error }
-        let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        if let error { payload["error"] = .string(error) }
+        let data = try? ConfigValue.object(payload).jsonData(pretty: false, sortedKeys: true)
         let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         completion(text, status == "ok")
     }
 
-    private static func decode(_ value: Any?) -> [String: Any] {
+    private static func decode(_ value: Any?) -> ConfigValue? {
         guard let text = value as? String, let data = text.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return [:] }
+            let object = try? ConfigValue.loadJSON(data),
+            object.objectValue != nil
+        else { return nil }
         return object
     }
 

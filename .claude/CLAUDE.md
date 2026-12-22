@@ -74,6 +74,10 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 新增或修改配置键必须在同一次改动中同步：`default-config.yaml` → `ConfigTypes` 模型与解码 → `SettingsCatalog` + `Sources/App/Settings/` 表单与 i18n → `README.md`/`README.zh.md` 配置表 → `AGENTS.md`、`.claude/CLAUDE.md`、`.claude/docs/architecture/config.md` 契约；漏同步会触发 `SettingsModelTests` 与 `settings-check --coverage` 失败，详见 `.claude/rules/config-settings-sync.md`
 - 验证配置改动必须跑 `bash scripts/run-tests.sh` 与 `bash scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）
 
+### 类型化边界
+- 跨语言 JSON/YAML 未知键树与配置读写统一走 `ConfigValue`（`Sources/Core/ConfigValue.swift`），快照/归档/网络/SSE/CLI payload 使用 `Codable` DTO 或 `ConfigValue`；生产与测试同口径禁止新增 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`
+- 动态访问门禁 `python3 scripts/check-dynamic-access.py` 扫描 `Sources/**/*.swift` 与 `Tests/**/*.swift`，白名单 `scripts/dynamic-access-allowlist.txt` 只减不增（生成契约文件豁免），已接入 `scripts/run-tests.sh`；细节见 `.claude/docs/architecture/config.md`
+
 ### 符号提取（Scanner）
 - 旧的 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，**禁止重新引入**；项目索引只有 `graph.sqlite`，见 `project-graph.md`
 

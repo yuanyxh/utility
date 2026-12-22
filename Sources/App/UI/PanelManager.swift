@@ -23,7 +23,7 @@ public final class PanelManager {
 
     // MARK: - Request handlers
 
-    private func onRequestShow(_ panel: PanelProtocol, context: [String: Any]?) {
+    private func onRequestShow(_ panel: PanelProtocol, context: PanelShowContext?) {
         lock.lock()
         stack.removeAll { $0.panelID == panel.panelID }
         stack.append(panel)

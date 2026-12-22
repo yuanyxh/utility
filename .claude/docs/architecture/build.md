@@ -24,6 +24,7 @@ python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py          # 加 --python-root ../agent-gateway/src/agent_gateway 连 Python 侧一起查
 python3 scripts/check-examples-parity.py
 python3 scripts/check-architecture.py
+python3 scripts/check-dynamic-access.py        # Sources/Tests 动态访问白名单只减不增
 python3 scripts/check-contracts.py
 python3 scripts/gen-contracts.py --check
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
@@ -44,6 +45,7 @@ bash scripts/e2e-settings.sh                    # 临时 HOME 跑真实二进制
 - `scripts/` 根只放可执行入口（`check-*.py`、`gen-l10n.py`、`package-utility.sh`、`run-tests.sh`、`e2e-isolated.sh`），这些路径被文档与 `run-tests.sh` 引用，**不得移动**
 - `e2e-isolated.sh`：`HOME`/`CFFIXED_USER_HOME` 指向临时目录，软链 gateway `.venv`，真实跑 `utility -a`；断言首建、watcher 增量、`project_lookup`/`project_impact`。`KEEP_TEMP=1` 保留现场，`GATEWAY_REPO`/`PYTHON` 可覆盖路径，失败自动保留并打印日志尾部
 - `e2e-settings.sh`：临时 `HOME` + `CFFIXED_USER_HOME` 跑真实二进制的 `settings-check --coverage --roundtrip --render`，断言默认配置键全覆盖、保存/备份/重载往返、嵌套未知键保留与可编辑映射删除生效、`agent-gateway.yaml` 同步、非法值拒绝写入、14 个分类离屏渲染 PNG 非空，并用 SHA-256 比对生产配置未变（`RENDER=0` 可跳过渲染）
+- `check-dynamic-access.py`：扫描 `Sources/` 与 `Tests/` 的 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`，读取 `dynamic-access-allowlist.txt`；白名单外新增命中失败，已接入 `run-tests.sh`
 - 校验器实现放子包；新增校验脚本同样建包，根部入口只做 import + `main()`
 - 子包内路径常量：`SCRIPTS_DIR = dirname(dirname(__file__))`、`ROOT = dirname(SCRIPTS_DIR)`
 - 引用 Python 源码的校验（`router_contract`、`config_parity`、web-search、向量缓存不变式）已随源码迁往 `agent-gateway` 仓的 `scripts/`

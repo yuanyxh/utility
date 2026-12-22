@@ -174,21 +174,18 @@ final class SettingsModelTests: XCTestCase {
         mcp.synonyms = ["new": "value"]
         mcp.toolDefaults = ["recall": ["limit": 2]]
         config.mcp = mcp
-        let existing: [String: Any] = [
-            "mcp": [
-                "unknownSibling": true,
-                "synonyms": ["old": "gone"],
-                "toolDefaults": ["old_tool": ["limit": 9]],
-            ]
-        ]
+        let existing: ConfigValue = .object([
+            "mcp": .object([
+                "unknownSibling": .bool(true),
+                "synonyms": .object(["old": .string("gone")]),
+                "toolDefaults": .object(["old_tool": .object(["limit": .int(9)])]),
+            ])
+        ])
         let payload = GatewayConfigWriter.serverPayload(config, existing: existing)
-        let serverMCP = payload["mcp"] as? [String: Any]
-        XCTAssertEqual(serverMCP?["unknownSibling"] as? Bool, true)
-        XCTAssertEqual(serverMCP?["synonyms"] as? [String: String], ["new": "value"])
-        XCTAssertEqual(
-            (serverMCP?["toolDefaults"] as? [String: [String: Int]])?["old_tool"],
-            nil,
-        )
+        let serverMCP = payload["mcp"]
+        XCTAssertEqual(serverMCP?["unknownSibling"], .bool(true))
+        XCTAssertEqual(serverMCP?["synonyms"], .object(["new": .string("value")]))
+        XCTAssertNil(serverMCP?["toolDefaults"]?["old_tool"])
     }
 
     func testValidateAllowsNegativeAiLlmTimeout() {
@@ -320,32 +317,27 @@ final class SettingsModelTests: XCTestCase {
     }
 
     func testMergeUnknownKeysPreservesNestedAndRespectsDynamicMaps() {
-        let original: [String: Any] = [
-            "search": ["runtime": ["parallel": false, "legacyExtra": "keep"]],
-            "rss": ["daily": ["quality": ["threshold": 60, "mode": "replace"]]],
-            "mcp": ["synonyms": ["old": "gone"], "unknownNested": 1],
-        ]
-        let updated: [String: Any] = [
-            "search": ["runtime": ["parallel": true]],
-            "rss": ["daily": ["quality": ["threshold": 70]]],
-            "mcp": ["synonyms": ["new": "here"]],
-        ]
+        let original: ConfigValue = .object([
+            "search": .object(["runtime": .object(["parallel": .bool(false), "legacyExtra": .string("keep")])]),
+            "rss": .object([
+                "daily": .object(["quality": .object(["threshold": .int(60), "mode": .string("replace")])])
+            ]),
+            "mcp": .object(["synonyms": .object(["old": .string("gone")]), "unknownNested": .int(1)]),
+        ])
+        let updated: ConfigValue = .object([
+            "search": .object(["runtime": .object(["parallel": .bool(true)])]),
+            "rss": .object(["daily": .object(["quality": .object(["threshold": .int(70)])])]),
+            "mcp": .object(["synonyms": .object(["new": .string("here")])]),
+        ])
         let merged = ConfigManager.mergeUnknownKeys(updated, original: original, path: "")
 
-        let search = merged["search"] as? [String: Any]
-        let runtime = search?["runtime"] as? [String: Any]
-        XCTAssertEqual(runtime?["parallel"] as? Bool, true)
-        XCTAssertEqual(runtime?["legacyExtra"] as? String, "keep")
-        let rss = merged["rss"] as? [String: Any]
-        let daily = rss?["daily"] as? [String: Any]
-        let quality = daily?["quality"] as? [String: Any]
-        XCTAssertEqual(quality?["threshold"] as? Int, 70)
-        XCTAssertEqual(quality?["mode"] as? String, "replace")
-        let mcp = merged["mcp"] as? [String: Any]
-        XCTAssertEqual(mcp?["unknownNested"] as? Int, 1)
-        let synonyms = mcp?["synonyms"] as? [String: Any]
-        XCTAssertEqual(synonyms?["new"] as? String, "here")
-        XCTAssertNil(synonyms?["old"])
+        XCTAssertEqual(merged["search"]?["runtime"]?["parallel"], .bool(true))
+        XCTAssertEqual(merged["search"]?["runtime"]?["legacyExtra"], .string("keep"))
+        XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["threshold"], .int(70))
+        XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["mode"], .string("replace"))
+        XCTAssertEqual(merged["mcp"]?["unknownNested"], .int(1))
+        XCTAssertEqual(merged["mcp"]?["synonyms"]?["new"], .string("here"))
+        XCTAssertNil(merged["mcp"]?["synonyms"]?["old"])
     }
 
     func testCleanDropsBlankListRows() {

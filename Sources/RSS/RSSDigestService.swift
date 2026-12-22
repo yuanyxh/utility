@@ -379,8 +379,8 @@ final class RSSDigestService {
                 maxTokens: min(4096, max(512, text.count * 2)),
                 timeout: TimeInterval(cfg.llmTimeout),
                 extraBody: [
-                    "thinking": ["type": "enabled"],
-                    "reasoning_effort": "low",
+                    "thinking": .object(["type": .string("enabled")]),
+                    "reasoning_effort": .string("low"),
                 ],
                 label: "rss_preview"
             )
@@ -599,16 +599,19 @@ final class RSSDigestService {
             cfg: cfg
         )
         var results: [String: SummaryPayload] = [:]
-        for item in parsed?["items"] as? [[String: Any]] ?? [] {
-            guard let index = Self.intValue(item["index"]), index >= 0, index < chunk.count else {
+        for item in parsed?["items"]?.arrayValue ?? [] {
+            guard let fields = item.objectValue,
+                let index = Self.intValue(fields["index"]),
+                index >= 0, index < chunk.count
+            else {
                 continue
             }
             results[chunk[index].link] = SummaryPayload(
-                titleTranslation: ((item["title_translation"] as? String) ?? "")
+                titleTranslation: (fields["title_translation"]?.stringValue ?? "")
                     .trimmingCharacters(in: .whitespaces),
-                summary: ((item["summary"] as? String) ?? "")
+                summary: (fields["summary"]?.stringValue ?? "")
                     .trimmingCharacters(in: .whitespaces),
-                keepReason: ((item["keep_reason"] as? String) ?? "")
+                keepReason: (fields["keep_reason"]?.stringValue ?? "")
                     .trimmingCharacters(in: .whitespaces)
             )
         }
@@ -688,11 +691,12 @@ final class RSSDigestService {
                 maxTokens: min(4000, max(800, chunk.count * 60)),
                 cfg: cfg
             )
-            if let items = parsed?["items"] as? [[String: Any]] {
+            if let items = parsed?["items"]?.arrayValue {
                 for item in items {
-                    guard let offset = Self.intValue(item["index"]),
+                    guard let fields = item.objectValue,
+                        let offset = Self.intValue(fields["index"]),
                         offset >= 0, offset < chunk.count,
-                        let translation = (item["title_translation"] as? String)?
+                        let translation = fields["title_translation"]?.stringValue?
                             .trimmingCharacters(in: .whitespaces),
                         !translation.isEmpty
                     else { continue }
@@ -744,7 +748,7 @@ final class RSSDigestService {
         label: String,
         maxTokens: Int,
         cfg: RSSDailyConfig
-    ) async -> [String: Any]? {
+    ) async -> ConfigValue? {
         let prompt = PromptManager.shared.prompt(for: feature, variables: variables)
         guard !prompt.isEmpty else {
             debugLog("[RSS] prompt missing: \(feature)")
@@ -757,7 +761,7 @@ final class RSSDigestService {
                     maxTokens: maxTokens,
                     timeout: TimeInterval(cfg.llmTimeout),
                     disableThinking: true,
-                    extraBody: ["thinking": ["type": "disabled"]],
+                    extraBody: ["thinking": .object(["type": .string("disabled")])],
                     label: label
                 )
                 let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -789,17 +793,18 @@ final class RSSDigestService {
                 label: "rss_digest",
                 maxTokens: 2500,
                 cfg: cfg
-            ), let items = parsed["links"] as? [[String: Any]]
+            ), let items = parsed["links"]?.arrayValue
         else {
             return []
         }
         var links: [(title: String, url: String)] = []
         var seen: Set<String> = []
         for item in items {
-            let url = ((item["url"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            guard let fields = item.objectValue else { continue }
+            let url = (fields["url"]?.stringValue ?? "").trimmingCharacters(in: .whitespaces)
             guard url.hasPrefix("http"), !seen.contains(url) else { continue }
             seen.insert(url)
-            links.append((title: ((item["title"] as? String) ?? "").trimmingCharacters(in: .whitespaces), url: url))
+            links.append((title: (fields["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespaces), url: url))
             if links.count >= max(1, limit) { break }
         }
         return links
@@ -1127,14 +1132,14 @@ final class RSSDigestService {
         return formatter.string(from: date)
     }
 
-    private static func intValue(_ value: Any?) -> Int? {
-        if let number = value as? Int { return number }
-        if let text = value as? String { return Int(text) }
+    private static func intValue(_ value: ConfigValue?) -> Int? {
+        if let number = value?.flexibleIntValue { return number }
+        if let text = value?.stringValue { return Int(text) }
         return nil
     }
 
     /// Strict parse first; on failure salvage complete objects from any array field.
-    static func jsonObject(_ raw: String?) -> [String: Any]? {
+    static func jsonObject(_ raw: String?) -> ConfigValue? {
         guard let raw, let start = raw.firstIndex(of: "{") else { return nil }
         let text = String(raw[start...])
         if let object = decodeObject(text) { return object }
@@ -1142,7 +1147,7 @@ final class RSSDigestService {
             let objects = completeObjects(text, open: open)
             guard !objects.isEmpty else { continue }
             debugLog("[RSS] json salvaged \(objects.count) complete \(key)")
-            return [key: objects]
+            return .object([key: .array(objects)])
         }
         return nil
     }
@@ -1208,16 +1213,19 @@ final class RSSDigestService {
         return found
     }
 
-    private static func decodeObject(_ text: String) -> [String: Any]? {
+    private static func decodeObject(_ text: String) -> ConfigValue? {
         if let object = parseObject(text) { return object }
         let cleaned = escapeControls(text)
         guard cleaned != text else { return nil }
         return parseObject(cleaned)
     }
 
-    private static func parseObject(_ text: String) -> [String: Any]? {
-        guard let data = text.data(using: .utf8) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    private static func parseObject(_ text: String) -> ConfigValue? {
+        guard let data = text.data(using: .utf8),
+            let value = try? ConfigValue.loadJSON(data),
+            value.objectValue != nil
+        else { return nil }
+        return value
     }
 
     /// Models often emit raw newlines inside string values; escape them before parsing.
@@ -1255,8 +1263,8 @@ final class RSSDigestService {
     }
 
     /// Collect every syntactically complete object inside the array at `open`.
-    private static func completeObjects(_ text: String, open: String.Index) -> [[String: Any]] {
-        var objects: [[String: Any]] = []
+    private static func completeObjects(_ text: String, open: String.Index) -> [ConfigValue] {
+        var objects: [ConfigValue] = []
         var depth = 1
         var inString = false
         var escaping = false

@@ -975,25 +975,26 @@ final class WorkspaceManager {
 
     private func handleMeshMessage(serviceID: String, text: String) {
         guard let data = text.data(using: .utf8),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let json = try? ConfigValue.loadJSON(data),
+            json.objectValue != nil
         else { return }
-        let payload = json["payload"] as? [String: Any] ?? [:]
+        let payload = json["payload"] ?? .object([:])
         let kind =
-            json["kind"] as? String
+            json["kind"]?.stringValue
             ?? ProtocolConventions.DomainStatus.MeshMessageKind.notify
         if kind == ProtocolConventions.DomainStatus.MeshMessageKind.control,
-            payload["action"] as? String == "start"
+            payload["action"]?.stringValue == "start"
         {
             debugLog("[Mesh] start request for \(serviceID)")
             startRequested(serviceID: serviceID)
             return
         }
-        let sender = json["sender"] as? String ?? serviceID
-        let body = payload["text"] as? String ?? ""
+        let sender = json["sender"]?.stringValue ?? serviceID
+        let body = payload["text"]?.stringValue ?? ""
         if kind == ProtocolConventions.DomainStatus.MeshMessageKind.task
             || kind == ProtocolConventions.DomainStatus.MeshMessageKind.reply
         {
-            let messageID = json["id"] as? String ?? ""
+            let messageID = json["id"]?.stringValue ?? ""
             guard !messageID.isEmpty,
                 !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else {

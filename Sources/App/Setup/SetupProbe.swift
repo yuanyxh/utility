@@ -92,9 +92,8 @@ enum SetupProbe {
     static func defaultEmbedderModel() -> String? {
         guard let url = Bundle.module.url(forResource: "model-sources", withExtension: "json"),
             let data = try? Data(contentsOf: url),
-            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let embedder = root["embedder"] as? [String: Any],
-            let model = embedder["defaultModel"] as? String,
+            let root = try? ConfigValue.loadJSON(data),
+            case .string(let model)? = root["embedder"]?["defaultModel"],
             !model.isEmpty
         else { return nil }
         return model

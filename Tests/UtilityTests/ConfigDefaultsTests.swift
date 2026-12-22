@@ -123,15 +123,15 @@ final class ConfigDefaultsTests: XCTestCase {
     }
 
     func testMergedWithTemplateCountsLeafKeys() {
-        let original: [String: Any] = ["mcp": ["enabled": true]]
-        let template: [String: Any] = [
-            "mcp": [
-                "enabled": true,
-                "neuron": ["beam": 4, "brain": ["replay": true]],
-                "memoryGovernanceApply": false,
-            ],
-            "general": ["httpTimeout": 30.0],
-        ]
+        let original: ConfigValue = .object(["mcp": .object(["enabled": .bool(true)])])
+        let template: ConfigValue = .object([
+            "mcp": .object([
+                "enabled": .bool(true),
+                "neuron": .object(["beam": .int(4), "brain": .object(["replay": .bool(true)])]),
+                "memoryGovernanceApply": .bool(false),
+            ]),
+            "general": .object(["httpTimeout": .double(30.0)]),
+        ])
 
         let merged = ConfigManager.mergedWithTemplate(original, template)
 
@@ -144,19 +144,17 @@ final class ConfigDefaultsTests: XCTestCase {
                 "mcp.neuron.brain.replay",
             ]
         )
-        XCTAssertEqual(merged.value["general"] as? [String: Any] != nil, true)
+        let general = merged.value["general"]
+        XCTAssertEqual(general?["httpTimeout"], .double(30))
     }
 
     func testGatewayMemoryWriterPreservesUnknownKeys() {
-        let existing: [String: Any] = [
-            "projects": ["utility", "agent-gateway"],
-            "neuron": ["customFlag": true],
-        ]
+        let existing: ConfigValue = .object([
+            "projects": .array([.string("utility"), .string("agent-gateway")]),
+            "neuron": .object(["customFlag": .bool(true)]),
+        ])
         let merged = GatewayConfigWriter.mergeMemory(MCPConfig(), existing: existing)
-        XCTAssertEqual(merged["projects"] as? [String], ["utility", "agent-gateway"])
-        XCTAssertEqual(
-            (merged["neuron"] as? [String: Any])?["customFlag"] as? Bool,
-            true
-        )
+        XCTAssertEqual(merged["projects"], .array([.string("utility"), .string("agent-gateway")]))
+        XCTAssertEqual(merged["neuron"]?["customFlag"], .bool(true))
     }
 }

@@ -449,8 +449,8 @@ extension TranslationPanelController: PanelProtocol {
         window
     }
 
-    func showPanel(context: [String: Any]?) {
-        if let text = context?["text"] as? String, !text.isEmpty {
+    func showPanel(context: PanelShowContext?) {
+        if let text = context?.text, !text.isEmpty {
             show(with: text)
             startTranslation(text: text)
             return

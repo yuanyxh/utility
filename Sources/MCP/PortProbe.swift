@@ -51,9 +51,11 @@ enum PortProbe {
     static func recordedPort(service: String) -> Int? {
         let url = stateFileURL(service: service)
         guard let data = try? Data(contentsOf: url),
-            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let port = object[GatewayRuntimeContract.statePortField] as? Int, port > 0,
-            let pid = object[GatewayRuntimeContract.statePIDField] as? Int, isAlive(pid)
+            let object = try? ConfigValue.loadJSON(data),
+            let port = object[GatewayRuntimeContract.statePortField]?.flexibleIntValue,
+            port > 0,
+            let pid = object[GatewayRuntimeContract.statePIDField]?.flexibleIntValue,
+            isAlive(pid)
         else { return nil }
         return port
     }
@@ -63,13 +65,13 @@ enum PortProbe {
         let url = stateFileURL(service: service)
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let payload: [String: Any] = [
-            GatewayRuntimeContract.stateServiceField: service,
-            GatewayRuntimeContract.statePortField: port,
-            GatewayRuntimeContract.statePIDField: pid,
-            GatewayRuntimeContract.stateStartedAtField: Date().timeIntervalSince1970,
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        let payload: ConfigValue = .object([
+            GatewayRuntimeContract.stateServiceField: .string(service),
+            GatewayRuntimeContract.statePortField: .int(port),
+            GatewayRuntimeContract.statePIDField: .int(pid),
+            GatewayRuntimeContract.stateStartedAtField: .double(Date().timeIntervalSince1970),
+        ])
+        guard let data = try? payload.jsonData(pretty: false, sortedKeys: true) else { return }
         try? data.write(to: url, options: .atomic)
     }
 

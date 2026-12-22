@@ -385,6 +385,7 @@ swift build
 bash scripts/run-tests.sh
 python3 scripts/gen-l10n.py --check
 python3 scripts/check-l10n-contract.py
+python3 scripts/check-dynamic-access.py
 python3 scripts/check-contracts.py
 python3 scripts/gen-contracts.py --check
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json

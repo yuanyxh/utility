@@ -334,23 +334,22 @@ final class GraphIndexerClient {
     /// Accepts an optional wrapper (`{"files":[...]}` / `{"results":[...]}`) or a bare array.
     private func decodeBatchEnvelope(_ line: String) throws -> [GraphIndexResponse]? {
         guard let data = line.data(using: .utf8),
-              let parsed = try? JSONSerialization.jsonObject(with: data)
+            let parsed = try? ConfigValue.loadJSON(data)
         else { return nil }
-        if let array = parsed as? [Any] {
-            let payload = try JSONSerialization.data(withJSONObject: array)
-            return try decoder.decode([GraphIndexResponse].self, from: payload)
-        }
-        guard let object = parsed as? [String: Any] else { return nil }
-        let array: [Any]?
-        if let files = object["files"] as? [Any] {
-            array = files
-        } else if let results = object["results"] as? [Any] {
-            array = results
+        let array: [ConfigValue]?
+        if case .array(let items) = parsed {
+            array = items
+        } else if case .object(let object) = parsed {
+            array = object["files"]?.arrayValue ?? object["results"]?.arrayValue
         } else {
             array = nil
         }
         guard let array else { return nil }
-        guard let payload = try? JSONSerialization.data(withJSONObject: array) else {
+        guard
+            let payload = try? ConfigValue.array(array).jsonData(
+                pretty: false, sortedKeys: false
+            )
+        else {
             throw GraphIndexerError.protocolViolation("invalid batch payload")
         }
         return try decoder.decode([GraphIndexResponse].self, from: payload)

@@ -1,5 +1,4 @@
 import Foundation
-import Yams
 
 /// Every config path the settings window edits. Container paths cover their subtree.
 enum SettingsCatalog {
@@ -165,28 +164,17 @@ enum SettingsCatalog {
     }
 
     /// Leaf paths of a parsed YAML object; empty containers count as leaves.
-    static func leafPaths(of object: Any, prefix: String = "") -> [String] {
-        guard let map = object as? [String: Any] else {
-            return prefix.isEmpty ? [] : [prefix]
-        }
-        if map.isEmpty {
-            return prefix.isEmpty ? [] : [prefix]
-        }
-        var result: [String] = []
-        for (key, value) in map {
-            let path = prefix.isEmpty ? key : "\(prefix).\(key)"
-            result.append(contentsOf: leafPaths(of: value, prefix: path))
-        }
-        return result.sorted()
+    static func leafPaths(of object: ConfigValue, prefix: String = "") -> [String] {
+        object.leafPaths(prefix: prefix)
     }
 
-    static func bundledTemplate() -> Any? {
+    static func bundledTemplate() -> ConfigValue? {
         guard
             let url = Bundle.module.url(
                 forResource: "default-config", withExtension: "yaml"
             ),
             let text = try? String(contentsOf: url, encoding: .utf8)
         else { return nil }
-        return try? Yams.load(yaml: text)
+        return try? ConfigValue.loadYAML(text)
     }
 }

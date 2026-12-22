@@ -282,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
                             PanelEvent.requestShow,
                             payload: PanelShowRequest(
                                 panel: self.translationPanel,
-                                context: ["text": text],
+                                context: PanelShowContext(text: text),
                             ),
                         )
                     }
