@@ -184,7 +184,7 @@ modelProxy:
 | `modelProxy.clientText` | `replaceDefaults: false` | 客户端注入的续写/摘要前缀与标签 |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | 进程重启策略 |
 
-白名单客户端的安全分类器请求（非流式、无 tools、≤2 条消息）会跳过全部内容改写（规则注入、工具输出去重/压缩、注记剥离、响应注记）并改路由到 `modelProxy.classifierModel`，保证严格的裁决文本不被污染。启用代理时必须配置该模型（设置界面强制校验，留空时代理拒绝启动）。
+白名单客户端的安全分类器请求（非流式、无 tools、≤2 条消息）会跳过全部内容改写（规则注入、工具输出去重/压缩、注记剥离、响应注记）并改路由到 `modelProxy.classifierModel`，保证严格的裁决文本不被污染；同时把小于 256 的 `max_tokens` 提升到 256，并在响应侧把含唯一明确 `<severity>N</severity>` 的输出归一化为严格裁决文本（不可修复时原样透传）。启用代理时必须配置该模型（设置界面强制校验，留空时代理拒绝启动）。
 
 ### MCP 记忆服务
 

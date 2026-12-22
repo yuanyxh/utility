@@ -100,7 +100,7 @@ macOS 菜单栏工具，Swift + AppKit + SPM。
 - 含 tool_result 的消息必须插到**最后一个 tool_result 之后**，禁止 `insert(0)`
 - 响应注记会被模型复述，请求侧必须剥离 assistant 消息里的注记行
 - 响应注记不得追加到**结构化回复**：最终文本是单个 JSON 对象时跳过（`/goal` evaluator 严格解析，尾部多一行即报 `JSON validation failed`）
-- **分类器请求必须跳过全部内容改写并改路由到配置的分类器模型**：`proxy_request_profiles` 的 `claude-classifier` profile（客户端白名单 + 非流式 + 无 tools + messages≤2）令 `skip_rewrites=true` 并按 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，无宿主默认；设置界面在启用代理时要求必填，空值不覆盖）改写 model，跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE 与 JSON 路径都跳过，协议转换与记录保留；新请求类型只加 profile，不在核心阶段写分支；纯文本/XML verdict 被改写污染会触发 automode-parsing-error
+- **分类器请求必须跳过全部内容改写并改路由到配置的分类器模型**：`proxy_request_profiles` 的 `claude-classifier` profile（客户端白名单 + 非流式 + 无 tools + messages≤2）令 `skip_rewrites=true` 并按 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，无宿主默认；设置界面在启用代理时要求必填，空值不覆盖）改写 model，跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE 与 JSON 路径都跳过，协议转换与记录保留；新请求类型只加 profile，不在核心阶段写分支；Claude 专属实现集中在 gateway `proxy_claude_classifier.py`，分类器请求 `max_tokens<256` 提升到 256，非流式 200 响应由响应守卫把唯一明确 `<severity>N</severity>` 归一化为严格 verdict（不可修原样透传保持 fail-closed）；纯文本/XML verdict 被改写污染会触发 automode-parsing-error
 - 协议判据优先取入口路径，路径不表明协议时才回退请求体启发式
 - `finish_reason → stop_reason` 映射是单一常量 `FINISH_REASON_MAP`，转换层兜底、记录层保留原样；反向映射用 `STOP_REASON_MAP_REVERSE`
 - **上游端点路径必须按 provider 协议映射**（`PROVIDER_PATH_MAP` / `_provider_path`），不能直接拿客户端入口路径拼 URL——否则转换后的 body 打到对方协议不存在的端点上，上游 404；anthropic provider 缺 `anthropic-version` 时补默认值

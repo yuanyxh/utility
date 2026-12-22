@@ -184,7 +184,7 @@ Routing matches `body.model` against each provider's `models`; an exact match ro
 | `modelProxy.clientText` | `replaceDefaults: false` | client-injected continuation/summary text and tags |
 | `modelProxy.maxRestarts` / `restartDelayMs` | `3` / `2000` | restart policy |
 
-Safety-classifier requests from allowlisted clients (non-streaming, no tools, ≤2 messages) skip every content rewrite (rule injection, tool-output dedup/compaction, note stripping, response annotation) and are rerouted to `modelProxy.classifierModel` so strict verdict output stays intact. Set `classifierModel` when enabling the proxy (Settings enforces it; the proxy refuses to start when it is empty).
+Safety-classifier requests from allowlisted clients (non-streaming, no tools, ≤2 messages) skip every content rewrite (rule injection, tool-output dedup/compaction, note stripping, response annotation) and are rerouted to `modelProxy.classifierModel` so strict verdict output stays intact; the profile also raises `max_tokens` below 256 to 256 and normalizes a unique unambiguous `<severity>N</severity>` verdict on the response (unrepairable output passes through unchanged). Set `classifierModel` when enabling the proxy (Settings enforces it; the proxy refuses to start when it is empty).
 
 ### MCP memory service
 
