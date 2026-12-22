@@ -365,3 +365,23 @@
 - gateway（exit 0）：依赖覆盖层按锁文件对齐核心依赖（覆盖 41 个差异包，跳过 numpy/onnxruntime/grpcio/lxml/sqlalchemy/openai 等体积包）；`--check-config-schema` ok、`--check-contracts` ok、隔离 `--check` passed（显式端口 19141/19142 均空闲）、349 定向 unittest OK（27.501s，覆盖 typed_boundaries/config_loader/config_contract/config_unified/token_proxy/packaging_deps/mesh_*/memory_snapshot/memory_network/ltd/quality_*/retrieval_tuning/llm_*/summarize_storage/annotation_scripts/architecture/no_host_coupling）、边界探针（日期 ISO 往返、循环 YAML alias、非有限数、嵌套 NaN）输出 `BOUNDARY_PROBE_OK`；输出 `GATEWAY_VM_E2E_OK`。首轮全量 `unittest discover` 运行 10 分钟未结束，已终止（未定位具体用例），改跑上述定向集。
 - 拆除与残留：VM 临时目录（两轮工作目录、覆盖层、探针目录）移入 VM `~/.Trash`；`~/.ssh/authorized_keys` 中本轮临时公钥行已移除（先前备份到 VM 废纸篓，剩 2 行）；无残留测试进程；`lume stop utility-env` 后状态 stopped；宿主 `/private/tmp` 本轮 80 项临时文件/目录移入 `~/Trash/utility-type-safety-tmp-20261222-113851`；宿主 19141/19142 无监听、无测试进程、无 lume LaunchAgent。
 - 限制：不做真实 GUI 点击/交互，不验证真实 LLM 与外网；VM 全量测试未完成；wheel 构建安装未在 VM 重复验证。
+
+## 2026-12-22 LLM 稳定性与配置项移除虚拟机隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑）。复用既有 `utility-env`（Lume 0.7.0，`lume ssh` 免交互）；不新建 VM。
+- 被测：utility 当前工作树 `swift build -c release` 产物（二进制 + bundle）；agent-gateway 当前工作树 `src/`、`tests/`、`contracts/`。
+- 隔离对象：VM 内独立临时 `HOME`/`CFFIXED_USER_HOME` 与 `GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`；不复制宿主生产配置、SQLite、Qdrant、凭据；不访问外部网络；仅 VM 回环端口与本地模拟上游。
+- 合成数据：临时 `config.yaml` 与合成 `workspaces.json`；本地 mock LLM 上游（模拟 503/超时/截断/空响应），使用 dummy key 与 synthetic-model。
+- 验证路径：
+  1. utility：`settings-check --coverage --roundtrip`（期望 125/125、roundtrip ok，确认旧配置键已移除且设置页完整）、`archive-check`、`workspace-check`、`setup-check`、`settings-check --render`（14 分类）。
+  2. gateway：以 `PYTHONPATH=src` 运行定向 unittest（llm 稳定性、server_rest、anchor_recall、anchor_auto_rejudge、summarize 相关），并用 mock 上游通过 ASGI/本地端口验证 `/api/llm/chat` background 重试 ≤2、失败 kind、截断/空内容兼容语义与结构化日志字段。
+- 拆除与残留检查：VM 临时目录移入 VM `~/.Trash`；`lume stop utility-env`；宿主临时文件移入宿主废纸篓；确认无残留进程/LaunchAgent/端口监听。
+- 限制：不做真实 GUI 点击/交互，不调用真实 LLM 与外网；不重复 wheel 打包安装验证。
+
+### 运行记录（2026-12-22）
+
+- 被测与一致性：utility release 二进制宿主/VM SHA-256 均为 `f6e7eee65eb5f5e28a708ee06117813eab3d63f0f1dac36f3e30b67968c4566e`；gateway 工作树（含 review 修复）打包至 VM。
+- utility（exit 0）：`settings-check --coverage --roundtrip` → `coverage: 125/125`、`roundtrip: ok`，默认配置与隔离 `~/.config/utility` 中无 `httpTimeout`/`httpRetryCount`；`settings-check --render` → 14 分类、PNG 14；`archive-check --roundtrip` → roundtrip ok；`workspace-check --state/--roundtrip` → workspaces: 1、selected: ws-e2e、roundtrip ok；`setup-check` python ok 3.12.16，gateway/embedder/reranker 在隔离 HOME 下 missing（预期）；输出 `UTILITY_VM_E2E_OK`。
+- gateway（exit 0）：以 VM `~/.config/utility/mcp-venv` + `PYTHONPATH=src:overlay`（overlay 含与宿主锁对齐的 jieba/mcp/pydantic 包，未改动 VM 全局环境）运行定向 unittest 64 tests OK（llm_client_stability、server_rest、llm_body、summarize_storage、anchor_recall、anchor_auto_rejudge）；`--check-contracts` → contracts ok；本地回环 mock 上游 7 场景（503 重试成功、503 前台单次/后台两次、截断内容成功保留 partial、空内容成功、401 不重试、超时重试成功；`NO_PROXY=127.0.0.1,localhost` 绕过 VM 系统代理）输出 `GATEWAY_MOCK_E2E_OK cases=7 log_events=10`，`llm_client.log` JSON 行含 timestamp/label/kind/attempt/attempts/duration_ms/retryable，且无 dummy key/提示词/正文泄漏。
+- 拆除与残留：VM 临时目录 `/tmp/llm-stability-e2e-20261222` 移入 VM `~/.Trash/llm-stability-e2e-20261222-20261222165351`；`lume stop utility-env` 后 `lume ls` 为 stopped；宿主 `/tmp/llm-stability-e2e` 与 release build 日志移入宿主 `~/.Trash`；确认无本轮临时文件残留；宿主 8613/9001 监听为验证前既有用户 gateway 进程，未由本轮启动。
+- 限制：不做真实 GUI 点击/交互，不调用真实 LLM 与外部网络；VM 契约校验依赖临时依赖覆盖层（模拟宿主锁版本），wheel 打包安装未在 VM 重复验证。

@@ -193,3 +193,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **冲突与跳过**：无同名规则或技能冲突，项目既有技能与路径规则正文完整保留；`protocols/zh/protocol.md` 属种子协议层，不复制进项目。
 
 **生效范围与回退**：`.claude/rules/*` 与 `.claude/skills/*` 的平台入口改为指针，权威内容只在 `.agent/` 维护；回退依据为升级前提交 `a91311f`（恢复原 `.claude/rules` 与 `.claude/skills` 文件，移除新增 `.agent/rules/<9 个路径规则>.md` 与 `.agent/skills/`，写回 `seed_version: 1.7.3` 与 `agent.platform: claude-code`）。
+
+## 2026-12-22 移除无消费者的 general.httpTimeout / general.httpRetryCount
+
+**决策**：删除 `general.httpTimeout` 与 `general.httpRetryCount` 两个配置键及其默认模板、模型、设置目录/表单、校验、i18n、测试与文档引用；超时统一由 `agent-gateway.yaml llm.timeout` 与 Swift `ConfigDefaults.defaultAITimeout` 承担。
+
+**理由**：用户明确要求移除；`SERVER_TIMEOUT` 注入已随 LLM 超时统一移除，`httpRetryCount` 早已无任何消费者，保留会让设置界面展示无效开关。
+
+**影响与回退**：旧用户配置中的这两个键被 `YAMLDecoder` 忽略、不导致崩溃；设置覆盖从 127 降至 125 键。回退依据本轮 diff（恢复 default-config.yaml、ConfigTypes、SettingsCatalog/SettingsModel/表单、en/zh i18n 与 L10nKeys、测试与文档）。
