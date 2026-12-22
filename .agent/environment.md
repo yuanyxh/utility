@@ -49,7 +49,7 @@
 - Claude Code 的 auto mode 会拦截 `osascript` System Events 按键模拟，无法用脚本触发全局热键。
 - 需要辅助功能 / 屏幕录制权限的验证只能由人执行，按 TST-09 输出移交清单。
 - 交互层 shell 继承 `MCP_PORT=9001`；隔离实跑必须显式覆盖，否则可能连到生产 MCP。
-- `swift build` 是编译门，`swift-format lint` 是格式门；无独立静态检查。
+- `swift build` 是编译门，`swift-format lint` 是格式门，`check-dynamic-access.py` 是类型边界门；无独立 Swift 静态检查。
 
 ## 替代与影响
 
@@ -79,3 +79,11 @@
 | Utility.app | 1.3.15（15:27 安装、15:30 启动，MCP 32431 / proxy 32429） | 可用 |
 | SwiftPM 依赖 | GRDB 7.12.1、Yams 6.4.1、SwiftTerm 1.99.6、swift-png 4.5.3 | 2026-12-21 升级，见 `.agent/upgrades.md` |
 | 宿主生产 venv | 已同步 gateway 已测版本（保留 protobuf 6.33.6/tokenizers 0.23.3），jusText 已移除 | 随 1.3.15 重启生效，constraints 安装一次成功 |
+
+## 2026-12-22（刷新）
+
+| 项 | 值 | 状态 |
+| --- | --- | --- |
+| Utility.app | 1.3.19（14:09 安装、14:10 启动，MCP 59138 / proxy 59139） | 可用 |
+| 部署核验 | 1.3.19 签名、契约/wheel/venv/prompts 一致、9001/8613 健康、真实 recall/project_lookup 与隔离 CLI 往返通过 | 见 `.agent/status.md` |
+| 类型边界门 | `python3 scripts/check-dynamic-access.py`（Sources + Tests） | 可用，已接入 `scripts/run-tests.sh` |

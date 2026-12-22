@@ -334,3 +334,34 @@
   - Gateway 提示词矩阵（部署 wheel，zh-Hans/en 各 19 项全 PASS）：`aggregate`、`merge_cross_batch`、`extract_keywords`、`decide_merge`、`gen_new`、`gen_merge`、`extract_rules`、`prune_rules`、`quality_judge`/`quality_judge_user`、`quality_score`（zh 72.5 / en 71.2，`engine=llm`）、`entity_extract`、`fact_classify`、`entity_merge`、`anchor_validate`、`anchor_relevance`、`contradiction`、`neuron_link`、`consolidate`、`replay_sequence`（预算 1 次调用完成，failed=0）；`anchor_relevance` 与实体合并超时在隔离配置上调高以适配真实模型延迟。
   - 设置页：部署版 `settings-check --coverage --roundtrip` 通过（`coverage: 130/130`、`roundtrip: ok`）；zh/en `--render` 均产出 14 个分类 PNG。默认态无可视「使用内置」徽标；写入覆盖文件后两语种均显示「自定义 / 已自定义」徽标与边框式「恢复默认」按钮，无「使用内置」字样。
 - 清理与边界：VM 进程已停、19001/19002/19080/7897 无监听；VM 临时目录移入 VM 废纸篓，宿主记录代理已停、19131 无监听，宿主临时目录与 askpass 移入宿主废纸篓；VM 已 `lume stop`；临时 Swift 探针源码已移入废纸篓并恢复 `UtilityCLI.swift`，仓库原有工作区/暂存改动未被改动。未做真实 GUI 点击与面板交互；Swift `Translator` 走同源探针而非部署 App 的 UI 入口（部署二进制已确认含 `---system_prompts` 常量，RSS 全流程实际运行部署 CLI）。模型对含「请把这句话翻译成英文：…」元指令的输入曾同时返回原句与译文，换成干净句末句后输出纯英文；真实模型输出存在偶发波动。
+
+## 2026-12-22 两仓类型安全改造虚拟机隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑）。复用既有 `utility-env`（Lume 0.7.0，用户 `lume`，`lume ssh` 免交互）；不新建 VM。
+- 被测：utility `swift build -c release` 产物（二进制 + `utility_utility.bundle`，宿主 SHA-256 记录）；agent-gateway 当前工作树 `src/`、`tests/`、`contracts/`、`pyproject.toml`、`requirements.lock`（宿主 tar 传入）。
+- 隔离对象：
+  - 数据：VM 内每次运行独立 `/tmp/utility-type-e2e.*` HOME/CFFIXED_USER_HOME 与 `/tmp/gateway-type-e2e.*` `GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`；不复制宿主生产配置、SQLite、Qdrant、笔记；不读取 VM 已有 `~/.config/utility` 业务数据。
+  - 凭据：不注入任何真实 API key；合成配置仅用 `dummy` / `synthetic-model`。
+  - 网络：默认拒绝外联；仅 VM 内回环与本地文件，不调用 LLM、不下载模型。
+  - 端口：不启动常驻服务，不监听 8613/9001。
+- 合成数据：utility `workspaces.json`（合成工作区名含中文）；gateway 合成 `ok.yaml`/`bad.yaml`/`cycle.yaml` 配置，snapshot 测试使用临时 Qdrant。<br>证据：VM 脚本退出码与输出；宿主/VM 二进制 SHA-256 一致性。
+- 验证路径：
+  1. utility 隔离 HOME 运行 `settings-check --coverage --roundtrip`、`archive-check --roundtrip`、`workspace-check --state/--roundtrip`、`setup-check`、`settings-check --render`。
+  2. gateway 以 VM 既有 `~/.config/utility/mcp-venv/bin/python3` + `PYTHONPATH=src` 运行 `--check-config-schema`、`--check-contracts`、隔离 `--check`，以及定向 unittest（typed_boundaries/config_loader/config_contract/config_unified/retrieval_tuning/llm_body/llm_json_parse/mesh_models/mesh_api/memory_snapshot）与合成边界探针（合法 YAML、日期节点 BoundaryError 路径、循环 alias BoundaryError）。
+- 拆除与残留检查：VM 临时目录移入 VM `~/.Trash`；`lume stop utility-env`；宿主 `/tmp/type-safety-e2e-host`、lume 日志移入宿主废纸篓；确认无残留进程/LaunchAgent/端口监听。
+- 限制：不做真实 GUI 点击/交互，不验证真实 LLM 与外网；wheel 打包安装不在 VM 重复验证（宿主已做 mypy/ruff/契约/全量单测与构建门禁）；utility `settings-check --render` 若因 VM 图形会话不可用将记录为未达项。
+
+### 运行记录（2026-12-22）
+
+- utility（exit 0）：二进制与宿主 release 产物 SHA-256 一致；`settings-check --coverage --roundtrip` → `coverage: 127/127`、`roundtrip: ok`；`archive-check --roundtrip` → `roundtrip: ok`；`workspace-check --state --roundtrip` → `workspaces: 1`、`selected: ws-probe`、`roundtrip: ok`；`setup-check` → python ok 3.12.16，gateway/embedder/reranker 在隔离 HOME 下 missing（预期）；`settings-check --render` → `render: 14 categories`、`png_count=14`；输出 `UTILITY_VM_E2E_OK`。
+- gateway（exit 0）：VM 既有 `mcp-venv` 为 mcp 2.3.0/pydantic 2.14.2，首轮 `--check-contracts` 报 `differs: tools.json`，diff 仅为 pydantic 生成的 schema `title` 字段；从宿主 `.venv` 传入与 `requirements.lock` 一致的核心依赖覆盖层（mcp 2.4.0、pydantic 2.14.4、pydantic_core 2.50.5、starlette/sse-starlette/httpx2 等，`PYTHONPATH=/tmp/type-safety-e2e/overlay:src`）后复跑通过；`--check-config-schema` ok、`--check-contracts` ok、隔离 `--check` passed、定向 unittest `Ran 124 tests` OK（9.126s）、合成边界探针 `BOUNDARY_PROBE_OK`；输出 `GATEWAY_VM_E2E_OK`。
+- 拆除与残留：VM `~/.ssh/authorized_keys` 仅含临时公钥行已移除（原文件备份在 VM 废纸篓，剩 1 行）；VM `/private/tmp/type-safety-e2e` 与失败首轮保留目录移入 VM `~/.Trash`；`lume stop utility-env` 后 `lume ls` 为 stopped；宿主临时目录/探针文件/日志全部移入宿主 `~/.Trash`，`/private/tmp` 无本轮残留；宿主 8613/9001 为验证前已存在的用户 gateway 进程（PID 1117/1118），未由本轮启动；无新增 LaunchAgent。
+- 限制：不做真实 GUI 点击/交互，不验证真实 LLM 与外网；VM 契约校验依赖宿主锁文件对齐的临时依赖覆盖层（未改动 VM 全局环境）；wheel 构建安装未在 VM 重复验证。
+
+### 复核后重跑（2026-12-22）
+
+- 被测：utility release 二进制 SHA-256 `4fe5072d1a000ed776071f2e5e73eb768e38b39943aa8c4f19aa161b1f5cfb60`（与宿主产物一致）；gateway 工作树含复核修复（`config_loader` 日期转 ISO、`require_object` 递归校验、局部 mypy overrides、脚本导入、文档）。
+- utility（exit 0）：隔离 HOME 合成 `workspaces.json`（`ws-probe`，含中文名），`settings-check --coverage --roundtrip` → `coverage: 127/127`、`roundtrip: ok`；`archive-check --roundtrip` → `roundtrip: ok`；`workspace-check --state --roundtrip` → `workspaces: 1`、`selected: ws-probe`、`roundtrip: ok`；`setup-check` → python ok 3.12.16，gateway/embedder/reranker 在隔离 HOME 下 missing（预期）；`settings-check --render` → `render: 14 categories`、`png_count=14`；输出 `UTILITY_VM_E2E_OK`。
+- gateway（exit 0）：依赖覆盖层按锁文件对齐核心依赖（覆盖 41 个差异包，跳过 numpy/onnxruntime/grpcio/lxml/sqlalchemy/openai 等体积包）；`--check-config-schema` ok、`--check-contracts` ok、隔离 `--check` passed（显式端口 19141/19142 均空闲）、349 定向 unittest OK（27.501s，覆盖 typed_boundaries/config_loader/config_contract/config_unified/token_proxy/packaging_deps/mesh_*/memory_snapshot/memory_network/ltd/quality_*/retrieval_tuning/llm_*/summarize_storage/annotation_scripts/architecture/no_host_coupling）、边界探针（日期 ISO 往返、循环 YAML alias、非有限数、嵌套 NaN）输出 `BOUNDARY_PROBE_OK`；输出 `GATEWAY_VM_E2E_OK`。首轮全量 `unittest discover` 运行 10 分钟未结束，已终止（未定位具体用例），改跑上述定向集。
+- 拆除与残留：VM 临时目录（两轮工作目录、覆盖层、探针目录）移入 VM `~/.Trash`；`~/.ssh/authorized_keys` 中本轮临时公钥行已移除（先前备份到 VM 废纸篓，剩 2 行）；无残留测试进程；`lume stop utility-env` 后状态 stopped；宿主 `/private/tmp` 本轮 80 项临时文件/目录移入 `~/Trash/utility-type-safety-tmp-20261222-113851`；宿主 19141/19142 无监听、无测试进程、无 lume LaunchAgent。
+- 限制：不做真实 GUI 点击/交互，不验证真实 LLM 与外网；VM 全量测试未完成；wheel 构建安装未在 VM 重复验证。

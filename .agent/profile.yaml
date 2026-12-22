@@ -49,7 +49,7 @@ quality:
   security_level: standard
   format: swift-format
   lint: swift-format
-  typecheck: none
+  typecheck: check-dynamic-access
   perf_budget: ""
   compliance: []
 
@@ -58,7 +58,7 @@ verify:
   build: swift build
   format: xcrun swift-format lint --recursive --configuration .swift-format Sources
   lint: xcrun swift-format lint --recursive --configuration .swift-format Sources
-  typecheck: ""
+  typecheck: python3 scripts/check-dynamic-access.py
   outdated: none
   audit: none
   test: bash scripts/run-tests.sh
