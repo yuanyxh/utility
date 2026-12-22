@@ -18,10 +18,51 @@ fi
 echo "=== 0/6 Gateway 资源 ==="
 # app 不再携带 Python 源码：扫 gateway 仓构建 wheel，prompts 同步拷入资源目录。
 # 缺仓库或产物缺失一律硬失败——静默跳过会做出一个启动即崩的包。
-GATEWAY_REPO="${GATEWAY_REPO:-$(cd .. && pwd)/agent-gateway}"
+GATEWAY_REMOTE="${GATEWAY_REMOTE:-git@github.com:yuanyxh/agent-gateway.git}"
+GATEWAY_REF="${GATEWAY_REF:-master}"
+GATEWAY_CACHE="${GATEWAY_CACHE:-$HOME/.cache/utility/packaging/agent-gateway}"
 PYTHON="${PYTHON:-$HOME/.config/utility/mcp-venv/bin/python3}"
-[ -d "$GATEWAY_REPO/src/agent_gateway" ] || { echo "错误: 未找到 agent-gateway 仓库: $GATEWAY_REPO"; exit 1; }
 [ -x "$PYTHON" ] || { echo "错误: 未找到 Python: $PYTHON"; exit 1; }
+GIT_TERMINAL_PROMPT=0
+GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
+export GIT_TERMINAL_PROMPT GIT_SSH_COMMAND
+
+sync_gateway_checkout() {
+    local repo="$1"
+    [ -e "$repo/.git" ] || { echo "提示: gateway 不是 git 仓库，直接使用: $repo"; return 0; }
+    if [ -n "$(git -C "$repo" status --porcelain --untracked-files=no)" ]; then
+        echo "提示: gateway 工作区有未提交改动，使用本地状态不拉取: $repo"
+        return 0
+    fi
+    if git -C "$repo" pull --ff-only --quiet; then
+        echo "gateway 已拉取: $(git -C "$repo" rev-parse --short HEAD)"
+    else
+        echo "提示: gateway 拉取失败，使用本地状态: $(git -C "$repo" rev-parse --short HEAD)"
+    fi
+}
+
+if [ -n "${GATEWAY_REPO:-}" ]; then
+    GATEWAY_REPO_INPUT="$GATEWAY_REPO"
+    GATEWAY_REPO="$(cd "$GATEWAY_REPO_INPUT" 2>/dev/null && pwd)" || { echo "错误: 未找到 agent-gateway 仓库: $GATEWAY_REPO_INPUT"; exit 1; }
+    echo "使用指定 gateway 仓库: $GATEWAY_REPO"
+else
+    SIBLING_REPO="$(cd .. && pwd)/agent-gateway"
+    if [ -d "$SIBLING_REPO/src/agent_gateway" ]; then
+        GATEWAY_REPO="$SIBLING_REPO"
+        sync_gateway_checkout "$GATEWAY_REPO"
+    else
+        GATEWAY_REPO="$GATEWAY_CACHE"
+        if [ -e "$GATEWAY_REPO/.git" ]; then
+            git -C "$GATEWAY_REPO" fetch --depth 1 --quiet origin "$GATEWAY_REF" || { echo "错误: 拉取 gateway 失败: $GATEWAY_REMOTE ($GATEWAY_REF)"; exit 1; }
+            git -C "$GATEWAY_REPO" checkout --force --quiet FETCH_HEAD || { echo "错误: 切换 gateway 版本失败: $GATEWAY_REF"; exit 1; }
+        else
+            mkdir -p "$(dirname "$GATEWAY_REPO")"
+            git clone --depth 1 --branch "$GATEWAY_REF" --quiet "$GATEWAY_REMOTE" "$GATEWAY_REPO" || { echo "错误: 下载 gateway 失败: $GATEWAY_REMOTE ($GATEWAY_REF)"; exit 1; }
+        fi
+        echo "已同步 gateway 远端: $(git -C "$GATEWAY_REPO" rev-parse --short HEAD) ($GATEWAY_REMOTE $GATEWAY_REF)"
+    fi
+fi
+[ -d "$GATEWAY_REPO/src/agent_gateway" ] || { echo "错误: 未找到 agent-gateway 仓库: $GATEWAY_REPO"; exit 1; }
 rm -rf Sources/Gateway/*.whl Sources/Gateway/prompts
 "$PYTHON" -m pip wheel "$GATEWAY_REPO" --no-deps -w Sources/Gateway --quiet --disable-pip-version-check
 cp -R "$GATEWAY_REPO/src/agent_gateway/prompts" Sources/Gateway/prompts

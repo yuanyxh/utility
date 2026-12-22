@@ -10,6 +10,7 @@
 - 实际产物目录随 SwiftPM 版本变化（旧 `.build/arm64-apple-macosx/{debug,release}`，新 `.build/out/Products/{Debug,Release}`）——**脚本中禁止硬编码，用 `swift build -c <config> --show-bin-path` 查询**
 - 验证改动进二进制：`strings .build/debug/utility | grep keyword`
 - ⚠️ `package-utility.sh` 曾硬编码 `.build/arm64-apple-macosx/release/utility_utility.bundle` 且包在 `if [ -d ]` 里，新版布局下该目录不存在 → 资源 bundle 被**静默漏拷**（app 18M→9.8M），启动即 `Fatal error: unable to find bundle named utility_utility`（`resource_bundle_accessor.swift`）。资源缺失一律硬失败，不做条件跳过
+- `package-utility.sh` 的 gateway 源码解析顺序：显式 `GATEWAY_REPO`（原样使用，不联网）→ 同级 `../agent-gateway`（存在即用；工作区无未提交改动时自动 `git pull --ff-only`，有改动或拉取失败提示后用本地状态）→ 无同级仓时自动浅克隆/更新 `$HOME/.cache/utility/packaging/agent-gateway`（`GATEWAY_REMOTE`、`GATEWAY_REF` 默认 master、`GATEWAY_CACHE` 可覆盖）；克隆/拉取失败硬失败
 - 版本唯一来源是仓库根 `VERSION`：`package-utility.sh` 每次打包自增 patch 并写回，无文件时以 `INITIAL_VERSION=1.0.93` 起步
 - macOS 26 起 `hdiutil create` 弃用，打包改用 `diskutil image create from --format UDZO --volumeName "$APP_NAME" <暂存目录> "$DMG"`；该命令把源目录的内容铺到卷根，源必须是有 `Utility.app` 的暂存目录，直接指向 `.app` 会把 `Contents/` 铺到根、拖拽安装失效。打包后挂载断言卷根存在 `$APP`，缺了直接失败
 - ⚠️ **bash 3.2 会把紧跟 `$VAR` 的全角字符并入变量名**（`$VERSION（` → `VERSION<乱码>: unbound variable`，`set -u` 下直接退出）：变量后接中文/全角标点必须写 `${VAR}`

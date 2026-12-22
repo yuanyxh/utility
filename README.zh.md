@@ -365,7 +365,7 @@ ai:
 SIGNING_IDENTITY=<证书名或 SHA1> ./scripts/package-utility.sh
 ```
 
-脚本会执行干净 release 构建，同步 gateway wheel、提示词与契约，签名二进制，组装 `Utility.app`（含资源 bundle），签名并校验 bundle，最后生成 `Utility-<版本>.dmg`。`VERSION` 是唯一版本来源，每次打包自动递增。
+脚本会执行干净 release 构建，同步 gateway wheel、提示词与契约，签名二进制，组装 `Utility.app`（含资源 bundle），签名并校验 bundle，最后生成 `Utility-<版本>.dmg`。`VERSION` 是唯一版本来源，每次打包自动递增。gateway 源码优先使用 `GATEWAY_REPO`；未指定时使用同级 `../agent-gateway`（工作区干净时自动拉取），不存在则自动下载并更新到 `~/.cache/utility/packaging/agent-gateway`（可用 `GATEWAY_REMOTE`、`GATEWAY_REF`、`GATEWAY_CACHE` 覆盖）。
 
 `SIGNING_IDENTITY` 可填 `security find-identity -v -p codesigning` 输出的证书名或 SHA1。自签名证书可用于本地；对外分发需要 `Developer ID Application` 证书并公证：
 

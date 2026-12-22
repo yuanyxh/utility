@@ -365,7 +365,7 @@ ai:
 SIGNING_IDENTITY=<cert name or SHA1> ./scripts/package-utility.sh
 ```
 
-The script builds a clean release, syncs the gateway wheel, prompts and contracts, signs the binary, assembles `Utility.app` (including the resource bundle), signs and verifies the bundle, and produces `Utility-<version>.dmg`. `VERSION` is the single version source and is bumped each run.
+The script builds a clean release, syncs the gateway wheel, prompts and contracts, signs the binary, assembles `Utility.app` (including the resource bundle), signs and verifies the bundle, and produces `Utility-<version>.dmg`. `VERSION` is the single version source and is bumped each run. Gateway source comes from `GATEWAY_REPO` when set; otherwise the sibling `../agent-gateway` is used (auto-pulled when clean), or a managed shallow checkout is downloaded and updated at `~/.cache/utility/packaging/agent-gateway` (override with `GATEWAY_REMOTE`, `GATEWAY_REF`, `GATEWAY_CACHE`).
 
 `SIGNING_IDENTITY` accepts a certificate name or SHA1 from `security find-identity -v -p codesigning`. A self-signed certificate works for local use; distribution needs a `Developer ID Application` certificate and notarization:
 
