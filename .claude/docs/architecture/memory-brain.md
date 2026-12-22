@@ -70,7 +70,10 @@
 - 事实写入：`_embed_text`（content + Context）只用于检索与 band 判定；抽取与矛盾判定只传原始 content，
   禁止把 context 送进抽取，避免咨询上下文被抽成个人事实。
 - 实体合并：`entity_merge.py` 精确别名命中自动合并；语义候选经 `entity_merge` 提示词判定，置信 ≥0.8
-  自动合并、低置信写 `entity_merges(decision='candidate')`，source 实体不物理删除，metadata 记 `merged_into`。
+  自动合并、低置信写 `entity_merges(decision='candidate')`，source 实体不物理删除，metadata 记 `merged_into`；
+  确定性阻断原因（类型不符、目标为 URL/路径等）与高置信非同一实体写 `decision='rejected'`，已拒绝或已判定的
+  配对不再重判，仅 `judge_unavailable` 候选重试。候选审查用 `scripts/review_entity_merges.py`（`summary`/`list`/
+  `approve`/`reject`/`reject-blocked`，批量拒绝默认 dry-run，`--apply` 才落库）。
 - 锚点画像：`anchor_profile` 每条事实带 `edge_id/category/slot/polarity/personal`，按 `profile_sort_key`
   （personal、有证据、confidence、supports、valid_from、edge_id）排序，不设拟合阈值；recall 注入前只保留
   personal、polarity != negative 且有证据的事实；`anchor_get` 仍返回全量。
@@ -142,6 +145,7 @@
 | `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、晋升与向量回填（自动备份，`--dry-run`） |
 | `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
+| `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 
 运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。
 

@@ -509,7 +509,7 @@ PYTHONPATH=src .venv/bin/python scripts/known_item_eval.py
 
 **验证**：agent-gateway 全量 379 例通过（1 skipped），`ruff` 通过，`swift build` 通过；生产部署后需复验近邻候选耗时、dry-run 不落盘、归档过滤后的召回数量、超预算时的折叠结果。
 
-## 待办：归档条目物理迁出热层
+## 已完成：归档条目物理迁出热层（2026-12-21，bc9e990，随 Utility 1.3.15 部署）
 
 **现状**：归档只写 `archived=true` / `status=archived`，点仍留在热 collection；检索与日/周任务已排除，但存储与索引仍占热层。
 
@@ -524,7 +524,7 @@ PYTHONPATH=src .venv/bin/python scripts/known_item_eval.py
 
 **风险**：删除不可逆，必须先复制成功再删；与 mem0 内部管理耦合；恢复需要重建向量索引。
 
-**状态**：未开始。当前归档 184 / 4560（约 4%），收益不足以抵消风险。
+**状态**：已完成。归档 pass 无条件把归档点复制到同存储 `<hot>_archive` 后删除热层点，支持 `rollback` 与恢复搬回；无开关与配置键（用户 2026-12-21 决策）。
 
 ## 不做的内容
 
