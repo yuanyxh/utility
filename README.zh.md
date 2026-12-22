@@ -343,7 +343,7 @@ tail -f ~/.cache/utility/summarize.log     # 每日总结
 
 | 配置段 | 作用 |
 | --- | --- |
-| `app`、`notifications`、`general` | 应用行为、启动、语言、日志、HTTP、系统代理 |
+| `app`、`notifications`、`general` | 应用行为、启动、语言、日志、系统代理 |
 | `ai` | OpenAI 兼容端点、密钥、模型、超时 |
 | `modelProxy` | 代理开关与端口、提供方、工具输出去重、输出过滤、客户端表 |
 | `mcp` | 记忆服务、路径、保留策略、神经网、总结、同义词、工具默认值 |

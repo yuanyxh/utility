@@ -171,7 +171,7 @@ final class ConfigValueTests: XCTestCase {
 
     func testLeafPaths() {
         let value = ConfigValue.object([
-            "general": .object(["httpTimeout": .double(30)]),
+            "general": .object(["language": .string("zh")]),
             "mcp": .object([
                 "neuron": .object(["beam": .int(4)]),
                 "empty": .object([:]),
@@ -179,7 +179,7 @@ final class ConfigValueTests: XCTestCase {
         ])
         XCTAssertEqual(
             value.leafPaths(),
-            ["general.httpTimeout", "mcp.empty", "mcp.neuron.beam"]
+            ["general.language", "mcp.empty", "mcp.neuron.beam"]
         )
         XCTAssertEqual(ConfigValue.int(1).leafPaths(prefix: "a"), ["a"])
     }

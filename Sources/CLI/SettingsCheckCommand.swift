@@ -232,8 +232,6 @@ enum SettingsCheckSample {
         model.config.general.proxyEnabled = true
         model.config.general.logMaxSize = 2048
         model.config.general.logBackupCount = 1
-        model.config.general.httpTimeout = 12.5
-        model.config.general.httpRetryCount = 2
         model.config.ai.baseURL = "https://example.invalid/v1"
         model.config.ai.apiKey = "test-key"
         model.config.ai.model = "test-model"

@@ -321,12 +321,6 @@ public struct GeneralConfig: Codable {
     /// Number of log backups
     var logBackupCount: Int = 3
 
-    /// HTTP timeout configuration
-    /// Default HTTP request timeout (seconds), 0 = unlimited
-    var httpTimeout: TimeInterval = 30
-    /// HTTP request retry count
-    var httpRetryCount: Int = 0
-
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -334,8 +328,6 @@ public struct GeneralConfig: Codable {
         proxyEnabled = try c.decodeIfPresent(Bool.self, forKey: .proxyEnabled) ?? false
         logMaxSize = try c.decodeIfPresent(Int.self, forKey: .logMaxSize) ?? 10 * 1024 * 1024
         logBackupCount = try c.decodeIfPresent(Int.self, forKey: .logBackupCount) ?? 3
-        httpTimeout = try c.decodeIfPresent(TimeInterval.self, forKey: .httpTimeout) ?? 30
-        httpRetryCount = try c.decodeIfPresent(Int.self, forKey: .httpRetryCount) ?? 0
     }
 }
 

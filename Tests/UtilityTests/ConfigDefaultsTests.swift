@@ -130,7 +130,7 @@ final class ConfigDefaultsTests: XCTestCase {
                 "neuron": .object(["beam": .int(4), "brain": .object(["replay": .bool(true)])]),
                 "memoryGovernanceApply": .bool(false),
             ]),
-            "general": .object(["httpTimeout": .double(30.0)]),
+            "general": .object(["logMaxSize": .int(2048)]),
         ])
 
         let merged = ConfigManager.mergedWithTemplate(original, template)
@@ -138,14 +138,14 @@ final class ConfigDefaultsTests: XCTestCase {
         XCTAssertEqual(
             merged.added.sorted(),
             [
-                "general.httpTimeout",
+                "general.logMaxSize",
                 "mcp.memoryGovernanceApply",
                 "mcp.neuron.beam",
                 "mcp.neuron.brain.replay",
             ]
         )
         let general = merged.value["general"]
-        XCTAssertEqual(general?["httpTimeout"], .double(30))
+        XCTAssertEqual(general?["logMaxSize"], .int(2048))
     }
 
     func testGatewayMemoryWriterPreservesUnknownKeys() {

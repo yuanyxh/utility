@@ -12,6 +12,7 @@
 - `modelProxy.classifierModel` 写入 `agent-gateway.yaml` 的 `server.proxy.classifierModel`，gateway 经统一 config 入口读取（env `MODEL_PROXY_CLASSIFIER_MODEL` 仅作覆盖）；空串表示不覆盖分类器请求模型，默认值只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
     - ⚠️ 不要用 `K(stringValue:)` 去试探键名：合成 CodingKeys 的 `init?(stringValue:)` 只认 case 名，传 snake_case 恒返回 nil，回退分支会变成死代码（实测过）
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
+- 已移除 `general.httpTimeout` 与 `general.httpRetryCount`：LLM 超时由 `ai.llmTimeout`（gateway `llm.timeout`）与 Swift `ConfigDefaults.defaultAITimeout` 承担；旧配置键按 Codable 未知键忽略，`mergeUnknownKeys` 保存时会保留
 - gateway 配置 schema 由 `contracts/config.json` 导出，宿主 `GatewayConfigSchema.swift` 与 `GatewayConfigWriter` 写前校验未知叶子路径；`runtime.selfManaged` 与 `legacySearch()` 双轨已移除，统一经 `agent-gateway.yaml` 与生成契约读写；配置文件名与环境变量名由生成常量 `GatewayConfigSchema.configFile` / `configEnv` 提供，代码统一走 `GatewayConfigWriter.fileName` / `fileURL(in:)` / `archivePath`
 
 ## 设置窗口（Settings）

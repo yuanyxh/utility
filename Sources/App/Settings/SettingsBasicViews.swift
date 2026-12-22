@@ -58,16 +58,6 @@ struct GeneralSettingsView: View {
                     value: $model.config.general.logBackupCount,
                     help: L10n.Settings.helpLogBackupCount,
                 )
-                SettingsDoubleField(
-                    title: L10n.Settings.fieldHttpTimeout,
-                    value: $model.config.general.httpTimeout,
-                    help: L10n.Settings.helpHttpTimeout,
-                )
-                SettingsIntField(
-                    title: L10n.Settings.fieldHttpRetryCount,
-                    value: $model.config.general.httpRetryCount,
-                    help: L10n.Settings.helpHttpRetryCount,
-                )
             }
             Section(L10n.Settings.groupAi) {
                 SettingsTextField(

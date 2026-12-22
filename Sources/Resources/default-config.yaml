@@ -28,10 +28,6 @@ general:
   logMaxSize: 10485760  # max log file size in bytes before rotation (default 10MB)
   logBackupCount: 3     # max rotated backups kept per log file
 
-  # HTTP timeout
-  httpTimeout: 30       # default HTTP request timeout in seconds
-  httpRetryCount: 0     # HTTP request retry count
-
 # ---------- AI ----------
 ai:
   # OpenAI-compatible API base URL (host only; the client appends /chat/completions)

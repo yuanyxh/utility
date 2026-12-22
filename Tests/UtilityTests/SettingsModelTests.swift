@@ -401,7 +401,6 @@ final class SettingsModelTests: XCTestCase {
         config.app.hideDockIcon = true
         config.notifications.enabled = false
         config.general.proxyEnabled = true
-        config.general.httpRetryCount = 2
         config.ai.baseURL = "https://example.com/v1"
         config.ai.model = "m"
         config.clipboard.excludeApps = ["A"]

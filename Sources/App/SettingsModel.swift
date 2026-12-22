@@ -224,7 +224,6 @@ final class SettingsModel: ObservableObject {
 
         range(L10n.Settings.fieldClipboardPollInterval, config.clipboard.pollInterval, 0.05, 5)
         range(L10n.Settings.fieldFontSize, config.terminal.fontSize, 8, 32)
-        nonNegative(L10n.Settings.fieldHttpTimeout, config.general.httpTimeout)
         nonNegative(L10n.Settings.fieldClipboardMaxDays, Double(config.clipboard.maxDays))
         nonNegative(L10n.Settings.fieldMaxAgeDays, Double(config.rss.daily.maxAgeDays))
 
@@ -239,7 +238,6 @@ final class SettingsModel: ObservableObject {
 
         nonNegative(L10n.Settings.fieldLogMaxSize, config.general.logMaxSize)
         nonNegative(L10n.Settings.fieldLogBackupCount, config.general.logBackupCount)
-        nonNegative(L10n.Settings.fieldHttpRetryCount, config.general.httpRetryCount)
         cron(L10n.Settings.fieldRssDailyCron, config.rss.daily.cron)
         nonNegative(L10n.Settings.fieldTerminalMaxSessions, config.terminal.maxSessions)
 

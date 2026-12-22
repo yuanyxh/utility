@@ -343,7 +343,7 @@ The Settings window (`⌘,`) exposes every key in `default-config.yaml` with a s
 
 | Section | Purpose |
 | --- | --- |
-| `app`, `notifications`, `general` | app behavior, launch, language, logging, HTTP, system proxy |
+| `app`, `notifications`, `general` | app behavior, launch, language, logging, system proxy |
 | `ai` | OpenAI-compatible endpoint, key, model, timeout |
 | `modelProxy` | proxy enable/port, providers, tool-output dedup, output filter, client tables |
 | `mcp` | memory service, paths, retention, neuron network, summary, synonyms, tool defaults |

@@ -10,8 +10,6 @@ enum SettingsCatalog {
         "general.proxyEnabled",
         "general.logMaxSize",
         "general.logBackupCount",
-        "general.httpTimeout",
-        "general.httpRetryCount",
         "ai.baseURL",
         "ai.apiKey",
         "ai.model",
