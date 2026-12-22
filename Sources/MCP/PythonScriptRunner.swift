@@ -109,9 +109,6 @@ enum PythonScriptRunner {
         let username = NSUserName()
         if !username.isEmpty { env["GATEWAY_USER_ID"] = username }
         let general = ConfigManager.shared.config.general
-        if general.httpTimeout > 0 {
-            env["SERVER_TIMEOUT"] = String(general.httpTimeout)
-        }
         if general.proxyEnabled, let proxyURL = URLSessionManager.shared.systemProxyURL {
             let proxyString = proxyURL.absoluteString
             env["HTTP_PROXY"] = proxyString

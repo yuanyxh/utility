@@ -382,7 +382,8 @@ final class RSSDigestService {
                     "thinking": .object(["type": .string("enabled")]),
                     "reasoning_effort": .string("low"),
                 ],
-                label: "rss_preview"
+                label: "rss_preview",
+                background: true
             )
             let trimmed = translated.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return text }

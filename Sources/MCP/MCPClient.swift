@@ -38,6 +38,12 @@ final class MCPClient {
         )
     }
 
+    static func chatTransportTimeout(for timeout: TimeInterval, background: Bool) -> TimeInterval {
+        let policy = background ? LLMRetryPolicy.background : LLMRetryPolicy.singleAttempt
+        let retryDelay = policy.maxAttempts > 1 ? policy.delay(afterAttempt: 1) : 0
+        return timeout * Double(policy.maxAttempts) + retryDelay + 30
+    }
+
     /// Single-turn chat; business prompts stay on the host side.
     func chat(
         prompt: String,
@@ -46,7 +52,8 @@ final class MCPClient {
         timeout: TimeInterval = 120,
         disableThinking: Bool = false,
         extraBody: [String: ConfigValue] = [:],
-        label: String = "host_chat"
+        label: String = "host_chat",
+        background: Bool = false
     ) async throws -> String {
         let result: ChatResult = try await postJSON(
             "/api/llm/chat",
@@ -57,12 +64,13 @@ final class MCPClient {
                 timeout: timeout,
                 disableThinking: disableThinking,
                 extraBody: extraBody,
-                label: label
+                label: label,
+                background: background
             ),
-            timeout: timeout + 30
+            timeout: Self.chatTransportTimeout(for: timeout, background: background)
         )
         guard result.ok, let text = result.text else {
-            throw MCPError.serverError(200, result.error ?? "chat failed")
+            throw MCPError.llmError(kind: result.kind, message: result.error ?? "chat failed")
         }
         return text
     }
@@ -194,9 +202,10 @@ private struct ChatRequest: Encodable {
     let disableThinking: Bool
     let extraBody: [String: ConfigValue]
     let label: String
+    let background: Bool
 
     enum CodingKeys: String, CodingKey {
-        case prompt, system, timeout, label
+        case prompt, system, timeout, label, background
         case maxTokens = "max_tokens"
         case disableThinking = "disable_thinking"
         case extraBody = "extra_body"
@@ -260,6 +269,7 @@ private struct ChatResult: Decodable {
     let ok: Bool
     let text: String?
     let error: String?
+    let kind: String?
 }
 
 // MARK: - Quality scoring
@@ -326,6 +336,7 @@ enum MCPError: Error, LocalizedError {
     case invalidURL(String)
     case invalidResponse
     case serverError(Int, String)
+    case llmError(kind: String?, message: String)
 
     var errorDescription: String? {
         switch self {
@@ -335,6 +346,8 @@ enum MCPError: Error, LocalizedError {
             "Invalid server response"
         case .serverError(let code, let msg):
             "Server \(code): \(msg)"
+        case .llmError(let kind, let message):
+            kind.map { "LLM \($0): \(message)" } ?? "LLM error: \(message)"
         }
     }
 }

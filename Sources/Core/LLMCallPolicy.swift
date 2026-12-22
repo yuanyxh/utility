@@ -1,0 +1,127 @@
+import Foundation
+
+func elapsedMilliseconds(since start: Date) -> Int {
+    max(0, Int(Date().timeIntervalSince(start) * 1000))
+}
+
+/// Protocol-agnostic LLM failure taxonomy shared by Swift clients.
+public enum LLMFailureKind: String, Codable, Sendable {
+    case unconfigured
+    case timeoutRead = "timeout_read"
+    case timeoutConnect = "timeout_connect"
+    case timeoutWrite = "timeout_write"
+    case timeoutPool = "timeout_pool"
+    case connection
+    case protocolViolation = "protocol"
+    case cancelled
+    case httpAuth = "http_auth"
+    case httpQuota = "http_quota"
+    case httpRateLimit = "http_rate_limit"
+    case httpClient = "http_client"
+    case httpServer = "http_server"
+    case invalidResponse = "invalid_response"
+    case empty
+    case invalidURL = "invalid_url"
+    case encodeFailed = "encode_failed"
+    case unknown
+
+    public var isRetryable: Bool {
+        switch self {
+        case .timeoutRead, .timeoutConnect, .timeoutWrite, .timeoutPool,
+            .connection, .protocolViolation, .httpRateLimit, .httpServer:
+            return true
+        default:
+            return false
+        }
+    }
+
+    public static func from(httpStatus status: Int) -> LLMFailureKind {
+        switch status {
+        case 401, 403:
+            return .httpAuth
+        case 402:
+            return .httpQuota
+        case 429:
+            return .httpRateLimit
+        case 500...599:
+            return .httpServer
+        default:
+            return .httpClient
+        }
+    }
+}
+
+/// Bounded transient retry; total attempts never exceed two.
+public struct LLMRetryPolicy: Equatable, Sendable {
+    public static let maxAttemptsCap = 2
+    public static let singleAttempt = LLMRetryPolicy()
+    public static let background = LLMRetryPolicy(maxAttempts: maxAttemptsCap)
+
+    public let maxAttempts: Int
+    public let baseDelay: TimeInterval
+
+    public init(maxAttempts: Int = 1, baseDelay: TimeInterval = 0.5) {
+        self.maxAttempts = min(max(1, maxAttempts), Self.maxAttemptsCap)
+        self.baseDelay = max(0, baseDelay)
+    }
+
+    public func delay(afterAttempt attempt: Int) -> TimeInterval {
+        guard attempt >= 1, baseDelay > 0 else { return 0 }
+        return baseDelay * pow(2, Double(attempt - 1))
+    }
+}
+
+/// Structured debug.log payload for LLM protocol calls.
+struct LLMCallLogEvent: Encodable {
+    let event: String
+    let label: String
+    let kind: String
+    let attempt: Int
+    let attempts: Int
+    let durationMs: Int
+    let status: Int?
+    let error: String?
+    let delayMs: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case event, label, kind, attempt, attempts, status, error
+        case durationMs = "duration_ms"
+        case delayMs = "delay_ms"
+    }
+}
+
+enum LLMCallLog {
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
+
+    static func emit(
+        event: String,
+        label: String,
+        kind: LLMFailureKind? = nil,
+        attempt: Int,
+        attempts: Int,
+        durationMs: Int,
+        status: Int? = nil,
+        error: String? = nil,
+        delayMs: Int? = nil,
+    ) {
+        let payload = LLMCallLogEvent(
+            event: event,
+            label: label,
+            kind: kind?.rawValue ?? "",
+            attempt: attempt,
+            attempts: attempts,
+            durationMs: durationMs,
+            status: status,
+            error: error,
+            delayMs: delayMs,
+        )
+        guard let data = try? encoder.encode(payload),
+            let text = String(data: data, encoding: .utf8)
+        else { return }
+        debugLog("[llm] \(text)")
+    }
+}

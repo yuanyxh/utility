@@ -112,7 +112,10 @@ public final class Translator {
             firstRequest: makeRequest(text: text, source: source, target: target),
             retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
             chat: { request, done in
-                client.chat(request: request, baseURL: config.ai.baseURL, completion: done)
+                client.chat(
+                    request: request, baseURL: config.ai.baseURL,
+                    label: "translate", completion: done
+                )
             },
             completion: completion,
         )
@@ -142,7 +145,10 @@ public final class Translator {
                 firstRequest: makeRequest(text: text, source: source, target: target),
                 retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
                 chat: { request, done in
-                    client.chat(request: request, baseURL: config.ai.baseURL, completion: done)
+                    client.chat(
+                        request: request, baseURL: config.ai.baseURL,
+                        label: "translate", completion: done
+                    )
                 },
                 completion: { content, error in
                     if let error {

@@ -107,10 +107,18 @@ public final class OpenAIClient {
     private let timeout: TimeInterval
 
     /// timeout: read from config; 0 = use the default value (`ConfigDefaults.defaultAITimeout`)
-    public init(apiKey: String, timeout: TimeInterval = 0) {
+    public convenience init(apiKey: String, timeout: TimeInterval = 0) {
+        self.init(
+            apiKey: apiKey,
+            timeout: timeout,
+            session: URLSessionManager.shared.session,
+        )
+    }
+
+    init(apiKey: String, timeout: TimeInterval = 0, session: URLSession) {
         self.apiKey = apiKey
         self.timeout = timeout > 0 ? timeout : ConfigDefaults.defaultAITimeout
-        session = URLSessionManager.shared.session
+        self.session = session
     }
 
     // MARK: - Request builder
@@ -139,62 +147,236 @@ public final class OpenAIClient {
     public func chat(
         request req: OpenAIChatRequest,
         baseURL: String,
+        label: String = "openai_chat",
+        retryPolicy: LLMRetryPolicy = .singleAttempt,
         completion: @escaping (Result<OpenAIChatResponse, Error>) -> Void,
     ) -> URLSessionDataTask? {
         let urlRequest: URLRequest
         do {
             urlRequest = try makeURLRequest(req, baseURL: baseURL)
         } catch {
-            completion(.failure(error))
+            let failure = OpenAIError.normalize(error)
+            LLMCallLog.emit(
+                event: "llm_call_failed",
+                label: label,
+                kind: failure.kind,
+                attempt: 1,
+                attempts: retryPolicy.maxAttempts,
+                durationMs: 0,
+                status: failure.statusCode,
+                error: failure.logMessage,
+            )
+            completion(.failure(failure))
             return nil
         }
+        return performCallback(
+            urlRequest: urlRequest,
+            label: label,
+            retryPolicy: retryPolicy,
+            attempt: 1,
+            started: Date(),
+            completion: completion,
+        )
+    }
 
+    private func performCallback(
+        urlRequest: URLRequest,
+        label: String,
+        retryPolicy: LLMRetryPolicy,
+        attempt: Int,
+        started: Date,
+        completion: @escaping (Result<OpenAIChatResponse, Error>) -> Void,
+    ) -> URLSessionDataTask? {
         let task = session.dataTask(with: urlRequest) { data, response, error in
+            let result: Result<OpenAIChatResponse, OpenAIError>
             if let error {
-                completion(.failure(error))
-                return
+                result = .failure(OpenAIError.normalize(error))
+            } else if let httpResponse = response as? HTTPURLResponse {
+                if httpResponse.statusCode != 200 {
+                    let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                    result = .failure(.httpError(httpResponse.statusCode, body))
+                } else if let data {
+                    do {
+                        result = .success(try JSONDecoder().decode(OpenAIChatResponse.self, from: data))
+                    } catch {
+                        result = .failure(.decodeFailed(error, data))
+                    }
+                } else {
+                    result = .failure(.emptyData)
+                }
+            } else {
+                result = .failure(.invalidResponse)
             }
-            guard let httpResponse = response as? HTTPURLResponse else {
-                completion(.failure(OpenAIError.invalidResponse))
-                return
-            }
-            guard httpResponse.statusCode == 200 else {
-                let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                completion(.failure(OpenAIError.httpError(httpResponse.statusCode, body)))
-                return
-            }
-            guard let data else {
-                completion(.failure(OpenAIError.emptyData))
-                return
-            }
-            do {
-                let result = try JSONDecoder().decode(OpenAIChatResponse.self, from: data)
-                completion(.success(result))
-            } catch {
-                completion(.failure(OpenAIError.decodeFailed(error, data)))
+
+            switch result {
+            case .success(let response):
+                LLMCallLog.emit(
+                    event: "llm_call_ok",
+                    label: label,
+                    attempt: attempt,
+                    attempts: retryPolicy.maxAttempts,
+                    durationMs: elapsedMilliseconds(since: started),
+                )
+                completion(.success(response))
+            case .failure(let failure):
+                self.handleCallbackFailure(
+                    failure,
+                    urlRequest: urlRequest,
+                    label: label,
+                    retryPolicy: retryPolicy,
+                    attempt: attempt,
+                    started: started,
+                    completion: completion,
+                )
             }
         }
         task.resume()
         return task
     }
 
+    private func handleCallbackFailure(
+        _ failure: OpenAIError,
+        urlRequest: URLRequest,
+        label: String,
+        retryPolicy: LLMRetryPolicy,
+        attempt: Int,
+        started: Date,
+        completion: @escaping (Result<OpenAIChatResponse, Error>) -> Void,
+    ) {
+        let duration = elapsedMilliseconds(since: started)
+        if attempt < retryPolicy.maxAttempts, failure.kind.isRetryable {
+            let delay = retryPolicy.delay(afterAttempt: attempt)
+            LLMCallLog.emit(
+                event: "llm_call_retry",
+                label: label,
+                kind: failure.kind,
+                attempt: attempt,
+                attempts: retryPolicy.maxAttempts,
+                durationMs: duration,
+                status: failure.statusCode,
+                error: failure.logMessage,
+                delayMs: Int(delay * 1000),
+            )
+            let retry = { [self] in
+                _ = self.performCallback(
+                    urlRequest: urlRequest,
+                    label: label,
+                    retryPolicy: retryPolicy,
+                    attempt: attempt + 1,
+                    started: started,
+                    completion: completion,
+                )
+            }
+            if delay > 0 {
+                DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: retry)
+            } else {
+                DispatchQueue.global().async(execute: retry)
+            }
+            return
+        }
+        LLMCallLog.emit(
+            event: "llm_call_failed",
+            label: label,
+            kind: failure.kind,
+            attempt: attempt,
+            attempts: retryPolicy.maxAttempts,
+            durationMs: duration,
+            status: failure.statusCode,
+            error: failure.logMessage,
+        )
+        completion(.failure(failure))
+    }
+
     // MARK: - Async
 
-    public func chat(request req: OpenAIChatRequest, baseURL: String) async throws
-        -> OpenAIChatResponse
-    {
-        let urlRequest = try makeURLRequest(req, baseURL: baseURL)
-        let (data, response) = try await session.data(for: urlRequest)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw OpenAIError.invalidResponse
+    public func chat(
+        request req: OpenAIChatRequest,
+        baseURL: String,
+        label: String = "openai_chat",
+        retryPolicy: LLMRetryPolicy = .singleAttempt,
+    ) async throws -> OpenAIChatResponse {
+        let urlRequest: URLRequest
+        do {
+            urlRequest = try makeURLRequest(req, baseURL: baseURL)
+        } catch {
+            let failure = OpenAIError.normalize(error)
+            LLMCallLog.emit(
+                event: "llm_call_failed",
+                label: label,
+                kind: failure.kind,
+                attempt: 1,
+                attempts: retryPolicy.maxAttempts,
+                durationMs: 0,
+                status: failure.statusCode,
+                error: failure.logMessage,
+            )
+            throw failure
         }
-        guard httpResponse.statusCode == 200 else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw OpenAIError.httpError(httpResponse.statusCode, body)
+        let started = Date()
+        var attempt = 1
+        while true {
+            do {
+                let (data, response) = try await session.data(for: urlRequest)
+                guard let httpResponse = response as? HTTPURLResponse else {
+                    throw OpenAIError.invalidResponse
+                }
+                guard httpResponse.statusCode == 200 else {
+                    let body = String(data: data, encoding: .utf8) ?? ""
+                    throw OpenAIError.httpError(httpResponse.statusCode, body)
+                }
+                let decoded: OpenAIChatResponse
+                do {
+                    decoded = try JSONDecoder().decode(OpenAIChatResponse.self, from: data)
+                } catch {
+                    throw OpenAIError.decodeFailed(error, data)
+                }
+                LLMCallLog.emit(
+                    event: "llm_call_ok",
+                    label: label,
+                    attempt: attempt,
+                    attempts: retryPolicy.maxAttempts,
+                    durationMs: elapsedMilliseconds(since: started),
+                )
+                return decoded
+            } catch {
+                let failure = OpenAIError.normalize(error)
+                let duration = elapsedMilliseconds(since: started)
+                if attempt < retryPolicy.maxAttempts, failure.kind.isRetryable {
+                    let delay = retryPolicy.delay(afterAttempt: attempt)
+                    LLMCallLog.emit(
+                        event: "llm_call_retry",
+                        label: label,
+                        kind: failure.kind,
+                        attempt: attempt,
+                        attempts: retryPolicy.maxAttempts,
+                        durationMs: duration,
+                        status: failure.statusCode,
+                        error: failure.logMessage,
+                        delayMs: Int(delay * 1000),
+                    )
+                    if delay > 0 {
+                        do {
+                            try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                        } catch {
+                            throw OpenAIError.cancelled
+                        }
+                    }
+                    attempt += 1
+                    continue
+                }
+                LLMCallLog.emit(
+                    event: "llm_call_failed",
+                    label: label,
+                    kind: failure.kind,
+                    attempt: attempt,
+                    attempts: retryPolicy.maxAttempts,
+                    durationMs: duration,
+                    status: failure.statusCode,
+                    error: failure.logMessage,
+                )
+                throw failure
+            }
         }
-
-        return try JSONDecoder().decode(OpenAIChatResponse.self, from: data)
     }
 
     // MARK: - Stream
@@ -204,6 +386,7 @@ public final class OpenAIClient {
     public func stream(
         request req: OpenAIChatRequest,
         baseURL: String,
+        label: String = "openai_chat",
         onToken: @escaping (String) -> Void,
         onComplete: @escaping (Result<Void, Error>) -> Void,
     ) -> URLSessionDataTask? {
@@ -211,12 +394,29 @@ public final class OpenAIClient {
         do {
             urlRequest = try makeURLRequest(req, baseURL: baseURL)
         } catch {
-            onComplete(.failure(error))
+            let failure = OpenAIError.normalize(error)
+            LLMCallLog.emit(
+                event: "llm_call_failed",
+                label: label,
+                kind: failure.kind,
+                attempt: 1,
+                attempts: 1,
+                durationMs: 0,
+                status: failure.statusCode,
+                error: failure.logMessage,
+            )
+            onComplete(.failure(failure))
             return nil
         }
 
         let parser = SSEParser()
-        let delegate = StreamDelegate(parser: parser, onToken: onToken, onComplete: onComplete)
+        let delegate = StreamDelegate(
+            parser: parser,
+            label: label,
+            started: Date(),
+            onToken: onToken,
+            onComplete: onComplete,
+        )
         let streamConfig = URLSessionManager.shared.session.configuration.copy() as! URLSessionConfiguration
         let streamSession = URLSession(
             configuration: streamConfig,
@@ -224,7 +424,7 @@ public final class OpenAIClient {
             delegateQueue: nil,
         )
         let task = streamSession.dataTask(with: urlRequest)
-        // Retain the session reference to prevent the session from being released early when the task does not retain it
+        // Retain the session reference to prevent the session from being released early
         delegate.session = streamSession
         task.resume()
         return task
@@ -234,18 +434,24 @@ public final class OpenAIClient {
 
     private final class StreamDelegate: NSObject, URLSessionDataDelegate {
         private let parser: SSEParser
+        private let label: String
+        private let started: Date
         private let onToken: (String) -> Void
         private let onComplete: (Result<Void, Error>) -> Void
         private var hasCompleted = false
-        /// Retain the streamSession reference to prevent it from being released while the task is running
+        /// Retain the streamSession reference to prevent it from releasing while running
         var session: URLSession?
 
         init(
             parser: SSEParser,
+            label: String,
+            started: Date,
             onToken: @escaping (String) -> Void,
             onComplete: @escaping (Result<Void, Error>) -> Void,
         ) {
             self.parser = parser
+            self.label = label
+            self.started = started
             self.onToken = onToken
             self.onComplete = onComplete
         }
@@ -280,7 +486,7 @@ public final class OpenAIClient {
 
         func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
             if let error {
-                complete(.failure(error))
+                complete(.failure(OpenAIError.normalize(error)))
                 return
             }
             if !hasCompleted {
@@ -296,7 +502,30 @@ public final class OpenAIClient {
         private func complete(_ result: Result<Void, Error>) {
             guard !hasCompleted else { return }
             hasCompleted = true
-            onComplete(result)
+            switch result {
+            case .success:
+                LLMCallLog.emit(
+                    event: "llm_call_ok",
+                    label: label,
+                    attempt: 1,
+                    attempts: 1,
+                    durationMs: elapsedMilliseconds(since: started),
+                )
+                onComplete(.success(()))
+            case .failure(let error):
+                let failure = OpenAIError.normalize(error)
+                LLMCallLog.emit(
+                    event: "llm_call_failed",
+                    label: label,
+                    kind: failure.kind,
+                    attempt: 1,
+                    attempts: 1,
+                    durationMs: elapsedMilliseconds(since: started),
+                    status: failure.statusCode,
+                    error: failure.logMessage,
+                )
+                onComplete(.failure(failure))
+            }
             session?.invalidateAndCancel()
             session = nil
         }
@@ -312,6 +541,84 @@ public enum OpenAIError: Error, LocalizedError {
     case httpError(Int, String)
     case encodeFailed(Error)
     case decodeFailed(Error, Data)
+    case timeout
+    case transport(String)
+    case cancelled
+    case unknown(String)
+
+    public var kind: LLMFailureKind {
+        switch self {
+        case .invalidURL:
+            return .invalidURL
+        case .invalidResponse:
+            return .invalidResponse
+        case .emptyData:
+            return .empty
+        case .httpError(let code, _):
+            return LLMFailureKind.from(httpStatus: code)
+        case .encodeFailed:
+            return .encodeFailed
+        case .decodeFailed:
+            return .invalidResponse
+        case .timeout:
+            return .timeoutRead
+        case .transport:
+            return .connection
+        case .cancelled:
+            return .cancelled
+        case .unknown:
+            return .unknown
+        }
+    }
+
+    public var isRetryable: Bool {
+        kind.isRetryable
+    }
+
+    public var statusCode: Int? {
+        if case .httpError(let code, _) = self {
+            return code
+        }
+        return nil
+    }
+
+    var logMessage: String {
+        switch self {
+        case .httpError(let code, _):
+            return "HTTP \(code)"
+        case .timeout:
+            return "timeout"
+        case .cancelled:
+            return "cancelled"
+        case .invalidURL:
+            return "invalid_url"
+        case .invalidResponse:
+            return "invalid_response"
+        case .emptyData:
+            return "empty_data"
+        case .encodeFailed(let error), .decodeFailed(let error, _):
+            return error.localizedDescription
+        case .transport(let message), .unknown(let message):
+            return message
+        }
+    }
+
+    public static func normalize(_ error: Error) -> OpenAIError {
+        if let existing = error as? OpenAIError {
+            return existing
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut:
+                return .timeout
+            case .cancelled:
+                return .cancelled
+            default:
+                return .transport(urlError.localizedDescription)
+            }
+        }
+        return .unknown(error.localizedDescription)
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -328,6 +635,10 @@ public enum OpenAIError: Error, LocalizedError {
         case .decodeFailed(let error, let data):
             let preview = String(data: data, encoding: .utf8)?.prefix(200) ?? ""
             return L10n.Error.parseFailed(message: "\(error.localizedDescription)\n\(preview)")
+        case .timeout, .cancelled:
+            return L10n.Error.apiFailed
+        case .transport(let message), .unknown(let message):
+            return message
         }
     }
 }
