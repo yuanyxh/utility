@@ -16,6 +16,7 @@
 
 ## 进行中
 
+- 2026-12-23 两仓重复代码收敛 T1-T10 完成并随 Utility 1.3.26 部署核验：生产 venv 25 个修改/新增 gateway 模块与源码一致，48 个提示词、16 份 bundle 契约一致，wheel 含 `config_defaults.py`/`parsers/common.py`/`memory/backup.py`；9001 `/health` ok、8613 HTTP 200，启动后 `server.log`/`debug.log` 无 ERROR/Traceback；用户已授权提交并推送。
 - 2026-12-23 记忆锚点相关性本地化已随 Utility 1.3.25 部署并核验；两仓改动仍未提交，待你确认是否提交/推送及是否用 `backfill_fact_embeddings.py --apply` 预热剩余 364 条 fact 嵌入（当前生产已懒回填 self 40 条，其余锚点首次 recall 时按需回填）。
 - 2026-12-23 冷层空正文已闭环：存量 1,021 条回填完成且自 2026-11-09 起不再产生；待你确认是否提交 `agent-gateway` 新增回填脚本与测试。
 - 2026-12-22 两仓类型安全改造已完成代码、两轮独立 review、复核修复、VM 隔离端到端验证并随 Utility 1.3.19 部署核验，用户已明确授权本轮提交推送；残余限制见 `.agent/plans/2026-12-21-two-repo-type-safety/tasks.md`。
@@ -33,6 +34,7 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-23 | Utility 1.3.26 部署核验 | 二进制 15:13:38；utility 27303（15:14:15）、MCP 27341 / proxy 27340（15:14:18）；9001 `/health` ok、8613 HTTP 200；生产 venv 25 个修改/新增 gateway 模块与源码一致、48 提示词一致、16 份 bundle 契约一致；wheel 含新模块；`server.log`/`debug.log` 无 ERROR/Traceback（L2） |
 | 2026-12-23 | `swift build` / `bash scripts/run-tests.sh` / `bash scripts/e2e-settings.sh` / 契约与 i18n 检查（相关性本地化） | 通过：263 tests 0 failures、9/9 checks、overfitting 538 files 0 findings、dynamic access 2 hits 白名单；coverage 125/125、roundtrip ok、生产配置哈希未变；contracts 16 项、7 生成器、l10n 726 keys、prompts 24/5 groups（L1/L2） |
 | 2026-12-23 | VM `utility-env` 隔离 L3 实测（gateway 本地相关性，复制生产 v8 库 + Qdrant + 模型） | 通过：dry-run 只读 404/404；v9 迁移+`pre-v9` 备份；懒回填 40 → 复用 0（选择稳定）；apply 补 364 共 404、哈希全匹配、幂等+备份；质量 9 样本 topK 9/9 vs 9/9、top1 4/9 vs 2/9、reranker 9/9；anchor p50 607ms/p95 698ms、总 p50 2.62s/p95 3.42s；降级 `lexical_vector` kept 8；mock LLM 0 请求、日志 0 ERROR/Traceback 且无隐私泄漏；VM/宿主临时文件入废纸篓、VM 已停、端口无残留 |
 | 2026-12-23 | `scripts/backfill_cold_fact.py` dry-run / `--apply`（gateway） | 存量 1,021 条冷层节点回填 `metadata.fact`，冷层 1,838/1,838 全部有 `fact`，备份 `memory_graph.sqlite.bak-20261223091357`；复跑幂等 `to_update=0`、`integrity_check=ok`、9001 `/health` ok；`tests/test_cold_fact_backfill.py` 2 tests OK、ruff/mypy 通过（L2） |

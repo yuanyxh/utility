@@ -401,3 +401,12 @@
   - 补充质量探针（同一副本、9 条仅谓词短查询）：top1 3/9 vs 基线 2/9、topK 6/9 vs 9/9、1 次空选择；严格正分阈值过滤导致短谓词查询召回偏低，作为实测边界记录，本轮未调整阈值。
 - 清理与残留：VM `/tmp/fact-relevance-e2e` 移入 VM `~/.Trash/fact-relevance-e2e-20261223`；宿主机 staging `/tmp/fact-relevance-e2e-host-20261223` 移入宿主 `~/.Trash`；`lume stop utility-env` 成功；VM 内无测试进程，宿主 19031-19034/19053/19099 无监听；宿主生产 `memory_graph.sqlite` 实测前后 mtime 09:57:24/size 224575488 未变，未执行回填或迁移（宿主既有 9001 进程未由本轮启动；任务收尾按规则记录记忆的正常写入除外）。
 - 限制：不启动 GUI，不调用真实 LLM/外网；质量样本由复制库事实构造（含事实文本或谓词），不代表真实自然语言查询分布；VM 依赖版本（fastembed 0.9.1/onnxruntime 1.31.1）与宿主（0.10.0/1.32.0）不同；未在 VM 重复 wheel 打包安装与宿主全量门禁。
+
+## 2026-12-23 两仓重复代码收敛隔离端到端
+
+- Level: process。临时 `HOME`/`CFFIXED_USER_HOME`、临时项目与临时 `GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`，显式 unset 继承的 `MCP_PORT=9001`；不注入生产凭据，不写入生产配置、SQLite 或 Qdrant。
+- 被测：utility 当前 debug 产物与 gateway 当前工作树源码。
+- utility：`SKIP_BUILD=1 bash scripts/e2e-isolated.sh` 通过（4 符号 / 2 边 → 增量 6 符号、lookup/impact ok、indexer 注册清理）；`SKIP_BUILD=1 bash scripts/e2e-settings.sh` 通过（coverage 125/125、roundtrip ok、14 分类渲染、生产配置哈希未变）；`bash scripts/run-tests.sh` 全通过（266 Swift tests、契约/i18n/架构/动态访问/过拟合门）。
+- gateway：隔离环境定向 unittest 454 tests OK（备份、快照、图解析器、配置默认值、契约、MCP schema、LLM 稳定性等），补跑实体/MCP/LLM 相关 130 tests OK；`--check-config-schema`、`--check-contracts` 通过；`scripts/check_overfitting.py` 0 findings。
+- T10 补验：gateway 在临时 `HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH` 下全量 unittest `1567 tests OK (skipped=1)`；utility 契约检查与 `run-tests.sh` 全通过。
+- 清理：临时目录移入 `~/.Trash`；无残留子进程。
