@@ -1,6 +1,6 @@
 # 架构收敛与可观测性协议化 总纲任务清单
 
-- [ ] 阶段 1 模块收敛（依赖：无，详见 `stages/01-module-convergence/tasks.md`）
+- [x] 阶段 1 模块收敛（依赖：无，详见 `stages/01-module-convergence/tasks.md`）
 - [ ] 阶段 2 状态显式化（依赖：阶段 1）
 - [ ] 阶段 3 性能与一致性（依赖：阶段 2）
 - [ ] 阶段 4 可观测性契约（依赖：阶段 2、阶段 3）
@@ -8,9 +8,9 @@
 
 ## 检查点 A（阶段 1）
 
-- [ ] 全量测试、ruff、mypy、overfitting 通过
-- [ ] `code_review` 无未修复问题
-- [ ] 隔离 L3 smoke 通过
+- [x] 全量测试、ruff、mypy、overfitting 通过
+- [x] `code_review` 无未修复问题
+- [x] 隔离 L3 smoke 通过（退出码说明见阶段 1 tasks.md）
 
 ## 检查点 B（阶段 2）
 

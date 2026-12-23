@@ -4,7 +4,7 @@
 **背景：** 锚点画像摘要落地后暴露出结构性债务：`anchors.py` 1770 行、`anchor_summary.py` 1182 行、`server.py` 1761 行；`anchor_summary.py` 存在模块级可变队列状态且去重键不含 `db_path`；`anchor_list`/状态统计存在 N+1；跨仓分组、测试断言与文档计数多次靠人工同步；可观测字段分散且无横切契约。
 **架构：** 按五个阶段推进：模块按边界拆分且外部语义不变 → 刷新运行时改为显式对象并由上下文绑定 → 批量查询与状态判定收口 → 新增 `contracts/observability.json` 横切契约 → 生成与门禁替代人工同步、文档去重。每个阶段独立完成实现、全量校验、`code_review` 与隔离 L3 端到端验证后再进入下一阶段。
 **技术栈：** Python 3.12、Swift/AppKit/SPM、SQLite WAL、MCP 2.x、JSON 契约（`contracts/*.json`）。
-**计划状态：** 待批准
+**计划状态：** 阶段 1 已完成（2026-12-23）；阶段 2-5 待逐阶段审核
 **依据：** 用户 2026-12-23 要求；`.claude/CLAUDE.md`、`.claude/docs/architecture/{memory-brain,mcp-server,contracts}.md`；锚点摘要计划 `.agent/plans/2026-12-23-anchor-related-summary/`。
 
 ## 非目标
@@ -123,9 +123,9 @@ flowchart TD
 
 ### 检查点 A（阶段 1 后）
 
-- [ ] 拆分后全部既有测试、ruff、mypy、overfitting 通过
-- [ ] `code_review` 结论为可合并或问题已修复复检
-- [ ] 隔离 L3：MCP 启停、tools/list、`anchor_get`/`anchor_list`/`recall` 响应字段与拆分前一致
+- [x] 拆分后全部既有测试、ruff、mypy、overfitting 通过
+- [x] `code_review` 结论为可合并或问题已修复复检（4 项发现已修复，全量复跑通过）
+- [x] 隔离 L3：MCP 启停、tools/list、`anchor_get`/`anchor_list`/`recall` 响应字段与拆分前一致（退出码说明见阶段 1 tasks.md）
 
 ### 检查点 B（阶段 2 后）
 
@@ -179,6 +179,6 @@ flowchart TD
 
 ## 批准记录
 
-- 状态：待批准
-- 批准人：
-- 批准时间：
+- 状态：阶段 1 已批准并完成（2026-12-23）；阶段 2-5 待每阶段开始前逐阶段提交计划审核
+- 批准人：用户
+- 批准时间：2026-12-23（UTC+8）

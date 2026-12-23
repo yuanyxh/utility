@@ -67,7 +67,7 @@
 
 ## 宿主侧接入补充（2026-11-03 从 AGENTS.md 迁入）
 
-- server.py 只保留入口 / HTTP endpoints / 项目与网页工具；记忆子系统在 `server_memory.py`，记忆图工具在 `server_memory_graph.py`，宿主 REST 能力在 `server_rest.py`，工具注册在 `server_tools.py`，工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`，共享工具在 `server_utils.py`。`hot_memory` / `qdrant` 运行态一律经 `core/runtime_state.py` 存取，禁止模块级全局
+- server.py 保留入口 / 健康 / 中间件 / 工具分发与项目与网页工具；记忆 handler 在 `server_memory.py`（remember/forget）、`server_anchor_tools.py`（`anchor_get`/`anchor_list`）、`server_recall_tools.py`（`recall`/`catch_up`），记忆图工具在 `server_memory_graph.py`，宿主 REST 能力在 `server_rest.py` 与 `server_rest_api.py`（从 server.py 拆出的端点集合），应用装配、后台调度与 uvicorn 生命周期在 `server_app.py`，工具注册在 `server_tools.py` 与 `server_utils.py`（共享 `HANDLERS`/`register`），工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`。`hot_memory` / `qdrant` 运行态一律经 `core/runtime_state.py` 存取，禁止模块级全局
 - `token_proxy.handle_proxy` 只做编排：`_prepare_request` → `_apply_rewrites` → `_forward`，共享字段放在 `_ProxyState`
 - 常驻进程（server.py / token_proxy.py）生命周期统一由 `PythonDaemon` 守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager` / `TokenProxyManager` 负责业务决策（State 语义、EventBus 广播、复用探测、通知）
 - server.py 配置统一经 gateway `core.config`（显式 env → `agent-gateway.yaml` → 默认值）读取；宿主只注入运行环境 `MCP_PORT`、`MEMORY_SERVER_URL` 等（见 `contracts/env.json` 与 `runtime.json`），不再注入 `QDRANT_PATH`、`MCP_SYNONYMS`、`MCP_TOOL_DEFAULTS` 等配置面 env；`contracts/memory.json` 定义快照、embedder 目录与 `/api/memory/schedules` 字段

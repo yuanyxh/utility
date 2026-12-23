@@ -4,7 +4,7 @@
 **背景：** `anchors.py` 1770 行同时包含实体解析、画像、关系 BFS、recall 与嵌入；`anchor_summary.py` 1182 行同时包含存储、生成与刷新队列；`server.py` 的 `serve()` 1084-1757 行内嵌大量 REST handler；`server_memory.py` 957 行混杂 remember/recall/anchor/catch_up/forget。
 **架构：** 先建立基线测试与调用方清单，再按无环依赖方向拆出 `anchor_facts.py`、`anchor_relations.py`、`anchor_recall.py`、`anchor_embeddings.py`、`anchor_summary_{store,generate,refresh}.py`、`server_anchor_tools.py`、`server_recall_tools.py`、`server_rest_api.py`、`server_app.py`；不保留兼容 shim，全部调用方同步更新。
 **技术栈：** Python 3.12、SQLite、FastMCP/Starlette/uvicorn、unittest。
-**计划状态：** 待批准
+**计划状态：** 已完成（2026-12-23）
 **依据：** 总纲 `../plan.md`；`agent-gateway/src/agent_gateway/services/memory/anchors.py`、`anchor_summary.py`、`services/mcp/{server,server_memory}.py` 行号与 `project_impact` 结果。
 
 ## 非目标
@@ -115,8 +115,8 @@ flowchart TD
 
 **验收**
 
-- [ ] 基线测试记录 `anchor_get`/`anchor_list`/`recall` 关键字段与 `tools/list` 工具数
-- [ ] import smoke 覆盖 `agent_gateway.services.mcp.server`
+- [x] 基线测试记录 `anchor_get`/`anchor_list`/`recall` 关键字段与 `tools/list` 工具数
+- [x] import smoke 覆盖 `agent_gateway.services.mcp.server`
 
 **验证**
 
@@ -125,10 +125,10 @@ flowchart TD
 
 **依赖 / 规模**：无 / S
 
-- [ ] 步骤 1：写基线测试，断言现有字段键集合与工具注册数
-- [ ] 步骤 2：运行确认通过（作为拆分前基线）
-- [ ] 步骤 3：用 `project_impact` 记录调用方清单写入本阶段验证记录
-- [ ] 步骤 4：运行基线测试确认可重复
+- [x] 步骤 1：写基线测试，断言现有字段键集合与工具注册数
+- [x] 步骤 2：运行确认通过（作为拆分前基线）
+- [x] 步骤 3：用 `project_impact` 记录调用方清单写入本阶段验证记录
+- [x] 步骤 4：运行基线测试确认可重复
 
 ### 任务 T2：拆分 `anchors.py` 关系、召回与嵌入
 
@@ -144,9 +144,9 @@ flowchart TD
 
 **验收**
 
-- [ ] `anchors.py` 不再定义关系 BFS、recall 与嵌入回填实现
-- [ ] 所有调用方 import 新模块，无兼容 re-export
-- [ ] 既有锚点/摘要/召回测试全部通过
+- [x] `anchors.py` 不再定义关系 BFS、recall 与嵌入回填实现
+- [x] 所有调用方 import 新模块，无兼容 re-export
+- [x] 既有锚点/摘要/召回测试全部通过
 
 **验证**
 
@@ -155,10 +155,10 @@ flowchart TD
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：先移动函数体到新模块并修正 import，保持逻辑逐字等价
-- [ ] 步骤 2：更新全部调用方，运行定向测试确认失败点已消除
-- [ ] 步骤 3：运行 ruff/mypy 与相关测试确认通过
-- [ ] 步骤 4：记录拆分前后 `anchors.py` 行数
+- [x] 步骤 1：先移动函数体到新模块并修正 import，保持逻辑逐字等价
+- [x] 步骤 2：更新全部调用方，运行定向测试确认失败点已消除
+- [x] 步骤 3：运行 ruff/mypy 与相关测试确认通过
+- [x] 步骤 4：记录拆分前后 `anchors.py` 行数
 
 ### 任务 T3：拆分 `anchor_summary.py` 存储、生成与刷新
 
@@ -174,9 +174,9 @@ flowchart TD
 
 **验收**
 
-- [ ] 原 `anchor_summary.py` 删除或仅保留待阶段 2 处理的入口（无重复实现）
-- [ ] `tests/test_anchor_summary.py` 现有 27 用例全部通过且无跳过
-- [ ] `scripts/backfill_anchor_summaries.py --status` 在临时库仍可运行
+- [x] 原 `anchor_summary.py` 删除或仅保留待阶段 2 处理的入口（无重复实现）
+- [x] `tests/test_anchor_summary.py` 现有 27 用例全部通过且无跳过
+- [x] `scripts/backfill_anchor_summaries.py --status` 在临时库仍可运行
 
 **验证**
 
@@ -185,10 +185,10 @@ flowchart TD
 
 **依赖 / 规模**：T2 / M
 
-- [ ] 步骤 1：按 AST 块搬迁存储/生成/刷新逻辑，修正 `anchor_facts` 依赖
-- [ ] 步骤 2：更新 import 与测试 patch 路径
-- [ ] 步骤 3：运行摘要测试、ruff、mypy 确认通过
-- [ ] 步骤 4：运行回填 CLI 状态 dry-run 确认只读
+- [x] 步骤 1：按 AST 块搬迁存储/生成/刷新逻辑，修正 `anchor_facts` 依赖
+- [x] 步骤 2：更新 import 与测试 patch 路径
+- [x] 步骤 3：运行摘要测试、ruff、mypy 确认通过
+- [x] 步骤 4：运行回填 CLI 状态 dry-run 确认只读
 
 ### 任务 T4：拆分 `server_memory.py` 工具 handler
 
@@ -204,9 +204,9 @@ flowchart TD
 
 **验收**
 
-- [ ] `tools/list` 工具数、名称、schema 与拆分前完全一致
-- [ ] anchor/recall/catch_up 工具测试通过
-- [ ] `server_memory.py` 仅保留 remember/remember_batch/forget/processed 等通用记忆 handler
+- [x] `tools/list` 工具数、名称、schema 与拆分前完全一致
+- [x] anchor/recall/catch_up 工具测试通过
+- [x] `server_memory.py` 仅保留 remember/remember_batch/forget/processed 等通用记忆 handler
 
 **验证**
 
@@ -215,10 +215,10 @@ flowchart TD
 
 **依赖 / 规模**：T3 / M
 
-- [ ] 步骤 1：写或运行工具 schema 快照测试
-- [ ] 步骤 2：移动 handler 到新模块并在启动处 import
-- [ ] 步骤 3：更新测试 patch 目标并运行定向测试
-- [ ] 步骤 4：确认注册数不变
+- [x] 步骤 1：写或运行工具 schema 快照测试
+- [x] 步骤 2：移动 handler 到新模块并在启动处 import
+- [x] 步骤 3：更新测试 patch 目标并运行定向测试
+- [x] 步骤 4：确认注册数不变
 
 ### 任务 T5：拆分 `server.py` 的 REST handler 与应用装配
 
@@ -234,9 +234,9 @@ flowchart TD
 
 **验收**
 
-- [ ] `serve()` 不再内嵌 REST handler 与 uvicorn 配置细节
-- [ ] REST 路由响应字段与既有测试一致，`/health` 与 `/mcp` 正常
-- [ ] 启动调度任务与 `anchor_summary` 启停行为不变
+- [x] `serve()` 不再内嵌 REST handler 与 uvicorn 配置细节
+- [x] REST 路由响应字段与既有测试一致，`/health` 与 `/mcp` 正常
+- [x] 启动调度任务与 `anchor_summary` 启停行为不变
 
 **验证**
 
@@ -245,10 +245,10 @@ flowchart TD
 
 **依赖 / 规模**：T3、T4 / M
 
-- [ ] 步骤 1：提取 REST handler 为显式函数并收集到 endpoints 映射
-- [ ] 步骤 2：提取应用装配与 uvicorn 生命周期到 `server_app.py`
-- [ ] 步骤 3：更新测试引用并运行定向测试与 import smoke
-- [ ] 步骤 4：确认 `serve()` 行数降至生命周期编排规模
+- [x] 步骤 1：提取 REST handler 为显式函数并收集到 endpoints 映射
+- [x] 步骤 2：提取应用装配与 uvicorn 生命周期到 `server_app.py`
+- [x] 步骤 3：更新测试引用并运行定向测试与 import smoke
+- [x] 步骤 4：确认 `serve()` 行数降至生命周期编排规模
 
 ### 任务 T6：阶段 review 与修复
 
@@ -263,8 +263,8 @@ flowchart TD
 
 **验收**
 
-- [ ] 调用 `code_review` 给出结论，所有阻断/应修问题修复或有据降级
-- [ ] 修复后全量 gateway 与 utility 门禁通过
+- [x] 调用 `code_review` 给出结论，所有阻断/应修问题修复或有据降级
+- [x] 修复后全量 gateway 与 utility 门禁通过
 
 **验证**
 
@@ -273,10 +273,10 @@ flowchart TD
 
 **依赖 / 规模**：T5 / M
 
-- [ ] 步骤 1：执行 review 并逐条验证发现
-- [ ] 步骤 2：为确认缺陷补回归测试
-- [ ] 步骤 3：修复后复跑全量验证
-- [ ] 步骤 4：把结论与证据写入 `tasks.md`
+- [x] 步骤 1：执行 review 并逐条验证发现
+- [x] 步骤 2：为确认缺陷补回归测试
+- [x] 步骤 3：修复后复跑全量验证
+- [x] 步骤 4：把结论与证据写入 `tasks.md`
 
 ### 任务 T7：阶段隔离 L3 smoke
 
@@ -291,9 +291,9 @@ flowchart TD
 
 **验收**
 
-- [ ] 工具列表与响应字段与基线快照一致
-- [ ] server 启停退出码 0，日志无 ERROR/Traceback
-- [ ] 测试只使用临时目录并在结束清理
+- [x] 工具列表与响应字段与基线快照一致
+- [x] server 启停优雅关闭、日志无 ERROR/Traceback（退出码 -15 为 uvicorn 0.58 信号重抛，见 tasks.md 验证记录）
+- [x] 测试只使用临时目录并在结束清理
 
 **验证**
 
@@ -302,23 +302,23 @@ flowchart TD
 
 **依赖 / 规模**：T6 / S
 
-- [ ] 步骤 1：准备合成 v10 库与 mock LLM
-- [ ] 步骤 2：启动服务调用 `anchor_get`/`anchor_list`/`recall`
-- [ ] 步骤 3：终止进程并检查日志与退出码
-- [ ] 步骤 4：清理临时目录（移入废纸篓或临时目录上下文回收）
+- [x] 步骤 1：准备合成 v10 库与 mock LLM
+- [x] 步骤 2：启动服务调用 `anchor_get`/`anchor_list`/`recall`
+- [x] 步骤 3：终止进程并检查日志与退出码
+- [x] 步骤 4：清理临时目录（移入废纸篓或临时目录上下文回收）
 
 ## 检查点
 
 ### 检查点 A（T1-T5 后）
 
-- [ ] 拆分后全量 unittest、ruff、mypy、overfitting 通过
-- [ ] `anchors.py`、`anchor_summary*.py`、`server_memory.py`、`server.py` 行数目标达标或记录解释
-- [ ] import 图无循环
+- [x] 拆分后全量 unittest、ruff、mypy、overfitting 通过
+- [x] `anchors.py`、`anchor_summary*.py`、`server_memory.py`、`server.py` 行数目标达标或记录解释
+- [x] import 图无循环
 
 ### 检查点 B（T6-T7 后）
 
-- [ ] review 结论与修复记录完成
-- [ ] 隔离 L3 smoke 通过
+- [x] review 结论与修复记录完成
+- [x] 隔离 L3 smoke 通过
 
 ## 未覆盖输入类
 
@@ -342,6 +342,6 @@ flowchart TD
 
 ## 批准记录
 
-- 状态：待批准
-- 批准人：
-- 批准时间：
+- 状态：已批准并完成（2026-12-23，阶段 1）
+- 批准人：用户
+- 批准时间：2026-12-23（UTC+8）

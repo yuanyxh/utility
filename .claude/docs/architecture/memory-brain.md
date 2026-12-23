@@ -101,7 +101,7 @@
 - v9→v10 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v10-<stamp>.sqlite`（同日一次），
   建 `anchor_summaries(anchor_id, lang, content, facts_snapshot, facts_hash, model, prompt_sha256,
   fact_count, status, last_error, attempts, next_retry_at, updated_at)`，主键 `(anchor_id, lang)`。
-- 锚点画像摘要：`services/memory/anchor_summary.py` 读取 `anchor_worthy=1` 且有证据事实，按
+- 锚点画像摘要：`services/memory/anchor_summary_store.py`（快照/delta/缓存读写/解析/统计）、`anchor_summary_generate.py`（分块与增量生成）、`anchor_summary_refresh.py`（队列/worker/触发/状态）读取 `anchor_worthy=1` 且有证据事实，按
   `facts_snapshot` 计算 delta 增量重算（新增/变化事实送双语 `anchor_summary` 提示词，独立分组
   `memory_anchor`；失效要点本地清理，无旧摘要/旧快照/解析失败才全量），要点必须引用输入 `edge_id`，
   增量要点至少引用一个 delta id，解析/校验失败整次不写库并保留旧摘要；`facts_hash`/模型/提示词哈希
