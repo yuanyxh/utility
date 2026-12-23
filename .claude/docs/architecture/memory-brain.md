@@ -101,14 +101,16 @@
 - v9→v10 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v10-<stamp>.sqlite`（同日一次），
   建 `anchor_summaries(anchor_id, lang, content, facts_snapshot, facts_hash, model, prompt_sha256,
   fact_count, status, last_error, attempts, next_retry_at, updated_at)`，主键 `(anchor_id, lang)`。
-- 锚点画像摘要：`services/memory/anchor_summary_store.py`（快照/delta/缓存读写/解析/统计）、`anchor_summary_generate.py`（分块与增量生成）、`anchor_summary_refresh.py`（队列/worker/触发/状态）读取 `anchor_worthy=1` 且有证据事实，按
+- 锚点画像摘要：`services/memory/anchor_summary_store.py`（快照/delta/缓存读写/解析/统计）、`anchor_summary_generate.py`（分块与增量生成）、`anchor_summary_refresh.py`（显式 `AnchorSummaryRefreshRuntime`、contextvar 绑定、daemon 队列与状态）读取 `anchor_worthy=1` 且有证据事实，按
   `facts_snapshot` 计算 delta 增量重算（新增/变化事实送双语 `anchor_summary` 提示词，独立分组
   `memory_anchor`；失效要点本地清理，无旧摘要/旧快照/解析失败才全量），要点必须引用输入 `edge_id`，
   增量要点至少引用一个 delta id，解析/校验失败整次不写库并保留旧摘要；`facts_hash`/模型/提示词哈希
-  任一不匹配即 stale；刷新为触发式：事实写入/重判/晋升/实体合并钩子入队（`trigger=write`），
-  `anchor_get`/`anchor_list` 对缺失或 stale 入队兜底（`trigger=access`），`serve` 启动单 worker
-  （队列 64、并发 2、按 `(anchor_id, lang)` 去重、队满丢弃计数不阻塞、失败写 `attempts`/`next_retry_at`
-  指数退避 3600→86400s 且未到点跳过）；`anchor_get(refresh=true)` 仅异步入队不等待 LLM。
+  任一不匹配即 stale；刷新为触发式：事实写入/重判/晋升/实体合并钩子经 contextvar 获取当前运行时通知
+  （`trigger=write`，无运行时 no-op），`anchor_get`/`anchor_list` 对缺失或 stale 入队兜底（`trigger=access`，
+  退避期或 LLM 未配置不入队并计入 `queue.skipped`）；`server_app.run_server` 创建、绑定 ASGI 请求/后台任务
+  并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
+  不阻塞、失败写 `attempts`/`next_retry_at` 指数退避 3600→86400s，`stop()` 取消 worker 并忽略迟到结果；
+  `anchor_get(refresh=true)` 仅异步入队不等待 LLM。
 - 跨锚点只读关联展开：`anchor_get` 附带 `related_profiles`，沿 `memory_edges(type='fact')` 做最多 3 跳
   有界 BFS（仅经 active 锚点，每跳邻居 ≤ `recall.maxRelated`，全局节点 ≤ 30、事实 ≤ 60、单邻居事实
   ≤ 10），排除起点与重复，`via_path` 记录每跳 `edge_id`/方向/谓词/端点，超限返回 `truncated`/
@@ -118,7 +120,7 @@
   `anchor_list` 行 `summary_preview`/`summary_truncated`/`summary_stale`/`summary_generating`/
   `summary_status`/`summary_updated_at`；日志 `[anchor_summary] refresh` 含 trigger/mode/delta 计数/
   chunks/llm_calls/latency_ms 与错误码，不含事实正文与查询；只读状态接口 `GET /api/memory/anchor-summaries`
-  返回队列计数、inflight 与 DB 侧 rows/ok/error/stale/missing。
+  返回队列计数（含 `skipped`）、inflight 与 DB 侧 rows/ok/error/stale/missing。
 - 历史回填：`scripts/backfill_anchor_summaries.py --db <path> [--apply] [--force] [--limit N]
   [--cursor ID] [--anchor NAME] [--status]`（默认 dry-run 只读；`--apply` 前 `VACUUM INTO` 备份
   `pre-anchor-summary-*`，按实体 id 游标分页、幂等、增量/全量按差异选择）。

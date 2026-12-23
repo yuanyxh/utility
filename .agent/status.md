@@ -2,6 +2,8 @@
 
 ## 当前目标
 
+2026-12-23 架构收敛阶段 2 状态显式化（已随 Utility 1.3.29 部署核验并提交，阶段 3-5 待逐阶段计划审核）：`AnchorSummaryRefreshRuntime` 取代刷新模块全局状态，按 `(db_path, anchor_id, lang)` 去重、daemon 线程执行、contextvar 绑定（ASGI/后台任务/写入钩子 no-op）、`stop()` ≤1s 忽略迟到结果；`due_for_access` 过滤退避与 LLM 未配置并统计 `queue.skipped`，API 契约双仓同步；review 发现的归档 `run_in_executor` contextvar 丢失已改 `asyncio.to_thread` 并补回归测试；gateway 1615 tests OK（skipped=1）、ruff/format/mypy 413 files/overfitting 546 files 0 通过；utility run-tests 266 tests 0 failures 9/9、check-contracts 16 项、overfitting 556 files 0；隔离 L3 真实服务+mock LLM：health、状态接口 skipped、退避跳过、访问与显式刷新、SIGTERM 0.149s 退出、server.log 无 ERROR/Traceback。
+
 2026-12-23 架构收敛阶段 1 模块收敛（已随 Utility 1.3.28 部署核验并提交，阶段 2-5 待逐阶段计划审核）：按 `.agent/plans/2026-12-23-architecture-convergence/stages/01-module-convergence/` 拆分 `anchors.py`、`anchor_summary.py`、`server_memory.py`、`server.py`，无兼容 shim；独立 review 4 项已修复；gateway 1598 tests OK（skipped=1）、ruff/format/mypy/overfitting 通过；隔离 L3 真实进程 + mock LLM 验证工具/锚点/召回字段与摘要刷新通过（日志无 ERROR/Traceback；uvicorn 0.58 信号重抛退出码 -15 已记录）；utility 同步模块文档与计划/状态，未改业务代码；已部署 1.3.28 并提交。
 
 2026-12-23 锚点关联画像与摘要同步（与 agent-gateway 同步，未提交）：同步 `Sources/Gateway/{api,data,memory,prompts,tools}.json` 与 `anchor_summary.md` 双语副本；`PromptCatalog` 增加 `memory_anchor` 分组与 `anchor_summary` 本地化名称（中英），生成 L10nKeys/契约；`contract_checks.py` 注册 `memory_anchor` runtime；文档同步 25 提示词/6 分组、schema v10、摘要缓存与关联画像说明。验证：`gen-l10n.py --check` 728 keys、`check-contracts.py` 16 项、`check-prompts-contract.py` 25/6、`check-overfitting.py` 0 findings、`bash scripts/run-tests.sh` 266 tests 0 failures 9/9、`bash scripts/e2e-settings.sh` 通过（coverage 125/125、生产配置哈希未变）；未提交。

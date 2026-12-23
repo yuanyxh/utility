@@ -1,11 +1,11 @@
 # 阶段 2：锚点摘要刷新状态显式化 实施计划
 
 **目标：** 将锚点摘要刷新的模块级全局可变状态替换为显式 `AnchorSummaryRefreshRuntime` 实例，按 `(db_path, anchor_id, lang)` 隔离，具备可验证的启停、取消、强制刷新与退避过滤语义。
-**背景：** `anchor_summary.py:28-42` 定义 `_STATE_LOCK/_QUEUED/_INFLIGHT/_FORCE_PENDING/_QUEUE_JOBS/_STATS/_LOOP/_QUEUE/_WORKER_TASK`；去重键仅为 `(anchor_id, lang)`，同进程多库会串扰；`serve()` 只启动 worker，退出依赖 `asyncio.to_thread` 默认 executor 可能被在途 LLM 拖住；退避/未配置场景访问会反复入队空转。
-**架构：** 新建 `anchor_summary_refresh.py`，以 `AnchorSummaryRefreshRuntime` 持有锁、队列、inflight、stats、daemon 线程池与生命周期；通过 `contextvars.ContextVar` 绑定当前运行时供深链写入钩子读取，无绑定即 no-op；server 创建并启动运行时、退出显式停止；去重键包含规范化 `db_path`。
+**背景：** `anchor_summary_refresh.py`（阶段 1 从原 `anchor_summary.py` 拆出）仍定义模块级 `_STATE_LOCK/_QUEUED/_INFLIGHT/_FORCE_PENDING/_QUEUE_JOBS/_STATS/_LOOP/_QUEUE/_WORKER_TASK`；去重键仅为 `(anchor_id, lang)`，同进程多库会串扰；`serve()` 只启动 worker，退出依赖 `asyncio.to_thread` 默认 executor 可能被在途 LLM 拖住；退避/未配置场景访问会反复入队空转。
+**架构：** 改造 `anchor_summary_refresh.py`，以 `AnchorSummaryRefreshRuntime` 持有锁、队列、inflight、stats、daemon 线程池与生命周期；通过 `contextvars.ContextVar` 绑定当前运行时供深链写入钩子读取，无绑定即 no-op；server 创建并启动运行时、退出显式停止；去重键包含规范化 `db_path`。
 **技术栈：** Python 3.12 `asyncio`、`contextvars`、`threading`、SQLite WAL、unittest。
-**计划状态：** 待批准
-**依据：** 总纲 `../plan.md`；`anchor_summary.py:28-42,802-1182`；`server.py:1084-1085,1754-1757`；`server_memory.py:555-648`；上轮 review 发现 4-7、10。
+**计划状态：** 已完成（2026-12-23）
+**依据：** 总纲 `../plan.md`；`anchor_summary_refresh.py`（阶段 1 拆分后模块级状态与队列/worker 实现）；`server.py` 的 `serve()` 生命周期；`server_anchor_tools.py` 的 `anchor_get`/`anchor_list`；上轮 review 发现 4-7、10。
 
 ## 非目标
 
@@ -71,7 +71,7 @@
 
 | 文件 | 动作 | 职责 |
 |---|---|---|
-| `agent-gateway/src/agent_gateway/services/memory/anchor_summary_refresh.py` | 新建 | 刷新运行时、上下文绑定、队列、daemon 执行、状态快照 |
+| `agent-gateway/src/agent_gateway/services/memory/anchor_summary_refresh.py` | 修改 | 刷新运行时、上下文绑定、队列、daemon 执行、状态快照 |
 | `agent-gateway/src/agent_gateway/services/memory/anchor_summary_store.py` | 修改 | 读取摘要行并判定 due/backoff/未配置，供访问触发过滤 |
 | `agent-gateway/src/agent_gateway/services/mcp/server_app.py` | 修改 | 创建/启停运行时并把上下文绑定到请求与后台任务 |
 | `agent-gateway/src/agent_gateway/services/mcp/server_anchor_tools.py` | 修改 | 经当前运行时调度刷新与读取摘要 |
@@ -96,7 +96,7 @@ flowchart TD
 
 **文件**
 
-- 新建/修改：`agent-gateway/src/agent_gateway/services/memory/anchor_summary_refresh.py`
+- 修改：`agent-gateway/src/agent_gateway/services/memory/anchor_summary_refresh.py`
 - 测试：`agent-gateway/tests/test_anchor_summary.py`
 
 **接口**
@@ -113,9 +113,9 @@ flowchart TD
 
 **验收**
 
-- [ ] 模块无可变全局队列/集合/统计；所有状态在 runtime 实例内
-- [ ] 队列满、重复、同锚点不同库互不去重、force 升级排队任务
-- [ ] `stop()` 取消并清理任务，返回 ≤1s；无默认 executor 等待
+- [x] 模块无可变全局队列/集合/统计；所有状态在 runtime 实例内
+- [x] 队列满、重复、同锚点不同库互不去重、force 升级排队任务
+- [x] `stop()` 取消并清理任务，返回 ≤1s；无默认 executor 等待
 
 **验证**
 
@@ -124,10 +124,10 @@ flowchart TD
 
 **依赖 / 规模**：无 / L（拆为 T1a 类骨架与 key/schedule；T1b daemon 执行与 stop）
 
-- [ ] 步骤 1：写 runtime 状态与去重 key 的失败测试（含双库）
-- [ ] 步骤 2：实现 runtime 类、contextvar 绑定与无 loop no-op
-- [ ] 步骤 3：实现 daemon 线程执行、信号量并发上限、取消清理与 stop
-- [ ] 步骤 4：运行定向测试与 ruff/mypy 确认通过
+- [x] 步骤 1：写 runtime 状态与去重 key 的失败测试（含双库）
+- [x] 步骤 2：实现 runtime 类、contextvar 绑定与无 loop no-op
+- [x] 步骤 3：实现 daemon 线程执行、信号量并发上限、取消清理与 stop
+- [x] 步骤 4：运行定向测试与 ruff/mypy 确认通过
 
 ### 任务 T2：接入 server、钩子并移除全局状态
 
@@ -143,9 +143,9 @@ flowchart TD
 
 **验收**
 
-- [ ] `server.py`/`anchor_summary_refresh.py` 无 `_QUEUED/_INFLIGHT/_STATS/_LOOP/_QUEUE/_WORKER_TASK`
-- [ ] 写入钩子在有 runtime 上下文时通知、无上下文时 no-op 且不抛异常
-- [ ] `serve` 正常退出与异常退出均停止 runtime
+- [x] `server.py`/`anchor_summary_refresh.py` 无 `_QUEUED/_INFLIGHT/_STATS/_LOOP/_QUEUE/_WORKER_TASK`
+- [x] 写入钩子在有 runtime 上下文时通知、无上下文时 no-op 且不抛异常
+- [x] `serve` 正常退出与异常退出均停止 runtime
 
 **验证**
 
@@ -154,10 +154,10 @@ flowchart TD
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：在 `server_app.py` 生命周期中创建/绑定/停止 runtime
-- [ ] 步骤 2：替换 handlers 与钩子调用为 runtime/上下文 API
-- [ ] 步骤 3：更新测试 fixture 并删除旧全局状态
-- [ ] 步骤 4：运行定向测试确认通过
+- [x] 步骤 1：在 `server_app.py` 生命周期中创建/绑定/停止 runtime
+- [x] 步骤 2：替换 handlers 与钩子调用为 runtime/上下文 API
+- [x] 步骤 3：更新测试 fixture 并删除旧全局状态
+- [x] 步骤 4：运行定向测试确认通过
 
 ### 任务 T3：访问触发过滤与状态字段
 
@@ -174,9 +174,9 @@ flowchart TD
 
 **验收**
 
-- [ ] 退避期内访问不调用 `schedule` 入队，统计 `skipped` 增加且 `completed` 不增加
-- [ ] LLM 未配置时访问触发不重复入队；显式 `refresh=true` 仍返回 `summary_refresh_requested` 并按 no-op/退避语义处理
-- [ ] API 契约含 `skipped` 且双仓校验通过
+- [x] 退避期内访问不调用 `schedule` 入队，统计 `skipped` 增加且 `completed` 不增加
+- [x] LLM 未配置时访问触发不重复入队；显式 `refresh=true` 仍返回 `summary_refresh_requested` 并按 no-op/退避语义处理
+- [x] API 契约含 `skipped` 且双仓校验通过
 
 **验证**
 
@@ -185,10 +185,10 @@ flowchart TD
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：写退避/未配置访问触发的失败测试
-- [ ] 步骤 2：实现 due 判定并在访问路径过滤，记录 skipped
-- [ ] 步骤 3：导出契约并同步 utility 副本与生成校验
-- [ ] 步骤 4：运行双仓定向校验确认通过
+- [x] 步骤 1：写退避/未配置访问触发的失败测试
+- [x] 步骤 2：实现 due 判定并在访问路径过滤，记录 skipped
+- [x] 步骤 3：导出契约并同步 utility 副本与生成校验
+- [x] 步骤 4：运行双仓定向校验确认通过
 
 ### 任务 T4：生命周期、并发与多库隔离测试
 
@@ -203,9 +203,9 @@ flowchart TD
 
 **验收**
 
-- [ ] 模拟 LLM 阻塞 ≥5s 时 `stop()` ≤1s 且后续无新入队
-- [ ] 双库同锚点各自完成刷新，互不 dedupe
-- [ ] 原有 worker 测试改写到 runtime 后全部通过
+- [x] 模拟 LLM 阻塞 ≥5s 时 `stop()` ≤1s 且后续无新入队
+- [x] 双库同锚点各自完成刷新，互不 dedupe
+- [x] 原有 worker 测试改写到 runtime 后全部通过
 
 **验证**
 
@@ -214,16 +214,16 @@ flowchart TD
 
 **依赖 / 规模**：T3 / M
 
-- [ ] 步骤 1：写失败测试覆盖 stop 阻塞、双库、force 时序
-- [ ] 步骤 2：修正实现直到测试通过
-- [ ] 步骤 3：检查测试无后台线程/临时目录残留
-- [ ] 步骤 4：运行完整摘要测试确认稳定
+- [x] 步骤 1：写失败测试覆盖 stop 阻塞、双库、force 时序
+- [x] 步骤 2：修正实现直到测试通过
+- [x] 步骤 3：检查测试无后台线程/临时目录残留
+- [x] 步骤 4：运行完整摘要测试确认稳定
 
 ### 任务 T5：阶段 review、文档与隔离 L3
 
 **文件**
 
-- 修改：`agent-gateway/.agent/status.md`、`/claude` 对应架构文档（memory-brain、mcp-server）与 `utility/.claude/docs/architecture/memory-brain.md`；修复 review 发现
+- 修改：`agent-gateway/.agent/status.md`、`agent-gateway/CLAUDE.md`、`utility/.claude/docs/architecture/{memory-brain,mcp-server}.md`、`utility/.claude/CLAUDE.md`；修复 review 发现
 - 验证脚本：临时目录隔离脚本（不提交）
 
 **接口**
@@ -233,9 +233,9 @@ flowchart TD
 
 **验收**
 
-- [ ] `code_review` 结论与修复记录完成，全量双仓门禁通过
-- [ ] 隔离 L3：真实服务启动、写入/访问/显式刷新、状态接口、SIGTERM 后 6s 内退出、日志无错误
-- [ ] 文档描述 runtime 生命周期与键包含 `db_path`
+- [x] `code_review` 结论与修复记录完成，全量双仓门禁通过
+- [x] 隔离 L3：真实服务启动、写入/访问/显式刷新、状态接口、SIGTERM 后 6s 内退出、日志无错误
+- [x] 文档描述 runtime 生命周期与键包含 `db_path`
 
 **验证**
 
@@ -244,23 +244,23 @@ flowchart TD
 
 **依赖 / 规模**：T4 / M
 
-- [ ] 步骤 1：执行 review 并逐条验证
-- [ ] 步骤 2：修复并补回归测试
-- [ ] 步骤 3：运行全量双仓门禁
-- [ ] 步骤 4：运行隔离 L3 并记录退出耗时与日志检查
+- [x] 步骤 1：执行 review 并逐条验证
+- [x] 步骤 2：修复并补回归测试
+- [x] 步骤 3：运行全量双仓门禁
+- [x] 步骤 4：运行隔离 L3 并记录退出耗时与日志检查
 
 ## 检查点
 
 ### 检查点 B（T1-T4 后）
 
-- [ ] 全量单测、ruff、mypy、overfitting 通过
-- [ ] 无模块级刷新状态
-- [ ] 多库/取消/force/退避测试通过
+- [x] 全量单测、ruff、mypy、overfitting 通过
+- [x] 无模块级刷新状态
+- [x] 多库/取消/force/退避测试通过
 
 ### 检查点 B2（T5 后）
 
-- [ ] review 完成
-- [ ] 隔离 L3 通过并记录
+- [x] review 完成
+- [x] 隔离 L3 通过并记录
 
 ## 未覆盖输入类
 
@@ -285,6 +285,6 @@ flowchart TD
 
 ## 批准记录
 
-- 状态：待批准
-- 批准人：
-- 批准时间：
+- 状态：已批准并完成（2026-12-23，阶段 2）
+- 批准人：用户
+- 批准时间：2026-12-23（UTC+8）
