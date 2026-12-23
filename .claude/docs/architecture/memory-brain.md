@@ -125,6 +125,7 @@
 - 扩散/吸引子走 `GraphIndex`，SQL 仅作回退；扩展需带预算（`memory_expand` 默认 500 节点）。
 - 时间戳：历史 `datetime.now()` 写入的是 naive 本地时间，读取统一经 `forgetting.as_utc` 按本地时区解释后转 UTC；新写入 `last_decay_at` 带 `+00:00`。禁止把 naive 直接当 UTC，否则上海时区会偏移 8 小时。
 - 冷层摘要的 `importance` 取全部源记忆的最高值（无源或异常回退 5），避免重要事实被摘要后降级为普通条目。
+- 冷层图节点的 `metadata.fact` 取自冷层 Qdrant `payload.content`；2026-11-09（`a86ce6c`）前写入的节点缺该字段，存量用 `scripts/backfill_cold_fact.py` 回填（2026-12-23 已执行 1,021 条，重复执行幂等）。
 - 日常巩固：`consolidate.py` 在建边后做桥接；孤立补扫优先单成员、最旧优先，候选预算
   `memory.neuron.orphanSweep`（默认 200 个），LLM 复核预算 `memory.neuron.orphanLlmPairs`（默认 40 对）；`llm_skipped` 时必须告警。
 - 图清理：`reconcile_network` 删除无成员行或成员全部非 active 的神经元及其突触、成员行；有任一活跃成员则保留，清理数记 `inactive_neurons`。
@@ -145,6 +146,7 @@
 | `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、晋升与向量回填（自动备份，`--dry-run`） |
 | `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
+| `backfill_cold_fact.py` | 冷层节点 `metadata.fact` 从冷层 Qdrant `payload.content` 回填（默认 dry-run，`--apply` 前备份 `<db>.bak-<时间戳>`，按 `point_id`/`legacy_ids` 匹配，幂等） |
 | `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 
 运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。

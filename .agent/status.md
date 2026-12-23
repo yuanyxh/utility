@@ -2,6 +2,8 @@
 
 ## 当前目标
 
+2026-12-23 冷层空正文闭环：`memory_graph.sqlite` 冷层节点 `metadata.fact` 缺失 1,021 条（12-02 记录 1,023 条）根因为 `link.record_cold_memory` 在 2026-11-09 `a86ce6c` 之前未写入 `fact`；新增 `agent-gateway/scripts/backfill_cold_fact.py`（只读复制冷层 Qdrant、从 `payload.content` 回填、默认 dry-run、`--apply` 前备份），生产回填 `updated=1021`（备份 `memory_graph.sqlite.bak-20261223091357`），冷层 1,838/1,838 全部有 `fact`，复跑 dry-run `to_update=0`、`pragma integrity_check=ok`、9001 `/health` ok；`tests/test_cold_fact_backfill.py` 2 tests OK、ruff/mypy 通过；脚本与测试未提交。
+
 2026-12-22 LLM 调用稳定性改造 + 移除 `general.httpTimeout`/`general.httpRetryCount`（与 agent-gateway 同步，未提交；用户要求 review 与端到端虚拟机隔离验证）：Swift `OpenAIClient` 接入 `LLMCallPolicy`（`LLMFailureKind` 细分、`LLMRetryPolicy` 总尝试 ≤2 仅后台、结构化 `[llm]` JSON 日志），`MCPClient.chat` 支持 `background` 并按重试预算计算传输超时、透传失败 `kind`；RSS 预览翻译标记 `background: true`（`chatJSON` 自带重试环保持单次 transport attempt）；移除宿主 `SERVER_TIMEOUT` 注入与 `general.httpTimeout`/`general.httpRetryCount` 整套配置同步（default-config、ConfigTypes、SettingsCatalog、表单、i18n、测试、文档；`GatewayConfigSchema.swift` 与 4 份契约同步）。独立 review 发现 6 项并修复：summarize 重试叠加（外层 JSON 重试保持单次 transport attempt，无外层调用点下沉 `BACKGROUND_RETRY`）、宿主 URLSession 后台超时覆盖 gateway 2 次尝试、`/api/llm/chat` 用 `chat_result` 保留 truncation/empty 旧成功语义并返回失败 `kind`、文档修正 `relevance.*` 无 env 映射与 Swift/Python 分类范围、清理旧配置注释/计划。验证：`swift build -c release`、`bash scripts/run-tests.sh` 通过（262 tests 0 failures，9/9 检查，契约 16 项、overfitting 538 files 0 findings、dynamic access 2 hits 白名单）、`bash scripts/e2e-settings.sh` 通过（coverage 125/125、roundtrip ok、14 分类渲染、生产配置哈希未变）；VM `utility-env` L3 隔离实跑通过（release 二进制 SHA `f6e7eee6…`，`UTILITY_VM_E2E_OK`）；已随 Utility 1.3.20 部署核验（9001/8613 健康、生产 venv 22/22 修改模块与源一致、bundle 契约与默认配置一致、日志无错误）；生产 config 旧键已移除（SHA `17c2a9e8…`）；用户已授权提交推送。
 
 2026-12-22 两仓类型安全改造完成，Utility 1.3.19 已部署并核验核心功能：gateway 全仓 mypy strict 380 source files、1487 tests、ruff/契约/配置 schema/过拟合门禁通过；utility 253 tests、动态访问门禁 2 hits 白名单通过、e2e-settings 与 VM 隔离端到端通过；生产 1.3.19 签名、契约/wheel/venv/prompts 一致，9001/8613 健康，真实 recall/project_lookup 与隔离 CLI 往返通过。
@@ -12,10 +14,11 @@
 
 ## 进行中
 
+- 2026-12-23 冷层空正文已闭环：存量 1,021 条回填完成且自 2026-11-09 起不再产生；待你确认是否提交 `agent-gateway` 新增回填脚本与测试。
 - 2026-12-22 两仓类型安全改造已完成代码、两轮独立 review、复核修复、VM 隔离端到端验证并随 Utility 1.3.19 部署核验，用户已明确授权本轮提交推送；残余限制见 `.agent/plans/2026-12-21-two-repo-type-safety/tasks.md`。
 - 2026-12-19 架构整改已完成并验证：Core 去 UI（UI 移入 App/UI，平台适配与协议移入 Platform，`check-architecture.py` 守卫）、`workspaces.json` flock 串行与 protocol 合并（损坏先隔离）、`EventBus` 类型化 `EventKey<Payload>`、gateway `contracts/data.json` 双向校验、隔离 E2E 回归。
 - 待用户 L3：设置窗口真实交互与保存生效（当前覆盖 125/125 键）；终端/SwiftTerm 升级后交互回归。
-- 12-02 审查遗留观察项：recall 延迟优化已随 Utility 1.3.24 部署验证（warm trace p50 3,760→2,540 ms、hidden p50 4,279→8 ms，首次冷启动 5,732 ms，expand 686 ms 未改善，p95 待更多样本）；冷层 1,023 条空正文（暂不动）；RSS 285 条无 `created_at`。
+- 12-02 审查遗留观察项：recall 延迟优化已随 Utility 1.3.24 部署验证（warm trace p50 3,760→2,540 ms、hidden p50 4,279→8 ms，首次冷启动 5,732 ms，expand 686 ms 未改善，p95 待更多样本）；冷层空正文已闭环（2026-12-23 回填 1,021 条，见 `backfill_cold_fact.py`）；RSS 285 条无 `created_at`。
 - 待办：Dock 退出误报（exit 0 后仍显示「在后台运行」）；换机迁移剩余「真实依赖安装与 Homebrew 拉起」L3。
 - 2026-12-11 下线知识卡片、12-15 质量评分、12-16 设置项改造、12-20 提示词模板设置均已完成代码与 L2 验证；12-17 起记忆事实 v6 与锚点迭代已随 gateway 上线。
 
@@ -27,6 +30,7 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-23 | `scripts/backfill_cold_fact.py` dry-run / `--apply`（gateway） | 存量 1,021 条冷层节点回填 `metadata.fact`，冷层 1,838/1,838 全部有 `fact`，备份 `memory_graph.sqlite.bak-20261223091357`；复跑幂等 `to_update=0`、`integrity_check=ok`、9001 `/health` ok；`tests/test_cold_fact_backfill.py` 2 tests OK、ruff/mypy 通过（L2） |
 | 2026-12-22 | `swift build` / `swift test` / `bash scripts/run-tests.sh` / `bash scripts/e2e-settings.sh`（LLM 稳定性 + 配置项移除 + review 修复） | 通过：LLMCallPolicyTests 10/10，全量 262 tests 0 failures；9/9 检查、契约 16 项、7 生成器、overfitting 538 files 0 findings、dynamic access 2 hits 白名单；coverage 125/125、roundtrip ok、14 分类渲染、生产配置哈希未变 |
 | 2026-12-22 | VM `utility-env` 隔离端到端（L3，LLM 稳定性与配置项移除） | `UTILITY_VM_E2E_OK`：release 二进制 SHA-256 `f6e7eee6…` 与宿主一致；`settings-check --coverage --roundtrip` 125/125、roundtrip ok、render 14 PNG、archive/workspace 往返通过；产物默认配置与隔离配置无 `httpTimeout`/`httpRetryCount`；VM 已停、临时文件入废纸篓 |
 | 2026-12-22 | Utility 1.3.20 部署核验 | 新进程 utility 77782（17:01:46）、MCP 77848 / Token Proxy 77849（17:01:49）；9001 `/health` ok、8613 `/health` HTTP 200；生产 venv 22 个修改 gateway `.py` 与源一致，bundle 4 份变更契约与源一致，default-config 与二进制无旧配置键；`server.log`/`debug.log` 无 ERROR/Traceback |
