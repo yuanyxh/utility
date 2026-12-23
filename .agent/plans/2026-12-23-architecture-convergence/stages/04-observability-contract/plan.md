@@ -5,7 +5,7 @@
 **架构：** 新增 `core/observability.py` 作为事件定义单一来源，`cli/contracts.py` 导出 `observability.json` 并加入 manifest（第 17 契约）；各发点引用事件常量并保持现有日志格式与字段；utility `contract_checks.py` 与 `check-contracts.py` 校验契约结构、唯一事件名、必需字段与隐私禁令；测试解析真实日志按契约断言。
 **技术栈：** Python 3.12、JSON Schema 风格手工校验、unittest、utility Python 校验脚本。
 **计划状态：** 待批准
-**依据：** 总纲 `../plan.md`；`agent-gateway/src/agent_gateway/llm/client.py` JSON 日志、`services/mcp/server.py` `tool_call` 日志、`services/memory/anchor_summary.py` `[anchor_summary] refresh` 日志、`services/memory/anchors.py` `[anchors] relevance` 日志；`utility/scripts/contract_checks.py`。
+**依据：** 总纲 `../plan.md`；`agent-gateway/src/agent_gateway/llm/client.py` JSON 日志、`services/mcp/server.py` `tool_call` 日志、`services/memory/anchor_summary_store.py` `[anchor_summary] refresh` 日志、`services/memory/fact_relevance.py` `[anchors] relevance` 日志；`utility/scripts/contract_checks.py`。
 
 ## 非目标
 
@@ -72,8 +72,8 @@
 | `agent-gateway/src/agent_gateway/core/observability.py` | 新建 | 事件定义、必需字段、禁用字段与校验辅助 |
 | `agent-gateway/src/agent_gateway/cli/contracts.py` | 修改 | `observability_contract()`、`CONTRACT_FILES`、manifest |
 | `agent-gateway/src/agent_gateway/llm/client.py` | 修改 | 引用事件常量与字段集合 |
-| `agent-gateway/src/agent_gateway/services/memory/anchor_summary_refresh.py` | 修改 | `[anchor_summary] refresh` 发点引用常量与必需字段 |
-| `agent-gateway/src/agent_gateway/services/memory/anchor_recall.py` | 修改 | `[anchors] relevance` 发点引用常量与必需字段 |
+| `agent-gateway/src/agent_gateway/services/memory/anchor_summary_store.py` | 修改 | `[anchor_summary] refresh` 发点引用常量与必需字段 |
+| `agent-gateway/src/agent_gateway/services/memory/fact_relevance.py` | 修改 | `[anchors] relevance` 发点引用常量与必需字段 |
 | `agent-gateway/src/agent_gateway/services/mcp/server.py` | 修改 | `tool_call` 发点引用常量与必需字段 |
 | `agent-gateway/contracts/observability.json` | 新建 | 第 17 契约导出物 |
 | `utility/Sources/Gateway/observability.json` | 同步 | 契约副本 |
@@ -115,7 +115,7 @@ flowchart TD
 - `llm_call_failed`（json）：`timestamp,msg,label,attempt,attempts,kind,status,error,retryable`
 - `llm_not_configured`（json）：`timestamp,msg,label,kind`
 - `anchor_summary_refresh`（kv，marker `[anchor_summary] refresh`）：`anchor_id,lang,trigger,result,mode,facts_total,delta_added,delta_changed,delta_removed,chunks,llm_calls,latency_ms,error_code`
-- `anchors_relevance`（kv，marker `[anchors] relevance`）：`engine,degraded,anchors,latency_ms`（按实际现有字段在步骤 1 核对补全）
+- `anchors_relevance`（kv，marker `[anchors] relevance`）：`engine,degraded,facts_total,pool_size,kept,filtered,vector_ready,vector_missing,vector_embedded,rerank_scored,latency_ms`
 - `tool_call`（kv，marker `tool_call`）：`name,ok,elapsed_ms,trace_id`
 - `privacy.forbidden_fields`: `content,query,facts_text,evidence,prompt,api_key`
 - `error_vocabulary`: 现有错误码/状态词表（如 `invalid_response,llm_call_failed,llm_unconfigured,backoff,fresh,anchor_not_found`）
@@ -133,7 +133,7 @@ flowchart TD
 
 **依赖 / 规模**：无 / M
 
-- [ ] 步骤 1：盘点 7 个发点实际字段并记录在测试夹具
+- [x] 步骤 1：盘点 7 个发点实际字段并记录在测试夹具
 - [ ] 步骤 2：实现 `EventSpec`/`validate_event`/`observability_contract`
 - [ ] 步骤 3：在 `CONTRACT_FILES` 注册并导出契约
 - [ ] 步骤 4：运行契约测试确认通过
@@ -142,7 +142,7 @@ flowchart TD
 
 **文件**
 
-- 修改：`llm/client.py`、`anchor_summary_refresh.py`、`anchor_recall.py`、`server.py`
+- 修改：`llm/client.py`、`anchor_summary_store.py`、`fact_relevance.py`、`server.py`
 - 测试：`agent-gateway/tests/test_observability_contract.py`、现有日志测试
 
 **接口**
