@@ -121,6 +121,16 @@
   `summary_status`/`summary_updated_at`；日志 `[anchor_summary] refresh` 含 trigger/mode/delta 计数/
   chunks/llm_calls/latency_ms 与错误码，不含事实正文与查询；只读状态接口 `GET /api/memory/anchor-summaries`
   返回队列计数（含 `skipped`）、inflight 与 DB 侧 rows/ok/error/stale/missing。
+- 批量读取与一致性（阶段 3）：`anchor_list` 经 `anchor_facts.summary_facts_batch` 与
+  `anchor_summary_store.summary_views` 单连接批量读取（200 锚点/100 条上限 trace ≤6 次查询，含访问刷新
+  active+due 查询；无 stale 不入队时为 4 次），`summary_views` 注入批量事实时仅 1 次摘要行查询；
+  `anchor_facts._resolve_active_ids` 用单条 CTE 批量解析 entity_id/name/alias（保留直配优先、大小写不敏感、
+  alias scope 与 priority/use_count/entity_id 排序），返回键包含空 token 与单条结果等价；`db_summary_stats`
+  单连接批量聚合 active 锚点事实（≤4 次查询）并保持 ok/error/stale/missing/oldest 口径；摘要生成与存储解析
+  共用 `_coerce_sections`（bool/非法/越界 `edge_id` 过滤一致）；邻居行查询统一在
+  `anchor_relations.iter_neighbor_edges`，`anchor_profile` 与 `anchor_neighbors` 各自投影且行为不变；
+  访问触发只对存在主语证据事实且缺失/stale 且非 generating 的锚点入队，仅作 fact object 的锚点不入队；
+  `/api/memory/anchor-summaries` 的 DB 统计在 `asyncio.to_thread` 执行不阻塞事件循环。
 - 历史回填：`scripts/backfill_anchor_summaries.py --db <path> [--apply] [--force] [--limit N]
   [--cursor ID] [--anchor NAME] [--status]`（默认 dry-run 只读；`--apply` 前 `VACUUM INTO` 备份
   `pre-anchor-summary-*`，按实体 id 游标分页、幂等、增量/全量按差异选择）。
