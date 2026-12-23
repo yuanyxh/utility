@@ -70,6 +70,7 @@ EXPECTED_RUNTIME = {
     "rss": "swift",
     "memory_summary": "gateway",
     "memory_brain": "gateway",
+    "memory_anchor": "gateway",
     "quality": "gateway",
 }
 GROUP_RE = re.compile(r'PromptGroup\(id: "([^"]+)", order: \d+, runtime: \.(\w+)\)')

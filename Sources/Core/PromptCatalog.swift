@@ -75,6 +75,7 @@ final class PromptCatalog {
         PromptGroup(id: "rss", order: 20, runtime: .swift),
         PromptGroup(id: "memory_summary", order: 30, runtime: .gateway),
         PromptGroup(id: "memory_brain", order: 40, runtime: .gateway),
+        PromptGroup(id: "memory_anchor", order: 45, runtime: .gateway),
         PromptGroup(id: "quality", order: 50, runtime: .gateway),
     ]
 
@@ -147,6 +148,7 @@ final class PromptCatalog {
         case "rss": L10n.Settings.promptGroupRss
         case "memory_summary": L10n.Settings.promptGroupMemorySummary
         case "memory_brain": L10n.Settings.promptGroupMemoryBrain
+        case "memory_anchor": L10n.Settings.promptGroupMemoryAnchor
         case "quality": L10n.Settings.promptGroupQuality
         case "other": L10n.Settings.promptGroupOther
         default: group.id
@@ -178,6 +180,7 @@ final class PromptCatalog {
         case "neuron_link": L10n.Settings.promptNameNeuronLink
         case "replay_sequence": L10n.Settings.promptNameReplaySequence
         case "anchor_validate": L10n.Settings.promptNameAnchorValidate
+        case "anchor_summary": L10n.Settings.promptNameAnchorSummary
         case "quality_score": L10n.Settings.promptNameQualityScore
         default: key
         }

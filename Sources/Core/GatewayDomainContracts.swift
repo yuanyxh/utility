@@ -10,7 +10,7 @@ public enum GatewayPromptContract {
     public static let contentDelimiter = "---content"
     public static let reloadEndpoint = "/api/prompts/reload"
     public static let reloadMethod = "POST"
-    public static let promptGroups: [String] = ["translation", "rss", "memory_summary", "memory_brain", "quality"]
+    public static let promptGroups: [String] = ["translation", "rss", "memory_summary", "memory_brain", "memory_anchor", "quality"]
 }
 
 public enum GatewayProxyContract {

@@ -30,7 +30,7 @@
 - **渲染禁用 `str.format` / 逐 key 替换**：提示词里大量出现 JSON 花括号（`{"action": "merge"}`），format 会当成占位符。两侧统一为「按名字**一次性**替换」——未登记的 `{...}` 原样保留，且替换进来的值不会被后续轮次误伤（逐 key `replacingOccurrences` 会让值里的 `{target}` 被二次替换）
 - **加载失败链**：用户覆盖文件不合法（name 不符 / placeholders 声明与实际不符）→ error 日志 + **继续找下一个候选**（用户改坏了不该让功能停摆）；Python 侧内置也读不到 → 抛 `PromptLoadError`（安装损坏属开发期错误，静默给空提示词更糟）；Swift 侧最后回退 `L10n`（见下条）
 - **Swift 的 L10n 兜底不是第二份文案**：`Resources/<lang>.json` 的 `prompt.translate` / `prompt.translate_auto` 只在 `Gateway/prompts/` 缺失（安装不完整）时启用——那时发一段空 system prompt 比直接失败更难排查（表现为「模型答非所问」而非「翻译报错」）。两层内容由 gateway 仓的契约脚本断言（strip 后相等），不会漂移
-- **语言**：`general.language` → `L10n.resolvedLanguage()`（**唯一判据**，Swift `L10n.setup()` 与注入 Python 的 `GATEWAY_LANG` 同源）→ 选目录；该语言缺该文件 → 回退 `zh-Hans` 基线 + warning（未翻译不该让功能停摆，但不能静默）。基线常量两侧同值（`PromptManager.fallbackLanguage` / `prompt_loader.FALLBACK_LANG`）由契约脚本断言。**现状**：`prompts/zh-Hans` 与 `prompts/en` 各 24 个模板文件（含 `quality_judge` 的 system/user 两份），未翻译的语言如 `ja` 回退中文基线并记 warning
+- **语言**：`general.language` → `L10n.resolvedLanguage()`（**唯一判据**，Swift `L10n.setup()` 与注入 Python 的 `GATEWAY_LANG` 同源）→ 选目录；该语言缺该文件 → 回退 `zh-Hans` 基线 + warning（未翻译不该让功能停摆，但不能静默）。基线常量两侧同值（`PromptManager.fallbackLanguage` / `prompt_loader.FALLBACK_LANG`）由契约脚本断言。**现状**：`prompts/zh-Hans` 与 `prompts/en` 各 25 个模板文件（含 `quality_judge` 的 system/user 两份），未翻译的语言如 `ja` 回退中文基线并记 warning
 - **迁移方式是 AST 逐字提取**（脚手架在 /tmp，未入库）：提示词差一个标点不会报错、只会静默改变模型行为，故用 `ast.Constant.value`（**已解码**，f-string 里的 `{{` 在 AST 里就是 `{`）展平出「渲染后文本 + {占位符}」，并留快照做逐字比对。复杂插值（`group.get('topic','')` 等）登记进映射表转为语义占位符，未登记则脚手架直接失败。Swift 2 个由 `Resources/<lang>.json` 直接迁移（既有文本，非重写），生成脚本回读断言正文逐字一致
 - **解析失败可观测**：`_llm_json(..., feature=...)` 在两次都解析不出 JSON 时记 `PROMPT_JSON_PARSE`；解析成功但缺模板声明的 `json_keys` 时记 `PROMPT_JSON_MISS`（**不改返回值**——缺键是「模型没按契约输出」，是否当失败由调用方定）
 - **契约校验脚本第 5 组**：断言 `prompts/<lang>/` 下的全部模板都被**生产解析器**（`prompt_loader.parse_template`）接受、占位符与基线登记一致、翻译版的 `json_keys` 与基线一致；Swift 侧有 L10n 兜底的两个 feature 还要求正文与 `Resources/<lang>.json` 逐字一致；基线语言两侧同值。基线语言**强制齐全**（它是其它语言的回退目标），`en` 按存在性校验——渐进补译是正常节奏。两个设计要点：解析取自**入参文本**而非重读磁盘（否则自检喂不进「假设的坏文件」，变异会静默无效）；遍历**期望集合**（语言 × feature）而非入参字典的键（否则「模板漏发」会因 key 消失而被静静漏掉）
@@ -38,7 +38,7 @@
 
 ### 提示词清单协议与可视化设置（PromptCatalog.swift + PromptSettings）
 
-- gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`quality`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）
+- gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`memory_anchor`/`quality`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）
 - 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）并按 `GatewayPromptContract`（`overrideDirName`/`reloadEndpoint`/分隔符）校验后渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
 - 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 由 `LegacyPromptMigration` 在 `ConfigManager.load()` 前迁移并清理，原配置保留 `.bak`，非法旧正文与 `targetLang=auto` 下的旧内联提示词语义变化写 `~/.cache/utility/prompt-migration.log`
 - 保存 gateway 侧提示词（runtime=gateway 分组）后宿主调用 `POST /api/prompts/reload` → `prompt_loader.clear_cache()`；Swift 侧提示词无缓存，下次调用即生效

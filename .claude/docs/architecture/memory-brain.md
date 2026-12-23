@@ -9,10 +9,10 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v9 schema，`PRAGMA user_version=9`）。
+- 图存储：`memory_graph.sqlite`（v10 schema，`PRAGMA user_version=10`）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
-  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`replay_runs`（重放审计）、`activation_buffer`。
+  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`。
 - 图索引：`GraphIndex` 是内存 CSR，30 秒 TTL 重建；扩展开销亚毫秒级，禁止在检索路径回到 SQL。
 
 ## 分组
@@ -98,6 +98,30 @@
   可观测：响应 `anchors_relevance`（engine、degraded、每锚点 pool/kept/filtered、vector_ready/missing/embedded、
   每候选 edge_id 与 lexical/vector/profile/pre/rerank 分数及 stage、latency_ms）与 `[anchors] relevance`
   日志摘要，均不包含查询与事实正文。
+- v9→v10 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v10-<stamp>.sqlite`（同日一次），
+  建 `anchor_summaries(anchor_id, lang, content, facts_snapshot, facts_hash, model, prompt_sha256,
+  fact_count, status, last_error, attempts, next_retry_at, updated_at)`，主键 `(anchor_id, lang)`。
+- 锚点画像摘要：`services/memory/anchor_summary.py` 读取 `anchor_worthy=1` 且有证据事实，按
+  `facts_snapshot` 计算 delta 增量重算（新增/变化事实送双语 `anchor_summary` 提示词，独立分组
+  `memory_anchor`；失效要点本地清理，无旧摘要/旧快照/解析失败才全量），要点必须引用输入 `edge_id`，
+  增量要点至少引用一个 delta id，解析/校验失败整次不写库并保留旧摘要；`facts_hash`/模型/提示词哈希
+  任一不匹配即 stale；刷新为触发式：事实写入/重判/晋升/实体合并钩子入队（`trigger=write`），
+  `anchor_get`/`anchor_list` 对缺失或 stale 入队兜底（`trigger=access`），`serve` 启动单 worker
+  （队列 64、并发 2、按 `(anchor_id, lang)` 去重、队满丢弃计数不阻塞、失败写 `attempts`/`next_retry_at`
+  指数退避 3600→86400s 且未到点跳过）；`anchor_get(refresh=true)` 仅异步入队不等待 LLM。
+- 跨锚点只读关联展开：`anchor_get` 附带 `related_profiles`，沿 `memory_edges(type='fact')` 做最多 3 跳
+  有界 BFS（仅经 active 锚点，每跳邻居 ≤ `recall.maxRelated`，全局节点 ≤ 30、事实 ≤ 60、单邻居事实
+  ≤ 10），排除起点与重复，`via_path` 记录每跳 `edge_id`/方向/谓词/端点，超限返回 `truncated`/
+  `remaining`；无 LLM、不写库、不进入 recall 注入（`anchor_profile` 默认不展开）。
+- 摘要入口与观测：`anchor_get.anchor.summary`（`sections`、`stale`、`status`、`generating`、`attempts`、
+  `last_error_code`、`updated_at`、`fact_count`）、`anchor_get.summary_refresh_requested`、
+  `anchor_list` 行 `summary_preview`/`summary_truncated`/`summary_stale`/`summary_generating`/
+  `summary_status`/`summary_updated_at`；日志 `[anchor_summary] refresh` 含 trigger/mode/delta 计数/
+  chunks/llm_calls/latency_ms 与错误码，不含事实正文与查询；只读状态接口 `GET /api/memory/anchor-summaries`
+  返回队列计数、inflight 与 DB 侧 rows/ok/error/stale/missing。
+- 历史回填：`scripts/backfill_anchor_summaries.py --db <path> [--apply] [--force] [--limit N]
+  [--cursor ID] [--anchor NAME] [--status]`（默认 dry-run 只读；`--apply` 前 `VACUUM INTO` 备份
+  `pre-anchor-summary-*`，按实体 id 游标分页、幂等、增量/全量按差异选择）。
 - 历史回填：`scripts/backfill_memory_facts.py --db <path> [--dry-run] [--reclassify] [--extract]
   [--merge-entities] [--rejudge-anchors] [--anchor NAME] [--limit N] [--batch N] [--classify-batch N] [--concurrency 1..4] [--force]`（reclassify 并发上限 2，extract 上限 4）；
   写模式先 `VACUUM INTO` 备份为 `<stem>.pre-fact-backfill-<stamp>.sqlite`，`--dry-run` 只读；
@@ -154,6 +178,7 @@
 | `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
 | `backfill_fact_embeddings.py` | 强锚点事实嵌入预热/抽查：默认 dry-run 只读，`--apply` 前 `VACUUM INTO` 备份 `pre-fact-embeddings-*`，按模型身份与文本哈希跳过就绪事实，`--force` 重算，幂等 |
+| `backfill_anchor_summaries.py` | 锚点画像摘要预热/回填/状态：默认 dry-run 只读，`--apply` 前 `VACUUM INTO` 备份 `pre-anchor-summary-*`，`--force` 全量重算，`--cursor` 分页，`--status` 输出 DB 统计，幂等 |
 | `backfill_cold_fact.py` | 冷层节点 `metadata.fact` 从冷层 Qdrant `payload.content` 回填（默认 dry-run，`--apply` 前备份 `<db>.bak-<时间戳>`，按 `point_id`/`legacy_ids` 匹配，幂等） |
 | `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 

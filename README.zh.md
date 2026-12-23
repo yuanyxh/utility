@@ -257,7 +257,7 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 
 ### 提示词系统
 
-提示词放在 `agent-gateway` 的 `prompts/<lang>/<feature>.md`，并由 gateway 导出 `contracts/prompts.json` 给宿主（24 个提示词、5 个分组）。查找顺序：`<配置目录>/prompts/<feature>.md`（语言无关的用户覆盖）→ 内置 `Gateway/prompts/<lang>/<feature>.md`（当前语言，缺失时回退 `zh-Hans`）→ 仅翻译保留 L10n 兜底。系统提示词不再以 `role=system` 发送：宿主与 gateway 将系统提示词和正文折叠为单条 user 消息（`---system_prompts` … `---system_prompts`，随后 `---content` … `---content`），系统提示词为空时保持纯正文。
+提示词放在 `agent-gateway` 的 `prompts/<lang>/<feature>.md`，并由 gateway 导出 `contracts/prompts.json` 给宿主（25 个提示词、6 个分组）。查找顺序：`<配置目录>/prompts/<feature>.md`（语言无关的用户覆盖）→ 内置 `Gateway/prompts/<lang>/<feature>.md`（当前语言，缺失时回退 `zh-Hans`）→ 仅翻译保留 L10n 兜底。系统提示词不再以 `role=system` 发送：宿主与 gateway 将系统提示词和正文折叠为单条 user 消息（`---system_prompts` … `---system_prompts`，随后 `---content` … `---content`），系统提示词为空时保持纯正文。
 
 | 分组 | 提示词 |
 | --- | --- |
@@ -265,6 +265,7 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 | `rss` | `rss_digest`、`rss_summary`、`rss_titles` |
 | `memory_summary` | `aggregate`、`merge_cross_batch`、`extract_keywords`、`decide_merge`、`gen_new`、`gen_merge`、`extract_rules`、`prune_rules`、`quality_judge`、`quality_judge_user` |
 | `memory_brain` | `entity_extract`、`fact_classify`、`entity_merge`、`contradiction`、`consolidate`、`neuron_link`、`replay_sequence`、`anchor_validate` |
+| `memory_anchor` | `anchor_summary` |
 | `quality` | `quality_score` |
 
 设置 → 提示词模板 按功能分组展示全部提示词，文本域默认填充当前语言的内置正文。存在合法覆盖时显示「已自定义」徽标；存在覆盖或草稿与内置不同时显示小号有边框「恢复默认」按钮，点击后把覆盖文件移入废纸篓。保存前校验占位符与声明的 JSON 输出键，保存后写入 `<配置目录>/prompts/<feature>.md`。Swift 侧提示词下次调用即生效；gateway 侧提示词保存后调用 `POST /api/prompts/reload` 清除 gateway 进程内缓存立即生效。

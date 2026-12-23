@@ -10,7 +10,7 @@ final class PromptCatalogTests: XCTestCase {
         let buckets = catalog.groupedEntries
         XCTAssertEqual(
             buckets.map(\.group.id),
-            ["translation", "rss", "memory_summary", "memory_brain", "quality"]
+            ["translation", "rss", "memory_summary", "memory_brain", "memory_anchor", "quality"]
         )
         XCTAssertEqual(
             catalog.entry(for: "translate")?.placeholders, ["source", "target"]
