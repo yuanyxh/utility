@@ -385,3 +385,19 @@
 - gateway（exit 0）：以 VM `~/.config/utility/mcp-venv` + `PYTHONPATH=src:overlay`（overlay 含与宿主锁对齐的 jieba/mcp/pydantic 包，未改动 VM 全局环境）运行定向 unittest 64 tests OK（llm_client_stability、server_rest、llm_body、summarize_storage、anchor_recall、anchor_auto_rejudge）；`--check-contracts` → contracts ok；本地回环 mock 上游 7 场景（503 重试成功、503 前台单次/后台两次、截断内容成功保留 partial、空内容成功、401 不重试、超时重试成功；`NO_PROXY=127.0.0.1,localhost` 绕过 VM 系统代理）输出 `GATEWAY_MOCK_E2E_OK cases=7 log_events=10`，`llm_client.log` JSON 行含 timestamp/label/kind/attempt/attempts/duration_ms/retryable，且无 dummy key/提示词/正文泄漏。
 - 拆除与残留：VM 临时目录 `/tmp/llm-stability-e2e-20261222` 移入 VM `~/.Trash/llm-stability-e2e-20261222-20261222165351`；`lume stop utility-env` 后 `lume ls` 为 stopped；宿主 `/tmp/llm-stability-e2e` 与 release build 日志移入宿主 `~/.Trash`；确认无本轮临时文件残留；宿主 8613/9001 监听为验证前既有用户 gateway 进程，未由本轮启动。
 - 限制：不做真实 GUI 点击/交互，不调用真实 LLM 与外部网络；VM 契约校验依赖临时依赖覆盖层（模拟宿主锁版本），wheel 打包安装未在 VM 重复验证。
+
+## 2026-12-23 本地记忆锚点相关性虚拟机隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑）。复用既有 `utility-env`（Lume 0.7.0，用户 `lume`，`lume ssh` 免交互）；不新建 VM、不改 VM 全局环境。
+- 被测：gateway 当前工作树 `src/` 与 `scripts/backfill_fact_embeddings.py`（含 review 修复）；VM 既有 `~/.config/utility/mcp-venv`（Python 3.12.16、fastembed 0.9.1、onnxruntime 1.31.1、mcp 2.3.0）。
+- 输入：从宿主生产 `memory_graph.sqlite` 用 SQLite 只读 backup 复制的 v8 副本（404 条活跃 `anchor_worthy=1` fact、201 条 active anchors）、生产 Qdrant 副本（204M）与本地模型副本（reranker `bge-reranker-base-int8` 与 fastembed 缓存）；不复制生产配置/凭据；VM 隔离 `GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH`/`FASTEMBED_CACHE_PATH`/`RERANK_MODEL_DIR`，`AI_API_KEY=sk-dummy`，LLM baseURL 指向本地 mock（`127.0.0.1:19099`），`HF_HUB_OFFLINE=1`、`NO_PROXY=127.0.0.1,localhost`，`MCP_PORT` 19031/19032/19033/19034；不调用真实 LLM、不访问外网。
+- 结果（驱动全部断言通过，输出 `status=OK`）：
+  - v8 副本 dry-run：`total=404/pending=404/embedded=0/backup=null/dry_run=true`，文件 SHA 与 user_version=8、无 `fact_embeddings` 表、无 `pre-v9-*` 备份。
+  - 首次启动工作副本：自动迁移 `user_version=9`、生成 1 份 `pre-v9-*` 备份；首次含 first-person 查询的 recall 懒回填 self 锚点 40 条嵌入（`vector_embedded=40`、rows 0→40），anchor 3.26s / 总 3.96s；同查询二次 `vector_embedded=0`、ready 数一致、选中 edge_id 完全一致，anchor 0.54s / 总 2.58s。
+  - 回填脚本 `--apply`：先 `VACUUM INTO` 生成 `pre-fact-embeddings-*` 备份，补充嵌入 364 条（404-40），total_rows=404、model/dims 单一且 dims=768、重算文本哈希全匹配（mismatched=0）；复跑 `pending=0` 不生成新备份；`pragma integrity_check=ok`。
+  - 质量与性能（2 个多事实锚点，9 条已知事实样本，查询含事实文本）：reranker 引擎 9/9，top1 4/9 vs profile 基线 2/9、topK(8) 9/9 vs 9/9；anchor latency p50 607ms/p95 698ms，完整 recall p50 2.62s/p95 3.42s；重复查询 6 次选择稳定、`vector_embedded=0`，anchor p50 422ms/p95 471ms、完整 recall p50 2.44s/p95 2.81s。
+  - 降级：`RERANK_MODEL_DIR` 指向不存在目录启动，recall 正常返回，`degraded=true`、`degraded_reason=reranker_unavailable`、`engine=lexical_vector`、kept=8。
+  - 可观测与隐私：所有成功阶段日志含 `[anchors] relevance` JSON（共 89 行含多轮缓存汇总，engine 覆盖 reranker 与 lexical_vector），服务器日志 0 ERROR/0 Traceback、无旧 `relevance judge`/`Anchor relevance failed`；sentinel 查询与样本事实文本在日志中出现 0 次；本地 mock LLM 请求总数 0。
+  - 补充质量探针（同一副本、9 条仅谓词短查询）：top1 3/9 vs 基线 2/9、topK 6/9 vs 9/9、1 次空选择；严格正分阈值过滤导致短谓词查询召回偏低，作为实测边界记录，本轮未调整阈值。
+- 清理与残留：VM `/tmp/fact-relevance-e2e` 移入 VM `~/.Trash/fact-relevance-e2e-20261223`；宿主机 staging `/tmp/fact-relevance-e2e-host-20261223` 移入宿主 `~/.Trash`；`lume stop utility-env` 成功；VM 内无测试进程，宿主 19031-19034/19053/19099 无监听；宿主生产 `memory_graph.sqlite` 实测前后 mtime 09:57:24/size 224575488 未变，未执行回填或迁移（宿主既有 9001 进程未由本轮启动；任务收尾按规则记录记忆的正常写入除外）。
+- 限制：不启动 GUI，不调用真实 LLM/外网；质量样本由复制库事实构造（含事实文本或谓词），不代表真实自然语言查询分布；VM 依赖版本（fastembed 0.9.1/onnxruntime 1.31.1）与宿主（0.10.0/1.32.0）不同；未在 VM 重复 wheel 打包安装与宿主全量门禁。

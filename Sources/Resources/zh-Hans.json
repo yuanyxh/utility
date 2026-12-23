@@ -715,7 +715,6 @@
   "settings.prompt_name_consolidate": "事实簇整合",
   "settings.prompt_name_neuron_link": "突触关联审核",
   "settings.prompt_name_replay_sequence": "记忆重放强化",
-  "settings.prompt_name_anchor_relevance": "锚点事实相关性",
   "settings.prompt_name_anchor_validate": "锚点事实复核",
   "settings.prompt_name_quality_score": "内容质量评分",
   "settings.prompt_issue_invalid_override": "覆盖文件无效（格式或占位符契约不符），当前显示的是内置版本。",

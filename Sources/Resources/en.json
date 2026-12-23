@@ -715,7 +715,6 @@
   "settings.prompt_name_consolidate": "Fact Cluster Consolidation",
   "settings.prompt_name_neuron_link": "Synapse Link Review",
   "settings.prompt_name_replay_sequence": "Memory Replay Reinforcement",
-  "settings.prompt_name_anchor_relevance": "Anchor Fact Relevance",
   "settings.prompt_name_anchor_validate": "Anchor Fact Review",
   "settings.prompt_name_quality_score": "Content Quality Scoring",
   "settings.prompt_issue_invalid_override": "The override file is invalid (bad format or placeholder contract); showing the built-in version.",

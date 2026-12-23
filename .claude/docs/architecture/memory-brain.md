@@ -9,10 +9,10 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v8 schema，`PRAGMA user_version=8`）。
+- 图存储：`memory_graph.sqlite`（v9 schema，`PRAGMA user_version=9`）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
-  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`replay_runs`（重放审计）、`activation_buffer`。
+  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`replay_runs`（重放审计）、`activation_buffer`。
 - 图索引：`GraphIndex` 是内存 CSR，30 秒 TTL 重建；扩展开销亚毫秒级，禁止在检索路径回到 SQL。
 
 ## 分组
@@ -32,7 +32,7 @@
 - `graph.store.stats()` 的 `unresolved` 已排除 `external`，新增 `unresolved_external`；
   审查脚本换口径时以本版本为分界，前后期数据不可直接比较。
 
-## v5/v6/v7/v8 记忆锚点与事实
+## v5/v6/v7/v8/v9 记忆锚点与事实
 
 - v4→v5 在 `store.connect` 内自动迁移：先按日 `VACUUM INTO` 备份为 `<db>.pre-v5-<时间戳>.sqlite`，
   建 `anchors`/`entity_aliases` 表并从 `entities.name`/`entities.aliases` 回填别名（`scope=''`）。
@@ -53,12 +53,14 @@
 - 回填脚本：`scripts/backfill_memory_anchors.py --db <path> [--dry-run] [--limit N] [--user-id <id>]
   [--embeddings-only] [--force]`；真实运行先 `VACUUM INTO` 备份为
   `<stem>.pre-anchor-backfill-<stamp>.sqlite`，`--dry-run` 只读且不写库。
-- `memory.anchors.*` 18 个键（`enabled`/`autoPromote`/`minMentions`/`minFactDegree`/`minImportance`/
+- `memory.anchors.*` 12 个键（`enabled`/`autoPromote`/`minMentions`/`minFactDegree`/`minImportance`/
   `autoMax`/`fuzzyMatch`/`fuzzyFloor`/`recall.maxAnchors`/`recall.maxRelated`/`recall.maxChars`/
-  `recall.relevance`/`recall.maxFacts`/`relevance.timeoutSeconds`/`relevance.failureCooldownSeconds`/
-  `relevance.maxCandidates`/`relevance.cacheSize`/`relevance.cacheTtlSeconds`）为 gateway 原生配置；前 13 个键经
-  `MEMORY_ANCHORS_*` 覆盖，5 个 `relevance.*` 键仅在 `agent-gateway.yaml` 配置（无 env 映射）；**不新增**
-  `default-config.yaml` 或 Swift 配置键。`recall.relevance` 默认 true；`recall.maxFacts` 默认 8（1..20）；相关性失败冷却默认 30s。
+  `recall.maxFacts`）为 gateway 原生配置，全部经 `MEMORY_ANCHORS_*` 覆盖；**不新增**
+  `default-config.yaml` 或 Swift 配置键。`recall.maxFacts` 默认 8（1..20）。
+- v8→v9 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v9-<stamp>.sqlite`（同日一次），
+  建 `fact_embeddings(edge_id INTEGER PRIMARY KEY, model, dims, text_hash, vector BLOB, updated_at)`；
+  向量为 float32 小端字节，`model` 存 `EMBEDDER_SPEC.identity`，`text_hash` 为 `predicate object` 文本哈希，
+  任何一项不匹配即视为失效并在召回时重算。
 - v5→v6 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v6-<stamp>.sqlite`（同日一次），
   `memory_edges` 增 `category`/`slot`/`polarity`/`confidence` 四列（默认 `other`/`''`/`''`/NULL），
   建部分索引 `idx_edges_fact_profile(from_id, category, slot) WHERE type='fact'` 与
@@ -88,9 +90,14 @@
   LLM 未配置不调用。失败/未知保持 NULL 并将 `anchor_rejudge_attempts`/`anchor_rejudge_next_at` 写入 metadata，
   指数退避 3600s 起、上限 86400s，新边优先；成功写 0/1 并清理重试键，不覆盖其他 metadata。
 - recall 命中：隐式自我锚点只匹配 `role='self_ref'` 的自指别名（任意语种）；泛化标签与身份名只精确解析，
-  `anchor_get` 不受限；`select_relevant_facts` 核心槽位（residence/spouse）直带最多 3 条，其余候选
-  按排序取前 20 送 `anchor_relevance` 判定（读取超时 2.5s），超时/失败 `relevance_degraded=True` 并回退排序，
-  结果缓存 LRU 128 / TTL 600s；失败后进入 30s 冷却并跳过后续相关性调用。
+  `anchor_get` 不受限。锚点相关性完全本地、不调用 LLM：`fact_relevance.select_relevant` 对活跃强锚点事实
+  按 `profile_sort_key` 顺序计算字面重合（`split_terms`）与画像先验分（核心槽位 `residence`/`spouse` 最多 3 条直带），读取 `fact_embeddings` 中持久化
+  的 fact 级向量（按 `EMBEDDER_MODEL` 身份/维度与文本哈希校验，缺失或失效时懒回填）计算余弦粗筛，
+  取融合分前 20 条送本地 CrossEncoder `bge-reranker-base-int8` 重排，保留正分至多 `recall.maxFacts` 条；
+  reranker 不可用或异常时降级为本地字面/画像/向量融合排序（`relevance_degraded=True`），空查询保持画像顺序。
+  可观测：响应 `anchors_relevance`（engine、degraded、每锚点 pool/kept/filtered、vector_ready/missing/embedded、
+  每候选 edge_id 与 lexical/vector/profile/pre/rerank 分数及 stage、latency_ms）与 `[anchors] relevance`
+  日志摘要，均不包含查询与事实正文。
 - 历史回填：`scripts/backfill_memory_facts.py --db <path> [--dry-run] [--reclassify] [--extract]
   [--merge-entities] [--rejudge-anchors] [--anchor NAME] [--limit N] [--batch N] [--classify-batch N] [--concurrency 1..4] [--force]`（reclassify 并发上限 2，extract 上限 4）；
   写模式先 `VACUUM INTO` 备份为 `<stem>.pre-fact-backfill-<stamp>.sqlite`，`--dry-run` 只读；
@@ -146,6 +153,7 @@
 | `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、晋升与向量回填（自动备份，`--dry-run`） |
 | `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
 | `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
+| `backfill_fact_embeddings.py` | 强锚点事实嵌入预热/抽查：默认 dry-run 只读，`--apply` 前 `VACUUM INTO` 备份 `pre-fact-embeddings-*`，按模型身份与文本哈希跳过就绪事实，`--force` 重算，幂等 |
 | `backfill_cold_fact.py` | 冷层节点 `metadata.fact` 从冷层 Qdrant `payload.content` 回填（默认 dry-run，`--apply` 前备份 `<db>.bak-<时间戳>`，按 `point_id`/`legacy_ids` 匹配，幂等） |
 | `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 

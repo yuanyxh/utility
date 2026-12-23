@@ -186,7 +186,6 @@ final class PromptCatalog {
         case "consolidate": L10n.Settings.promptNameConsolidate
         case "neuron_link": L10n.Settings.promptNameNeuronLink
         case "replay_sequence": L10n.Settings.promptNameReplaySequence
-        case "anchor_relevance": L10n.Settings.promptNameAnchorRelevance
         case "anchor_validate": L10n.Settings.promptNameAnchorValidate
         case "quality_score": L10n.Settings.promptNameQualityScore
         default: key
