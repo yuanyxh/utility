@@ -181,17 +181,7 @@ enum GatewayConfigWriter {
     }
 
     private static func merge(_ existing: ConfigValue?, _ updates: ConfigValue) -> ConfigValue {
-        guard let existing, case .object(var map) = existing,
-            case .object(let updatedMap) = updates
-        else { return updates }
-        for (key, value) in updatedMap {
-            if case .object = value, let nested = map[key], case .object = nested {
-                map[key] = merge(nested, value)
-            } else {
-                map[key] = value
-            }
-        }
-        return .object(map)
+        (existing ?? .object([:])).merging(updates, dynamicMapPaths: [])
     }
 
     private static func notes(_ mcp: MCPConfig) -> ConfigValue {

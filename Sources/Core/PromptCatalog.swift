@@ -68,9 +68,7 @@ final class PromptCatalog {
     static let shared = PromptCatalog(entries: PromptCatalog.loadFromContract())
 
     static let maxBodyBytes = 256 * 1024
-    static let placeholderRegex = try? NSRegularExpression(
-        pattern: #"\{([a-zA-Z_][a-zA-Z0-9_]*)\}"#
-    )
+    static let placeholderRegex = PromptPlaceholders.regex
 
     static let knownGroups: [PromptGroup] = [
         PromptGroup(id: "translation", order: 10, runtime: .swift),
@@ -140,14 +138,7 @@ final class PromptCatalog {
     }
 
     static func placeholders(in text: String) -> [String] {
-        guard let regex = placeholderRegex else { return [] }
-        let ns = text as NSString
-        var seen: [String] = []
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let name = ns.substring(with: match.range(at: 1))
-            if !seen.contains(name) { seen.append(name) }
-        }
-        return seen
+        PromptPlaceholders.parse(in: text)
     }
 
     static func localizedGroupTitle(_ group: PromptGroup) -> String {

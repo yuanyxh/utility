@@ -62,10 +62,6 @@ enum ArchiveExternal {
     }
 
     static func relativePath(of url: URL, root: URL) -> String {
-        let path = url.standardizedFileURL.path
-        let rootPath = root.standardizedFileURL.path
-        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-        guard path.hasPrefix(prefix) else { return url.lastPathComponent }
-        return String(path.dropFirst(prefix.count))
+        FileSupport.relativePath(of: url, root: root)
     }
 }

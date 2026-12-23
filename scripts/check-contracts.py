@@ -17,30 +17,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import contract_checks as checks  # noqa: E402
+import contract_cli  # noqa: E402
 
 
 def resolve_contracts_dir(raw: str | None) -> Path:
-    if raw:
-        return Path(raw)
     local = checks.ROOT / "Sources" / "Gateway"
-    if (local / "manifest.json").is_file():
-        return local
-    sibling = checks.SIBLING_REPO / "contracts"
-    if (sibling / "manifest.json").is_file():
-        return sibling
-    return local
+    return contract_cli.resolve_directory(
+        raw,
+        (local, checks.SIBLING_REPO / "contracts"),
+        fallback=local,
+    )
 
 
 def resolve_prompts_dir(raw: str | None, contracts_dir: Path) -> Path:
-    if raw:
-        return Path(raw)
     local = contracts_dir / "prompts"
-    if local.is_dir():
-        return local
-    sibling = checks.SIBLING_REPO / "src" / "agent_gateway" / "prompts"
-    if sibling.is_dir():
-        return sibling
-    return local
+    return contract_cli.resolve_directory(
+        raw,
+        (local, checks.SIBLING_REPO / "src" / "agent_gateway" / "prompts"),
+        marker="",
+        fallback=local,
+    )
 
 
 def main() -> int:

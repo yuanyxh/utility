@@ -339,14 +339,7 @@ public final class PromptManager {
 
     /// Placeholders actually present in the body (deduplicated, order preserved).
     private static func placeholders(in text: String) -> [String] {
-        guard let regex = placeholderRegex else { return [] }
-        let ns = text as NSString
-        var seen: [String] = []
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            let name = ns.substring(with: match.range(at: 1))
-            if !seen.contains(name) { seen.append(name) }
-        }
-        return seen
+        PromptPlaceholders.parse(in: text)
     }
 
     private static func isValidFeature(_ feature: String) -> Bool {
@@ -406,7 +399,7 @@ public final class PromptManager {
     private static let keyValueRegex = makeRegex(#"^([a-zA-Z_]+)\s*:\s*(.*)$"#)
     private static let listRegex = makeRegex(#"^\[(.*)\]$"#)
     /// Placeholder in the body: only the `[A-Za-z0-9_]` form is recognized, so JSON's `{"action": …}` is not misidentified
-    private static let placeholderRegex = makeRegex(#"\{([a-zA-Z_][a-zA-Z0-9_]*)\}"#)
+    private static let placeholderRegex = PromptPlaceholders.regex
     /// feature name (used for filename concatenation, prevents directory traversal)
     private static let featureRegex = makeRegex(#"^[a-z][a-z0-9_]*$"#)
 

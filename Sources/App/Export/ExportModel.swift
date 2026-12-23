@@ -128,21 +128,7 @@ final class ExportModel: ObservableObject {
     }
 
     private nonisolated static func size(of url: URL) -> Int {
-        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
-        guard values?.isDirectory == true else { return values?.fileSize ?? 0 }
-        var total = 0
-        let enumerator = FileManager.default.enumerator(
-            at: url,
-            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
-            options: [],
-            errorHandler: { _, _ in true },
-        )
-        while let child = enumerator?.nextObject() as? URL {
-            let childValues = try? child.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard childValues?.isRegularFile == true else { continue }
-            total += childValues?.fileSize ?? 0
-        }
-        return total
+        FileSupport.stats(of: url).bytes
     }
 
     private func append(_ line: String) {

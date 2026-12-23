@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import contract_cli  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT = ROOT / "Sources" / "Core" / "GatewayRuntimeContract.swift"
@@ -14,23 +17,8 @@ SIBLING_CONTRACT = ROOT.parent / "agent-gateway" / "contracts" / "runtime.json"
 LOCAL_CONTRACT = ROOT / "Sources" / "Gateway" / "runtime.json"
 
 
-def resolve_contract(arg: str | None) -> Path:
-    if arg:
-        return Path(arg)
-    if LOCAL_CONTRACT.is_file():
-        return LOCAL_CONTRACT
-    return SIBLING_CONTRACT
-
-
-def require_contract_version(contract: dict) -> int:
-    version = contract.get("contract_version")
-    if not isinstance(version, int) or isinstance(version, bool) or version != 1:
-        raise ValueError("contract_version missing or != 1")
-    return version
-
-
 def render(contract: dict) -> str:
-    require_contract_version(contract)
+    contract_cli.require_contract_version(contract)
     services = contract.get("services", {})
     mcp = services.get("mcp", {})
     proxy = services.get("proxy", {})
@@ -129,34 +117,18 @@ def render(contract: dict) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--contract")
-    parser.add_argument("--output", default=str(DEFAULT_OUTPUT))
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    contract_path = resolve_contract(args.contract)
-    if not contract_path.is_file():
-        print(f"[runtime-contract] missing contract: {contract_path}", file=sys.stderr)
-        return 1
-    try:
-        rendered = render(json.loads(contract_path.read_text(encoding="utf-8")))
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
-        print(f"[runtime-contract] error: {exc}", file=sys.stderr)
-        return 1
-    output = Path(args.output)
-    if args.check:
-        if not output.is_file():
-            print(f"[runtime-contract] missing generated file: {output}", file=sys.stderr)
-            return 1
-        if output.read_text(encoding="utf-8") != rendered:
-            print(f"[runtime-contract] drift: {output} differs from generator output", file=sys.stderr)
-            return 1
-        print(f"[runtime-contract] ok ({output.name} matches runtime.json)")
-        return 0
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(rendered, encoding="utf-8")
-    print(f"[runtime-contract] generated {output}")
-    return 0
+    args = contract_cli.generator_args(DEFAULT_OUTPUT)
+    contract_path = contract_cli.resolve_contract_path(
+        args.contract, (LOCAL_CONTRACT, SIBLING_CONTRACT)
+    )
+    return contract_cli.run_json_generator(
+        tag="runtime-contract",
+        contract_path=contract_path,
+        output=Path(args.output),
+        check=args.check,
+        source_name="runtime.json",
+        render=render,
+    )
 
 
 if __name__ == "__main__":

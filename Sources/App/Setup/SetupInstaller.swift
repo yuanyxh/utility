@@ -267,13 +267,7 @@ enum SetupInstaller {
     }
 
     private static func sha256(of url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
-        var hasher = SHA256()
-        while let data = try? handle.read(upToCount: 1 << 20), !data.isEmpty {
-            hasher.update(data: data)
-        }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        try? FileSupport.sha256(url)
     }
 
     private static func downloadEmbedder(
