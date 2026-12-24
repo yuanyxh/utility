@@ -73,18 +73,20 @@ public struct LLMRetryPolicy: Equatable, Sendable {
 
 /// Structured debug.log payload for LLM protocol calls.
 struct LLMCallLogEvent: Encodable {
-    let event: String
+    let timestamp: String
+    let msg: String
     let label: String
-    let kind: String
+    let kind: String?
     let attempt: Int
     let attempts: Int
     let durationMs: Int
     let status: Int?
     let error: String?
     let delayMs: Int?
+    let retryable: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case event, label, kind, attempt, attempts, status, error
+        case timestamp, msg, label, kind, attempt, attempts, status, error, retryable
         case durationMs = "duration_ms"
         case delayMs = "delay_ms"
     }
@@ -97,6 +99,41 @@ enum LLMCallLog {
         return encoder
     }()
 
+    static func timestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+        return formatter.string(from: date)
+    }
+
+    static func makeEvent(
+        event: String,
+        label: String,
+        kind: LLMFailureKind? = nil,
+        attempt: Int,
+        attempts: Int,
+        durationMs: Int,
+        status: Int? = nil,
+        error: String? = nil,
+        delayMs: Int? = nil,
+        timestamp: String = LLMCallLog.timestamp(Date())
+    ) -> LLMCallLogEvent {
+        LLMCallLogEvent(
+            timestamp: timestamp,
+            msg: event,
+            label: label,
+            kind: kind?.rawValue,
+            attempt: attempt,
+            attempts: attempts,
+            durationMs: durationMs,
+            status: status,
+            error: error,
+            delayMs: delayMs,
+            retryable: kind.map { $0.isRetryable }
+        )
+    }
+
     static func emit(
         event: String,
         label: String,
@@ -108,16 +145,16 @@ enum LLMCallLog {
         error: String? = nil,
         delayMs: Int? = nil,
     ) {
-        let payload = LLMCallLogEvent(
+        let payload = makeEvent(
             event: event,
             label: label,
-            kind: kind?.rawValue ?? "",
+            kind: kind,
             attempt: attempt,
             attempts: attempts,
             durationMs: durationMs,
             status: status,
             error: error,
-            delayMs: delayMs,
+            delayMs: delayMs
         )
         guard let data = try? encoder.encode(payload),
             let text = String(data: data, encoding: .utf8)

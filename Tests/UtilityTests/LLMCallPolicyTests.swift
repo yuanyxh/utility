@@ -94,6 +94,136 @@ final class LLMCallPolicyTests: XCTestCase {
         StubURLProtocol.state.respond = { _ in (nil, nil, nil) }
     }
 
+    private struct AnyKey: CodingKey {
+        let stringValue: String
+        let intValue: Int?
+
+        init(_ string: String) {
+            stringValue = string
+            intValue = nil
+        }
+
+        init?(stringValue: String) {
+            self.stringValue = stringValue
+            intValue = nil
+        }
+
+        init?(intValue: Int) {
+            return nil
+        }
+    }
+
+    private struct LogPayload: Decodable {
+        let keys: [String]
+        let timestamp: String
+        let msg: String
+        let label: String
+        let kind: String?
+        let attempt: Int
+        let attempts: Int
+        let durationMs: Int
+        let status: Int?
+        let error: String?
+        let delayMs: Int?
+        let retryable: Bool?
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: AnyKey.self)
+            keys = container.allKeys.map(\.stringValue).sorted()
+            timestamp = try container.decode(String.self, forKey: AnyKey("timestamp"))
+            msg = try container.decode(String.self, forKey: AnyKey("msg"))
+            label = try container.decode(String.self, forKey: AnyKey("label"))
+            kind = try container.decodeIfPresent(String.self, forKey: AnyKey("kind"))
+            attempt = try container.decode(Int.self, forKey: AnyKey("attempt"))
+            attempts = try container.decode(Int.self, forKey: AnyKey("attempts"))
+            durationMs = try container.decode(Int.self, forKey: AnyKey("duration_ms"))
+            status = try container.decodeIfPresent(Int.self, forKey: AnyKey("status"))
+            error = try container.decodeIfPresent(String.self, forKey: AnyKey("error"))
+            delayMs = try container.decodeIfPresent(Int.self, forKey: AnyKey("delay_ms"))
+            retryable = try container.decodeIfPresent(Bool.self, forKey: AnyKey("retryable"))
+        }
+    }
+
+    private func decodeLog(_ event: LLMCallLogEvent) throws -> LogPayload {
+        try JSONDecoder().decode(LogPayload.self, from: JSONEncoder().encode(event))
+    }
+
+    func testStructuredLogPayloadMatchesObservabilityContract() throws {
+        let ok = try decodeLog(
+            LLMCallLog.makeEvent(
+                event: "llm_call_ok",
+                label: "unit",
+                attempt: 1,
+                attempts: 1,
+                durationMs: 4,
+                timestamp: "2026-12-23T12:00:00.000Z"
+            )
+        )
+        XCTAssertEqual(ok.msg, "llm_call_ok")
+        XCTAssertEqual(
+            ok.keys,
+            ["attempt", "attempts", "duration_ms", "label", "msg", "timestamp"]
+        )
+        XCTAssertEqual(ok.timestamp, "2026-12-23T12:00:00.000Z")
+        XCTAssertEqual(ok.label, "unit")
+        XCTAssertEqual(ok.attempt, 1)
+        XCTAssertEqual(ok.attempts, 1)
+        XCTAssertEqual(ok.durationMs, 4)
+        XCTAssertNil(ok.kind)
+        XCTAssertNil(ok.retryable)
+        let failed = try decodeLog(
+            LLMCallLog.makeEvent(
+                event: "llm_call_failed",
+                label: "unit",
+                kind: .httpServer,
+                attempt: 2,
+                attempts: 2,
+                durationMs: 9,
+                status: 503,
+                error: "HTTP 503",
+                timestamp: "2026-12-23T12:00:00.000Z"
+            )
+        )
+        XCTAssertEqual(failed.msg, "llm_call_failed")
+        XCTAssertEqual(
+            failed.keys,
+            [
+                "attempt", "attempts", "duration_ms", "error", "kind", "label",
+                "msg", "retryable", "status", "timestamp",
+            ]
+        )
+        XCTAssertEqual(failed.kind, "http_server")
+        XCTAssertEqual(failed.retryable, true)
+        XCTAssertEqual(failed.status, 503)
+        XCTAssertEqual(failed.error, "HTTP 503")
+        let retry = try decodeLog(
+            LLMCallLog.makeEvent(
+                event: "llm_call_retry",
+                label: "unit",
+                kind: .timeoutRead,
+                attempt: 1,
+                attempts: 2,
+                durationMs: 5,
+                error: "timeout",
+                delayMs: 500,
+                timestamp: "2026-12-23T12:00:00.000Z"
+            )
+        )
+        XCTAssertEqual(retry.msg, "llm_call_retry")
+        XCTAssertEqual(
+            retry.keys,
+            [
+                "attempt", "attempts", "delay_ms", "duration_ms", "error", "kind",
+                "label", "msg", "retryable", "timestamp",
+            ]
+        )
+        XCTAssertEqual(retry.delayMs, 500)
+        XCTAssertEqual(retry.retryable, true)
+        XCTAssertEqual(retry.error, "timeout")
+        XCTAssertEqual(retry.status, nil)
+        XCTAssertTrue(LLMCallLog.timestamp(Date()).hasSuffix("Z"))
+    }
+
     func testHTTPStatusClassification() {
         XCTAssertEqual(LLMFailureKind.from(httpStatus: 400), .httpClient)
         XCTAssertEqual(LLMFailureKind.from(httpStatus: 401), .httpAuth)

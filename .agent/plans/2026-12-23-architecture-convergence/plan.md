@@ -4,7 +4,7 @@
 **背景：** 锚点画像摘要落地后暴露出结构性债务：`anchors.py` 1770 行、`anchor_summary.py` 1182 行、`server.py` 1761 行；`anchor_summary.py` 存在模块级可变队列状态且去重键不含 `db_path`；`anchor_list`/状态统计存在 N+1；跨仓分组、测试断言与文档计数多次靠人工同步；可观测字段分散且无横切契约。
 **架构：** 按五个阶段推进：模块按边界拆分且外部语义不变 → 刷新运行时改为显式对象并由上下文绑定 → 批量查询与状态判定收口 → 新增 `contracts/observability.json` 横切契约 → 生成与门禁替代人工同步、文档去重。每个阶段独立完成实现、全量校验、`code_review` 与隔离 L3 端到端验证后再进入下一阶段。
 **技术栈：** Python 3.12、Swift/AppKit/SPM、SQLite WAL、MCP 2.x、JSON 契约（`contracts/*.json`）。
-**计划状态：** 阶段 1-3 已完成（2026-12-23）；阶段 4-5 待逐阶段审核
+**计划状态：** 阶段 1-4 已完成（2026-12-24）；阶段 5 待逐阶段审核
 **依据：** 用户 2026-12-23 要求；`.claude/CLAUDE.md`、`.claude/docs/architecture/{memory-brain,mcp-server,contracts}.md`；锚点摘要计划 `.agent/plans/2026-12-23-anchor-related-summary/`。
 
 ## 非目标
@@ -141,9 +141,9 @@ flowchart TD
 
 ### 检查点 D（阶段 4 后）
 
-- [ ] `contracts/observability.json` 导出、manifest、utility 校验全通过
-- [ ] 日志事件必需字段满足契约，隐私禁用字段/正文不出现
-- [ ] `code_review` + 隔离 L3：捕获真实日志逐事件解析通过
+- [x] `contracts/observability.json` 导出、manifest、utility 校验全通过
+- [x] 日志事件必需字段满足契约，隐私禁用字段/正文不出现
+- [x] `code_review` + 隔离 L3：捕获真实日志逐事件解析通过
 
 ### 检查点 E（阶段 5 后）
 
@@ -179,6 +179,6 @@ flowchart TD
 
 ## 批准记录
 
-- 状态：阶段 1-3 已逐阶段批准并完成（2026-12-23）；阶段 4-5 待每阶段开始前逐阶段提交计划审核
+- 状态：阶段 1-4 已逐阶段批准并完成（阶段 4 于 2026-12-24 完成，阶段 5 待逐阶段提交计划审核）
 - 批准人：用户
-- 批准时间：2026-12-23（UTC+8；阶段 3 于同日批准并完成）
+- 批准时间：2026-12-23（UTC+8；阶段 3 于同日批准并完成；阶段 4 范围修订批准后完成）

@@ -39,6 +39,7 @@ REQUIRED_CONTRACTS = (
     "quality",
     "summarize",
     "mesh",
+    "observability",
 )
 HOST_ONLY_ENV = {
     "PYTHONPATH",
@@ -1052,6 +1053,333 @@ def check_mesh(
     return problems
 
 
+
+def check_observability(
+    observability_path: Path,
+    conventions_path: Path,
+    memory_path: Path,
+    proxy_path: Path,
+    quality_path: Path,
+    graph_protocol_path: Path,
+    summarize_path: Path,
+    llm_policy_path: Path | None = None,
+) -> list[str]:
+    payload = _read_contract(observability_path)
+    conventions = _read_contract(conventions_path)
+    memory = _read_contract(memory_path)
+    proxy = _read_contract(proxy_path)
+    quality = _read_contract(quality_path)
+    graph_protocol = _read_contract(graph_protocol_path)
+    summarize = _read_contract(summarize_path)
+    problems: list[str] = []
+    channels = payload.get("channels")
+    events = payload.get("events")
+    privacy = payload.get("privacy")
+    if not isinstance(channels, dict) or not channels:
+        return ["channels missing or empty"]
+    if not isinstance(events, dict) or not events:
+        return ["events missing or empty"]
+    if not isinstance(privacy, dict):
+        return ["privacy missing"]
+    required_channels = {
+        "server",
+        "llm_client",
+        "token_proxy",
+        "quality",
+        "graph",
+        "summarize_error",
+        "retrieval_trace",
+        "swift_debug_llm",
+    }
+    missing_channels = sorted(required_channels - set(channels))
+    if missing_channels:
+        problems.append(f"channels missing: {missing_channels}")
+    forbidden = privacy.get("forbidden_fields")
+    controlled = privacy.get("controlled_trace_fields")
+    if not isinstance(forbidden, list) or not forbidden:
+        problems.append("privacy.forbidden_fields missing or empty")
+        forbidden = []
+    if not isinstance(controlled, dict):
+        problems.append("privacy.controlled_trace_fields missing")
+        controlled = {}
+    forbidden_set = {str(item) for item in forbidden}
+    if set(events) != set(channels):
+        problems.append("events channels differ from channels")
+    event_fields_map: dict[str, list[str]] = {}
+    for channel, channel_spec in channels.items():
+        if not isinstance(channel_spec, dict):
+            problems.append(f"channel {channel!r} invalid")
+            continue
+        for field in ("path", "format", "rotation", "privacy_tier"):
+            if not isinstance(channel_spec.get(field), str) or not channel_spec[field]:
+                problems.append(f"channel {channel}: missing {field}")
+        channel_events = channel_spec.get("events")
+        if not isinstance(channel_events, list) or not channel_events:
+            problems.append(f"channel {channel}: events missing or empty")
+            continue
+        if len(channel_events) != len(set(channel_events)):
+            problems.append(f"channel {channel}: duplicate events")
+        channel_payload = events.get(channel, {})
+        if not isinstance(channel_payload, dict):
+            problems.append(f"channel {channel}: event map invalid")
+            continue
+        if set(channel_payload) != set(channel_events):
+            problems.append(f"channel {channel}: channel events != event map")
+        for name, spec in channel_payload.items():
+            if not isinstance(spec, dict):
+                problems.append(f"{channel}.{name}: invalid event spec")
+                continue
+            required = spec.get("required_fields")
+            optional = spec.get("optional_fields")
+            controlled_fields = spec.get("controlled_fields")
+            if not isinstance(required, list) or not required:
+                problems.append(f"{channel}.{name}: required_fields missing or empty")
+                required = []
+            if not isinstance(optional, list):
+                problems.append(f"{channel}.{name}: optional_fields must be a list")
+                optional = []
+            if not isinstance(controlled_fields, list):
+                problems.append(f"{channel}.{name}: controlled_fields must be a list")
+                controlled_fields = []
+            for label, values in (
+                ("required_fields", required),
+                ("optional_fields", optional),
+                ("controlled_fields", controlled_fields),
+            ):
+                if len(values) != len(set(values)):
+                    problems.append(f"{channel}.{name}: duplicate {label}")
+            fields = list(dict.fromkeys(required + optional + controlled_fields))
+            if spec.get("internal_trace") != bool(controlled_fields):
+                problems.append(f"{channel}.{name}: internal_trace mismatch controlled_fields")
+            for field in controlled_fields:
+                if field not in forbidden_set:
+                    problems.append(
+                        f"{channel}.{name}: controlled field {field!r} not in forbidden_fields"
+                    )
+            if (set(fields) - set(controlled_fields)) & forbidden_set:
+                problems.append(
+                    f"{channel}.{name}: event has forbidden field outside controlled_fields"
+                )
+            mapped = controlled.get(channel, {}).get(name, [])
+            if mapped != controlled_fields:
+                problems.append(f"{channel}.{name}: privacy controlled fields mismatch")
+            existing = event_fields_map.get(name)
+            if existing is not None and existing != fields:
+                problems.append(f"event {name}: field definition differs across channels")
+            event_fields_map.setdefault(name, fields)
+    for channel, channel_controlled in controlled.items():
+        for name in channel_controlled:
+            if name not in events.get(channel, {}):
+                problems.append(f"privacy controlled event unknown: {channel}.{name}")
+    conventions_fields = conventions.get("logging", {}).get("fields", {})
+    legacy_events = payload.get("legacy_logging_events")
+    if not isinstance(legacy_events, list) or not legacy_events:
+        problems.append("legacy_logging_events missing or empty")
+        legacy_events = []
+    if set(conventions_fields) != set(legacy_events):
+        problems.append(
+            "conventions.logging.fields events differ from legacy_logging_events: "
+            f"{sorted(set(conventions_fields) ^ set(legacy_events))}"
+        )
+    for name in legacy_events:
+        actual = conventions_fields.get(name)
+        if name == "gateway_log":
+            expected = payload.get("table_fields", {}).get("gateway_log", [])
+        else:
+            expected = event_fields_map.get(name, [])
+        if actual != expected:
+            problems.append(f"conventions.logging.fields.{name} differs from observability")
+    if conventions_fields.get("gateway_log") != payload.get("table_fields", {}).get("gateway_log"):
+        problems.append("gateway_log fields mismatch observability table_fields")
+    if memory.get("schedules", {}).get("log_fields") != event_fields_map.get("schedule_run"):
+        problems.append("memory.schedules.log_fields differs from observability")
+    if proxy.get("response", {}).get("logging", {}).get("fields") != payload.get(
+        "table_fields", {}
+    ).get("gateway_log"):
+        problems.append("proxy.response.logging.fields differs from observability")
+    quality_events = quality.get("logs", {}).get("events", {})
+    quality_channel_events = channels.get("quality", {}).get("events", [])
+    if set(quality_events) != set(quality_channel_events):
+        problems.append(
+            "quality.logs.events set differs from observability quality channel"
+        )
+    for name in quality_channel_events:
+        if quality_events.get(name, {}).get("fields") != event_fields_map.get(name):
+            problems.append(f"quality.logs.events.{name} differs from observability")
+    graph_log_fields = (
+        graph_protocol.get("transport", {}).get("log", {}).get("fields")
+    )
+    if graph_log_fields != event_fields_map.get("graph_indexer"):
+        problems.append("graph-protocol transport.log.fields differs from observability")
+    trace = payload.get("trace", {})
+    trace_id = conventions.get("ids", {}).get("trace_id", {})
+    for key, expected in (
+        ("header", trace_id.get("header")),
+        ("pattern", trace_id.get("pattern")),
+    ):
+        if not expected or trace.get(key) != expected:
+            problems.append(f"trace.{key} differs from conventions ids.trace_id")
+    if not isinstance(trace.get("pattern"), str):
+        problems.append("trace.pattern missing")
+    else:
+        try:
+            re.compile(trace["pattern"])
+        except re.error as exc:
+            problems.append(f"trace.pattern invalid: {exc}")
+    vocabulary = payload.get("error_vocabulary", {})
+    statuses = conventions.get("domain_statuses", {})
+    if vocabulary.get("schedule_run_statuses") != statuses.get("schedule_run_status"):
+        problems.append("error_vocabulary.schedule_run_statuses differs from conventions")
+    if vocabulary.get("quality_log_statuses") != statuses.get("quality_log"):
+        problems.append("error_vocabulary.quality_log_statuses differs from conventions")
+    summarize_codes = vocabulary.get("summarize_error_codes", [])
+    summarize_legacy = (
+        summarize.get("outputs", {}).get("error_log", {}).get("legacy_codes", [])
+    )
+    if not isinstance(summarize_codes, list) or not summarize_codes:
+        problems.append("error_vocabulary.summarize_error_codes missing or empty")
+    elif set(summarize_codes) != set(summarize_legacy):
+        problems.append(
+            "error_vocabulary.summarize_error_codes differs from summarize.json"
+        )
+    swift_events = events.get("swift_debug_llm", {})
+    swift_fields: set[str] = set()
+    for spec in swift_events.values():
+        if not isinstance(spec, dict):
+            continue
+        for key in ("required_fields", "optional_fields", "controlled_fields"):
+            swift_fields.update(str(item) for item in spec.get(key, []))
+    swift_source_path = llm_policy_path or (
+        ROOT / "Sources" / "Core" / "LLMCallPolicy.swift"
+    )
+    if swift_source_path.is_file():
+        source = swift_source_path.read_text(encoding="utf-8")
+        client_path = swift_source_path.parent / "OpenAIClient.swift"
+        client_source = (
+            client_path.read_text(encoding="utf-8") if client_path.is_file() else ""
+        )
+        combined = source + "\n" + client_source
+        markers = sorted(
+            {
+                str(spec.get("marker", ""))
+                for spec in swift_events.values()
+                if isinstance(spec, dict) and spec.get("marker")
+            }
+        )
+        if not markers:
+            problems.append("swift_debug_llm markers missing")
+        for marker in markers:
+            if f'"{marker} ' not in combined:
+                problems.append(f"Swift source missing {marker} debug marker")
+        for event_name in swift_events:
+            if f'"{event_name}"' not in combined:
+                problems.append(
+                    f"Swift source missing event {event_name!r}"
+                )
+        failure_block = source.split("public enum LLMFailureKind", 1)[-1].split(
+            "public var isRetryable", 1
+        )[0]
+        swift_kinds: set[str] = set()
+        for line in failure_block.splitlines():
+            match = re.match(r'\s*case\s+(\w+)(?:\s*=\s*"([^"]+)")?', line)
+            if match:
+                swift_kinds.add(match.group(2) or match.group(1))
+        expected_kinds = set(vocabulary.get("swift_llm_failure_kinds", []))
+        if swift_kinds != expected_kinds:
+            problems.append(
+                "LLMFailureKind raw values differ from observability "
+                f"swift_llm_failure_kinds: {sorted(swift_kinds ^ expected_kinds)}"
+            )
+        log_struct = source.split("struct LLMCallLogEvent", 1)[-1].split(
+            "enum LLMCallLog", 1
+        )[0]
+        if "enum CodingKeys" not in log_struct:
+            problems.append("LLMCallLogEvent CodingKeys missing")
+        else:
+            coding_block = log_struct.split("enum CodingKeys", 1)[1].split("}", 1)[0]
+            coding_keys: set[str] = set()
+            for line in coding_block.splitlines():
+                match = re.match(r"\s*case\s+(.+)", line)
+                if not match:
+                    continue
+                for part in match.group(1).split(","):
+                    part = part.strip()
+                    if not part:
+                        continue
+                    if "=" in part:
+                        coding_keys.add(part.split("=", 1)[1].strip().strip('"'))
+                    else:
+                        coding_keys.add(part)
+            if coding_keys != swift_fields:
+                problems.append(
+                    "LLMCallLogEvent CodingKeys differ from observability: "
+                    f"{sorted(coding_keys ^ swift_fields)}"
+                )
+        arg_fields = {
+            "label": "label",
+            "kind": "kind",
+            "attempt": "attempt",
+            "attempts": "attempts",
+            "durationMs": "duration_ms",
+            "status": "status",
+            "error": "error",
+            "delayMs": "delay_ms",
+        }
+        calls: dict[str, list[set[str]]] = {}
+        cursor = 0
+        token = "LLMCallLog.emit("
+        while True:
+            start = combined.find(token, cursor)
+            if start < 0:
+                break
+            index = start + len(token)
+            depth = 1
+            while index < len(combined) and depth:
+                if combined[index] == "(":
+                    depth += 1
+                elif combined[index] == ")":
+                    depth -= 1
+                index += 1
+            block = combined[start:index]
+            cursor = index
+            event_match = re.search(r'event:\s*"([^"]+)"', block)
+            if not event_match:
+                continue
+            event_name = event_match.group(1)
+            keys = {"timestamp", "msg"}
+            for arg, field in arg_fields.items():
+                if re.search(rf"\b{arg}\s*:", block):
+                    keys.add(field)
+            if "kind" in keys:
+                keys.add("retryable")
+            calls.setdefault(event_name, []).append(keys)
+        for event_name, spec in swift_events.items():
+            if not isinstance(spec, dict):
+                continue
+            event_calls = calls.get(event_name, [])
+            if not event_calls:
+                problems.append(f"Swift source missing call site for {event_name!r}")
+                continue
+            required = {str(item) for item in spec.get("required_fields", [])}
+            allowed = (
+                required
+                | {str(item) for item in spec.get("optional_fields", [])}
+                | {str(item) for item in spec.get("controlled_fields", [])}
+            )
+            for keys in event_calls:
+                if not required <= keys:
+                    problems.append(
+                        f"Swift {event_name} missing fields {sorted(required - keys)}"
+                    )
+                if not keys <= allowed:
+                    problems.append(
+                        f"Swift {event_name} unknown fields {sorted(keys - allowed)}"
+                    )
+    else:
+        problems.append(f"LLMCallPolicy.swift missing: {swift_source_path}")
+    return problems
+
+
 def check_all(
     *,
     contracts_dir: Path,
@@ -1134,6 +1462,19 @@ def check_all(
                 contracts_dir / "conventions.json",
                 contracts_dir / "runtime.json",
                 ROOT / "Sources" / "Core" / "GatewayDomainContracts.swift",
+            ),
+        ),
+        (
+            "observability",
+            lambda: check_observability(
+                contracts_dir / "observability.json",
+                contracts_dir / "conventions.json",
+                contracts_dir / "memory.json",
+                contracts_dir / "proxy.json",
+                contracts_dir / "quality.json",
+                contracts_dir / "graph-protocol.json",
+                contracts_dir / "summarize.json",
+                ROOT / "Sources" / "Core" / "LLMCallPolicy.swift",
             ),
         ),
     )

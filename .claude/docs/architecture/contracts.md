@@ -4,7 +4,7 @@
 
 ## 所有权与边界
 
-- 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 16 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`。
+- 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 17 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`、`observability`。
 - 本仓 `Sources/Gateway/*.json` 是 byte-for-byte 副本，`Sources/Gateway/README.md` 说明来源与拷贝流程；生成物与副本禁止手改。
 - 契约字段、错误码、枚举、服务名、端点、默认值与文件名常量由 gateway 定义；本仓不反向修改契约。需要变更时先在 gateway 仓登记并导出，再同步副本、重新生成 Swift 常量并跑校验。
 - gateway 源码、测试与 CI 不读取本仓文件、配置或脚本；本仓脚本只负责消费者校验。
@@ -26,8 +26,9 @@
 | `runtime.json` | `Sources/Core/GatewayRuntimeContract.swift` | `scripts/gen-runtime-contract.py` |
 | `memory.json` | `Sources/Core/GatewayMemoryContract.swift` | `scripts/gen-memory-contract.py` |
 | `proxy.json`、`quality.json`、`summarize.json`、`mesh.json` | `Sources/Core/GatewayDomainContracts.swift` 的域常量 | `scripts/gen-domain-contracts.py` |
+| `observability.json` | `Sources/Core/LLMCallPolicy.swift`、`Sources/Core/OpenAIClient.swift` 的 `[llm]` JSON 事件与失败分类 | `contract_checks.check_observability`（渠道/事件/隐私策略、旧 logging 字段派生、摘要错误码、Swift `LLMCallLogEvent` 字段与 `LLMFailureKind` 枚举一致性） |
 
-生成器统一入口是 `scripts/gen-contracts.py`，当前 7 个生成器；`--check` 校验已生成文件与契约一致。`scripts/check-contracts.py` 覆盖 16 个契约的全部消费者校验。
+生成器统一入口是 `scripts/gen-contracts.py`，当前 7 个生成器；`--check` 校验已生成文件与契约一致。`scripts/check-contracts.py` 覆盖 17 个契约的全部消费者校验。
 
 ## 修改协议时的同步清单
 
@@ -36,6 +37,7 @@
 - 数据文件与记忆快照：gateway 更新 `data.json` / `memory.json` 后同步副本并运行 `gen-domain-contracts.py` / `gen-memory-contract.py`，宿主侧 `ArchiveScope`、`MemorySnapshotService`、`ConfigArchive` 只引用 `GatewayDataContract`、`GatewaySummarizeContract`、`GatewayMemoryContract` 常量，不写网关文件名；新增归档文件必须同时更新 `check-data-contract.py` 的常量映射。
 - 网关配置文件名与路径：唯一来源是 `config.json` 的 `config_file` / `env_file`，由 `gen-config-schema.py` 生成 `GatewayConfigSchema.configFile` 与 `GatewayConfigSchema.configEnv`；宿主统一经 `GatewayConfigWriter.fileName`、`GatewayConfigWriter.fileURL(in:)`、`GatewayConfigWriter.archivePath` 使用，不新增硬编码文件名。
 - 契约结构：顶层必须保留 `contract_version: 1`；本仓 `GatewayResources.supportsContract` 对版本不符或文件缺失直接失败，不做兼容回退。契约副本与生成物不一致时先修 gateway 导出，不手改本仓副本。
+- 可观测性契约：`observability.json` 冻结 8 个渠道（`server`、`llm_client`、`token_proxy`、`quality`、`graph`、`summarize_error`、`retrieval_trace`、`swift_debug_llm`）的事件名、字段、受控 trace 字段、隐私与错误词表；`conventions/proxy/memory/quality/graph-protocol` 的 logging 字段由它派生，`token_proxy` 的 `first_request_body.body_debug`/`proxy_http_error_body.body`/`client_text_miss.sample` 与 `retrieval_trace` 的 `query/semantic_query/returned/lead/related` 仅内部保留、禁止进入 API/工具响应；Swift `LLMCallLogEvent` 输出 `msg/timestamp/label/kind/attempt/attempts/duration_ms` 及可选 `status/error/delay_ms/retryable`，保留 `[llm]` 标记。
 
 ## 校验入口
 

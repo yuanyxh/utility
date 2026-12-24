@@ -206,7 +206,7 @@
 - 提示词：`agent-gateway/src/agent_gateway/prompts/` 是唯一事实源，`package-utility.sh`
   会先删后拷到 `Sources/Gateway/prompts/`；仓内副本必须与源一致（含 `entity_extract.md`、
   `replay_sequence.md`）。
-- 契约：`Sources/Gateway/` 下 16 个契约（`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh`）由打包脚本从 gateway 仓同步；`scripts/check-contracts.py` 校验 16 项，`scripts/gen-contracts.py --check` 校验 7 个生成器，`scripts/check-gateway-entries.py` 校验入口一致。
+- 契约：`Sources/Gateway/` 下 17 个契约（`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh, observability`）由打包脚本从 gateway 仓同步；`scripts/check-contracts.py` 校验 17 项（含全渠道可观测性契约与旧 logging 字段派生/隐私策略/Swift `[llm]` 字段门禁），`scripts/gen-contracts.py --check` 校验 7 个生成器，`scripts/check-gateway-entries.py` 校验入口一致。
 - 记忆快照：`agent-gateway/memory-snapshot/v1` 将 Qdrant 热层、`_archive` 与冷层一起导出到 `data/snapshots/memory`，采用 manifest + 分片 + sha256；verify/export/restore CLI 与 `/api/memory/snapshot/*` 端点由 `memory.json` 契约提供，embedder 模型目录来自 `memory.json` 的 `embedder.models`。
 - 配置：`mcp.neuron.*` 与 `mcp.brain.*` 都由宿主写入 `agent-gateway.yaml`；
   `brain` 键（`pairMode`/`sparseFloor`/`attractor`/`forgetting`/`buffer`/`replay`/`semantic`）

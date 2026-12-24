@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Regression tests for observability contract tamper detection."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import contract_checks as checks  # noqa: E402
+
+SRC = ROOT / "Sources" / "Gateway"
+
+
+class ObservabilityTamperTests(unittest.TestCase):
+    def _check(
+        self, mutate: Callable[[dict[str, Any], dict[str, Any]], None]
+    ) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            for path in SRC.glob("*.json"):
+                shutil.copy(path, target / path.name)
+            observability = json.loads(
+                (target / "observability.json").read_text(encoding="utf-8")
+            )
+            conventions = json.loads(
+                (target / "conventions.json").read_text(encoding="utf-8")
+            )
+            mutate(observability, conventions)
+            (target / "observability.json").write_text(
+                json.dumps(observability), encoding="utf-8"
+            )
+            (target / "conventions.json").write_text(
+                json.dumps(conventions), encoding="utf-8"
+            )
+            return checks.check_observability(
+                target / "observability.json",
+                target / "conventions.json",
+                target / "memory.json",
+                target / "proxy.json",
+                target / "quality.json",
+                target / "graph-protocol.json",
+                target / "summarize.json",
+            )
+
+    def test_controlled_event_forbidden_field(self) -> None:
+        def mutate(observability: dict[str, Any], _conventions: dict[str, Any]) -> None:
+            observability["events"]["token_proxy"]["first_request_body"][
+                "required_fields"
+            ].append("content")
+
+        problems = self._check(mutate)
+        self.assertTrue(
+            any("forbidden field outside controlled_fields" in p for p in problems)
+        )
+
+    def test_missing_conventions_legacy_event(self) -> None:
+        def mutate(_observability: dict[str, Any], conventions: dict[str, Any]) -> None:
+            conventions["logging"]["fields"].pop("error_log")
+
+        problems = self._check(mutate)
+        self.assertTrue(any("legacy_logging_events" in p for p in problems))
+
+    def test_ghost_events_channel(self) -> None:
+        def mutate(observability: dict[str, Any], _conventions: dict[str, Any]) -> None:
+            observability["events"]["ghost"] = {"ghost_event": {}}
+
+        problems = self._check(mutate)
+        self.assertTrue(any("events channels differ" in p for p in problems))
+
+    def test_duplicate_channel_event(self) -> None:
+        def mutate(observability: dict[str, Any], _conventions: dict[str, Any]) -> None:
+            observability["channels"]["quality"]["events"].append("quality_score")
+
+        problems = self._check(mutate)
+        self.assertTrue(any("duplicate events" in p for p in problems))
+
+    def test_legacy_field_drift(self) -> None:
+        def mutate(_observability: dict[str, Any], conventions: dict[str, Any]) -> None:
+            conventions["logging"]["fields"]["tool_call"].append("bogus")
+
+        problems = self._check(mutate)
+        self.assertTrue(any("tool_call differs" in p for p in problems))
+
+
+if __name__ == "__main__":
+    unittest.main()

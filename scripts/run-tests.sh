@@ -22,6 +22,7 @@ python3 scripts/check-architecture.py
 python3 scripts/check-contracts.py
 python3 scripts/gen-contracts.py --check
 python3 scripts/check-api-paths.py
+python3 scripts/test-contract-checks.py
 
 echo ""
 echo "=== 5/9 workspace-check ==="
