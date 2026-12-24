@@ -64,7 +64,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - 转发上游**不得透传客户端 `Accept-Encoding`**：`skip_headers` 排除 + `headers["Accept-Encoding"]` 显式声明，两处都要
 - 规则注入必须注入**每一条**真实用户消息；含 tool_result 的消息必须插到**最后一个 tool_result 之后**，禁止 `insert(0)`
 - 响应注记会被模型复述，请求侧必须剥离 assistant 消息里的注记行；响应注记不得追加到**单个 JSON 对象**的结构化回复，否则 `/goal` evaluator 报 `JSON validation failed`
-- **分类器请求必须跳过全部内容改写并路由到配置的分类器模型**：`claude-classifier` profile（`skip_rewrites=true`）改 model 为 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，启用代理时设置界面必填，空值不覆盖），跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE/JSON 都跳过，协议转换与记录保留；新请求类型只加 profile；Claude 专属实现集中在 `proxy_claude_classifier.py`（`max_tokens<256` 提升到 256，唯一 `<severity>N</severity>` 归一化，不可修原样透传 fail-closed），详见 `token-proxy.md`
+- **分类器请求必须跳过全部内容改写并路由到配置的分类器模型**：`claude-classifier` profile（`skip_rewrites=true`）改 model 为 `modelProxy.classifierModel`（env `MODEL_PROXY_CLASSIFIER_MODEL`，启用代理时设置界面必填，空值不覆盖），跳过规则注入、tool_output_dedup、output_filter、note_strip 与响应注记；SSE/JSON 都跳过，协议转换与记录保留；新请求类型只加 profile；Claude 专属实现集中在 `proxy_claude_classifier.py`（`max_tokens<256` 提升到 256，空/无标签等异常响应重试上游一次，唯一 `<severity>N</severity>` 归一化，不可修原样透传 fail-closed 并记录不含正文的形态摘要），详见 `token-proxy.md`
 - 协议判据优先取入口路径；`finish_reason → stop_reason` 映射是单一常量 `FINISH_REASON_MAP`（转换层兜底、记录层保留原样），反向用 `STOP_REASON_MAP_REVERSE`
 - **上游端点路径必须按 provider 协议映射**（`PROVIDER_PATH_MAP` / `_provider_path`），禁止拿客户端入口路径直接拼 URL（上游 404）；anthropic provider 缺 `anthropic-version` 补默认值
 - 转发入口 `/v1/*`、`/open/*`、`/raw/*` 共用 handler，路径在 `_upstream_path` 归一；`/raw` 透明，跳过全部内容改写，其余能力照常
