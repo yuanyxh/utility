@@ -1,7 +1,7 @@
 # 依赖升级
 
-最近扫描：2026-12-21（`git ls-remote --tags --refs` 对比 `Package.resolved`；GitHub API 读取 release 说明；OSV `SwiftURL` 审计）
-命令：`git ls-remote --tags --refs <repo>`；SwiftPM 无内置 outdated / audit 子命令
+最近扫描：2026-12-24（`python3 scripts/check-deps.py --outdated` / `--audit`：6 个锁定包无过时版本、OSV 无告警；2026-12-21 首轮扫描与升级见下表）
+命令：`python3 scripts/check-deps.py --outdated` / `--audit`（内部 `git ls-remote --tags --refs <repo>` 与 OSV `SwiftURL`）；SwiftPM 无内置 outdated / audit 子命令
 范围：`Package.resolved` 中的直接依赖、传递依赖与工具链
 
 ## 候选项

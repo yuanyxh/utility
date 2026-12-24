@@ -59,8 +59,8 @@ verify:
   format: xcrun swift-format lint --recursive --configuration .swift-format Sources
   lint: xcrun swift-format lint --recursive --configuration .swift-format Sources
   typecheck: python3 scripts/check-dynamic-access.py
-  outdated: none
-  audit: none
+  outdated: python3 scripts/check-deps.py --outdated
+  audit: python3 scripts/check-deps.py --audit
   test: bash scripts/run-tests.sh
   run: SIGNING_IDENTITY=<sha1> bash scripts/package-utility.sh
 
