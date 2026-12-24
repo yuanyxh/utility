@@ -28,6 +28,7 @@ python3 scripts/check-architecture.py
 python3 scripts/check-dynamic-access.py        # Sources/Tests 动态访问白名单只减不增
 python3 scripts/check-contracts.py
 python3 scripts/gen-contracts.py --check
+python3 scripts/check-doc-contracts.py
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 python3 scripts/check-data-contract.py --contract ../agent-gateway/contracts/data.json
 python3 scripts/check-prompts-contract.py --contract ../agent-gateway/contracts/prompts.json

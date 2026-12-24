@@ -24,6 +24,7 @@
 - CJK 查询按 bigram 匹配，覆盖本就低于 ASCII 词，故阈值单列 `search.cjkMinScore`，与 `search.minScore` 并用（默认值由标定/配置提供）；两者读取 `agent-gateway.yaml` 的 `retrieval.*` 配置
 - **三层拆分**：`services/search/engines.py`（引擎与排序）→ `services/fetch/http.py`（UA/代理/限流/重试/解压）→ `services/markdown/html.py`（纯 HTML→Markdown）。`web_search.py` 只保留兼容 facade，`scripts/check-web-search.py` 直接调用 `engines._min_score()` 等层内入口；新增调用应直接依赖具体层
 - **`read_url` 内置工具**（取代已移除的 `read` skill）：本地抓取 + 转换优先，`use_proxy=true` 才依次尝试 defuddle.md / r.jina.ai；GitHub blob 自动改写 raw。失败返回 `{ok:false, error_code, message, attempts[], hint}`，成功返回 `{ok:true, markdown, tier, truncated, warnings?}`——错误必须让 agent 能区分「网络失败 / 登录壳 / 空页 / 不支持格式」。PDF（`unsupported_format`）显式拒绝；拒绝站点来自 `read.unsupportedHosts`（env `READ_UNSUPPORTED_HOSTS`，默认空）返回 `unsupported_site`，不静默返回二进制
+- **`read_url` 的渲染兜底只由 `/api/read` 的 `render:true` 触发**，MCP 工具不暴露；命令经 `GATEWAY_RENDER_PROVIDER` 注入（`baseEnvironment` 与 `taskEnvironmentOverrides` 两处），渲染结果必须输出 HTML 并交给 `extract_article`，Swift 侧另做 HTML→Markdown 会导致两条转换路线漂移
 - **引擎挑战页与普通页面分开判定**：`http.get_text(detect_challenge=True)` 给搜索引擎用（命中 marker 即 `Blocked`）；页面读取传 `false`，否则 Wikipedia 的 `<noscript>Enable JavaScript</noscript>` 会让整篇文章被判成挑战页。登录壳由 `read_service._assess()` 在**转换后的 Markdown** 上判断
 - Markdown 转换器不得跳过 `html/body/main/article` 这类结构容器：Wikipedia 的 `main-menu-disabled` 类名曾命中 boilerplate 正则，导致整页输出为空
 - 百度广告位在解析层整块丢弃（标题链接含 `baidu.php`，或 `mu` 指向 `e.baidu.com` / `nourl.ubs` / `recommend_list`）；自然结果优先用 `mu` 真实地址，跳过 `baidu.com/link` 跳转解析。块内嵌广告不影响该自然结果保留
@@ -56,6 +57,7 @@
 
 - `status` 是生命周期的唯一来源：`active` / `superseded` / `archived` / `deleted`，缺省视为 `active`；`disputed` 仍只表达事实矛盾，不复用为生命周期
 - 覆盖必须「add 成功后再 update 旧条 metadata」，禁止先 delete；**禁止原地 update 记忆正文**（若将来必须原地更新，`processed` 置 0 且 `revision+1`，否则摘要流程会跳过演进后的内容）
+- 图节点 metadata 由 `link.record_hot_memory` 的 `node_meta` 白名单**整块覆盖**：新增要持久化的节点字段必须同时进白名单（`level`/`importance`/`protected`/`tags`/`confidence` 已加），否则下一次写入即丢
 - `processed`：bit0=已摘要、bit1=已作废；覆盖时只置 bit1 并保留 bit0，消费方用 `processed & (bit0|bit1)` 跳过
 - 写入前对 active 热层做判重：≥0.97 幂等返回已有 id；0.90–0.97 正常落库并在返回里给出 `similar`
 - `recall` / `catch_up` / `/api/memories/recent` 默认过滤非 active，`include_superseded` 才返回历史版本；`/api/memories/status` 是手工纠错入口

@@ -65,6 +65,11 @@
   `memory_edges` 增 `category`/`slot`/`polarity`/`confidence` 四列（默认 `other`/`''`/`''`/NULL），
   建部分索引 `idx_edges_fact_profile(from_id, category, slot) WHERE type='fact'` 与
   `entity_merges(merge_id, source_id, target_id, decision, reason, score, merged_at, metadata)`。
+- v6→v7 迁移：`store.connect` 启动时先 `VACUUM INTO` 备份为 `<stem>.pre-v7-<stamp>.sqlite`，
+  给 `memory_edges(type='fact')` 增 `anchor_worthy`/`anchor_reason`/`functional` 列与部分索引
+  `idx_edges_fact_anchor`。
+- v7→v8 迁移：`store.connect` 启动时先 `VACUUM INTO` 备份为 `<stem>.pre-v8-<stamp>.sqlite`，
+  给 `anchors.role` 与 `entity_aliases.role/source` 加列。
 - 受控枚举在 `services/memory/facts.py`：category 为 `profile|relation|preference|device|task_meta|technical|other`
   （前四类为 personal）；slot 为 `residence|spouse|birthday|employer|occupation|preference|''`，
   单值槽位 `residence/spouse/birthday/employer/occupation` 写入时关闭同槽旧边，多值谓词并存；
@@ -83,8 +88,8 @@
   真假，维度开放无白名单，指令/规则与记忆系统/图谱元数据不是画像。独立 `anchor_validate` 逐项校验
   `subject_bound`/`session_independent`/`source_direct`/`source_about_subject`/`personal_attribute`/
   `stable_general`/`profile_value` 且理由非空；来源缺失、校验不可用/异常/未得出结论保留 `anchor_worthy=NULL`
-  （仍 fail-closed，不进画像/recall），只有明确判否才写 0。写入与自动重判、`--rejudge-anchors` 共用同一契约；
-  提示词只写通用原则，行为回归用合成中性数据。
+  （仍 fail-closed，不进画像/recall），只有明确判否才写 0。写入与自动重判、`--rejudge-anchors` 共用同一契约；未回填只计入 `unjudged_count`；
+  提示词只写通用原则，行为回归用合成中性数据。单值 slot 按 `functional` 判定关闭同槽旧边、多值并存；实体归并高置信自动、低置信记候选并写审计。
 - 自动重判：`memory_edges` 中 active fact 且 `anchor_worthy IS NULL` 的边由 `services/memory/anchor_rejudge.py`
   在 `consolidation_scheduler` 小时 tick 自动处理，每轮最多 80 条、批 ≤40、并发 ≤2、单次调用超时走 `llm.timeout` 且后台重试总尝试 ≤2；无待判或
   LLM 未配置不调用。失败/未知保持 NULL 并将 `anchor_rejudge_attempts`/`anchor_rejudge_next_at` 写入 metadata，
@@ -110,7 +115,7 @@
   退避期或 LLM 未配置不入队并计入 `queue.skipped`）；`server_app.run_server` 创建、绑定 ASGI 请求/后台任务
   并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
   不阻塞、失败写 `attempts`/`next_retry_at` 指数退避 3600→86400s，`stop()` 取消 worker 并忽略迟到结果；
-  `anchor_get(refresh=true)` 仅异步入队不等待 LLM。
+  `anchor_get(refresh=true)` 仅异步入队不等待 LLM。**摘要不注入 recall**。
 - 跨锚点只读关联展开：`anchor_get` 附带 `related_profiles`，沿 `memory_edges(type='fact')` 做最多 3 跳
   有界 BFS（仅经 active 锚点，每跳邻居 ≤ `recall.maxRelated`，全局节点 ≤ 30、事实 ≤ 60、单邻居事实
   ≤ 10），排除起点与重复，`via_path` 记录每跳 `edge_id`/方向/谓词/端点，超限返回 `truncated`/
@@ -206,7 +211,7 @@
 - 提示词：`agent-gateway/src/agent_gateway/prompts/` 是唯一事实源，`package-utility.sh`
   会先删后拷到 `Sources/Gateway/prompts/`；仓内副本必须与源一致（含 `entity_extract.md`、
   `replay_sequence.md`）。
-- 契约：`Sources/Gateway/` 下 17 个契约（`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh, observability`）由打包脚本从 gateway 仓同步；`scripts/check-contracts.py` 校验 17 项（含全渠道可观测性契约与旧 logging 字段派生/隐私策略/Swift `[llm]` 字段门禁），`scripts/gen-contracts.py --check` 校验 7 个生成器，`scripts/check-gateway-entries.py` 校验入口一致。
+- 契约：`Sources/Gateway/` 下 17 个契约（`env, entries, graph, data, prompts, conventions, config, api, tools, graph-protocol, runtime, memory, proxy, quality, summarize, mesh, observability`）由打包脚本从 gateway 仓同步；`scripts/check-contracts.py` 校验 17 项（含全渠道可观测性契约与旧 logging 字段派生/隐私策略/Swift `[llm]` 字段门禁），`scripts/gen-contracts.py --check` 校验 8 个生成器，`scripts/check-gateway-entries.py` 校验入口一致。
 - 记忆快照：`agent-gateway/memory-snapshot/v1` 将 Qdrant 热层、`_archive` 与冷层一起导出到 `data/snapshots/memory`，采用 manifest + 分片 + sha256；verify/export/restore CLI 与 `/api/memory/snapshot/*` 端点由 `memory.json` 契约提供，embedder 模型目录来自 `memory.json` 的 `embedder.models`。
 - 配置：`mcp.neuron.*` 与 `mcp.brain.*` 都由宿主写入 `agent-gateway.yaml`；
   `brain` 键（`pairMode`/`sparseFloor`/`attractor`/`forgetting`/`buffer`/`replay`/`semantic`）

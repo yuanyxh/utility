@@ -19,6 +19,7 @@ MCP_DIR = ROOT / "Sources" / "MCP"
 ARCHIVE_SCOPE = ROOT / "Sources" / "Core" / "Archive" / "ArchiveScope.swift"
 GRAPH_PROTOCOL = ROOT / "Sources" / "Core" / "GatewayGraphProtocol.swift"
 PROMPT_CATALOG = ROOT / "Sources" / "Core" / "PromptCatalog.swift"
+PROMPT_GROUPS_SWIFT = ROOT / "Sources" / "Core" / "PromptGroups.generated.swift"
 RESOURCES = ROOT / "Sources" / "Resources"
 SIBLING_REPO = ROOT.parent / "agent-gateway"
 CONTRACT_VERSION = 1
@@ -66,15 +67,9 @@ HOST_ONLY_ENV = {
 BASELINE = "zh-Hans"
 SWIFT_ACRONYMS = {"rss": "RSS", "cli": "CLI"}
 SWIFT_NAME_ACRONYMS = {"url": "URL"}
-EXPECTED_RUNTIME = {
-    "translation": "swift",
-    "rss": "swift",
-    "memory_summary": "gateway",
-    "memory_brain": "gateway",
-    "memory_anchor": "gateway",
-    "quality": "gateway",
-}
-GROUP_RE = re.compile(r'PromptGroup\(id: "([^"]+)", order: \d+, runtime: \.(\w+)\)')
+GROUP_RE = re.compile(
+    r'PromptGroup\(id: "([^"]+)", order: (\d+), runtime: \.(\w+)\)'
+)
 CONTENT_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
 LIST_RE = re.compile(r"^\[(.*)\]$")
 LANG_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*$")
@@ -320,6 +315,7 @@ def check_prompts(
     prompts_dir: Path,
     resources_dir: Path = RESOURCES,
     catalog_path: Path = PROMPT_CATALOG,
+    groups_path: Path = PROMPT_GROUPS_SWIFT,
 ) -> list[str]:
     violations: list[str] = []
     contract = _read_contract(contract_path)
@@ -327,18 +323,79 @@ def check_prompts(
     if not isinstance(entries, list) or not entries:
         return ["contract has no prompts list"]
     catalog_swift = catalog_path.read_text(encoding="utf-8")
-    group_runtimes = dict(GROUP_RE.findall(catalog_swift))
-    known_groups = set(group_runtimes)
-    if not known_groups:
-        violations.append("PromptCatalog.swift declares no knownGroups")
-    for group, runtime in sorted(group_runtimes.items()):
-        expected = EXPECTED_RUNTIME.get(group)
-        if expected is None:
-            violations.append(f"group {group}: not registered in EXPECTED_RUNTIME")
-        elif runtime != expected:
-            violations.append(
-                f"group {group}: runtime .{runtime} != expected .{expected}"
+    metadata = contract.get("group_metadata")
+    expected_groups: dict[str, tuple[int, str]] = {}
+    if not isinstance(metadata, list) or not metadata:
+        violations.append("contract group_metadata missing or empty")
+    else:
+        for item in metadata:
+            if not isinstance(item, dict):
+                violations.append(f"group_metadata item invalid: {item!r}")
+                continue
+            group_id = item.get("id")
+            order = item.get("order")
+            runtime = item.get("runtime")
+            if not isinstance(group_id, str) or not group_id:
+                violations.append(f"group_metadata id invalid: {item!r}")
+                continue
+            if group_id in expected_groups:
+                violations.append(f"duplicate group_metadata id: {group_id}")
+                continue
+            if not isinstance(order, int) or isinstance(order, bool):
+                violations.append(f"group {group_id}: order must be integer")
+                continue
+            if runtime not in ("swift", "gateway"):
+                violations.append(f"group {group_id}: runtime invalid {runtime!r}")
+                continue
+            expected_groups[group_id] = (order, runtime)
+    declared_groups = contract.get("groups")
+    if not isinstance(declared_groups, list):
+        violations.append("contract groups missing or not list")
+    elif set(declared_groups) != set(expected_groups):
+        violations.append("contract groups != group_metadata ids")
+    if "PromptGroupsGenerated.groups" not in catalog_swift:
+        violations.append(
+            "PromptCatalog.swift knownGroups must reference PromptGroups.generated.swift"
+        )
+    generated_groups: dict[str, tuple[int, str]] = {}
+    if not groups_path.is_file():
+        violations.append(f"missing generated groups: {groups_path}")
+    else:
+        for line_no, line in enumerate(
+            groups_path.read_text(encoding="utf-8").splitlines(), 1
+        ):
+            if "PromptGroup(" not in line:
+                continue
+            match = re.fullmatch(
+                r'\s*PromptGroup\(id: "([^"]+)", order: (\d+), runtime: \.(\w+)\),\s*',
+                line,
             )
+            if not match:
+                violations.append(
+                    f"{groups_path.name}:{line_no}: malformed PromptGroup declaration"
+                )
+                continue
+            group_id, order, runtime = match.groups()
+            if group_id in generated_groups:
+                violations.append(
+                    f"{groups_path.name}:{line_no}: duplicate group {group_id}"
+                )
+                continue
+            generated_groups[group_id] = (int(order), runtime)
+    if expected_groups and set(generated_groups) != set(expected_groups):
+        violations.append(
+            f"PromptGroups.generated.swift groups {sorted(generated_groups)} "
+            f"!= contract {sorted(expected_groups)}"
+        )
+    for group_id, expected in sorted(expected_groups.items()):
+        actual = generated_groups.get(group_id)
+        if actual is None:
+            continue
+        if actual != expected:
+            violations.append(
+                f"group {group_id}: order/runtime {actual} != contract {expected}"
+            )
+    known_groups = set(expected_groups)
     other_langs = sorted(
         path.stem
         for path in resources_dir.glob("*.json")

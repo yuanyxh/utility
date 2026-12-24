@@ -70,14 +70,7 @@ final class PromptCatalog {
     static let maxBodyBytes = 256 * 1024
     static let placeholderRegex = PromptPlaceholders.regex
 
-    static let knownGroups: [PromptGroup] = [
-        PromptGroup(id: "translation", order: 10, runtime: .swift),
-        PromptGroup(id: "rss", order: 20, runtime: .swift),
-        PromptGroup(id: "memory_summary", order: 30, runtime: .gateway),
-        PromptGroup(id: "memory_brain", order: 40, runtime: .gateway),
-        PromptGroup(id: "memory_anchor", order: 45, runtime: .gateway),
-        PromptGroup(id: "quality", order: 50, runtime: .gateway),
-    ]
+    static let knownGroups: [PromptGroup] = PromptGroupsGenerated.groups
 
     let entries: [PromptCatalogEntry]
     private let byKey: [String: PromptCatalogEntry]

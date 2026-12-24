@@ -18,6 +18,7 @@ GENERATORS = (
     ("gen-tool-catalog.py", "tools.json"),
     ("gen-memory-contract.py", "memory.json"),
     ("gen-domain-contracts.py", None),
+    ("gen-prompt-groups.py", "prompts.json"),
 )
 
 

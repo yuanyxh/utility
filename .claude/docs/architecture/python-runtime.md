@@ -27,6 +27,8 @@
 - 禁止 StreamHandler（pipe buffer 死锁），TimedRotatingFileHandler midnight 轮转 30 天
 - `services/mcp/server.py` 和 `services/summarize/summarize.py` 已替换为使用此模块
 
+- **应用退出必须走 `stopAndWait()`**（并发等子进程死亡，整体 6s 上限）：异步 `stop()` 之后进程立即退出会把子进程过继给 launchd——它连 SIGTERM 都不响应，会继续占端口与 Qdrant 存储。
+
 ## MCP 进程 pipe buffer 阻塞事故（2026-07-25）
 
 **现象**：MCP server.py 运行 4 天后 "失联"，端口 LISTEN 但 HTTP 请求全部超时。

@@ -389,6 +389,7 @@ python3 scripts/check-l10n-contract.py
 python3 scripts/check-dynamic-access.py
 python3 scripts/check-contracts.py
 python3 scripts/gen-contracts.py --check
+python3 scripts/check-doc-contracts.py
 python3 scripts/check-gateway-entries.py --entries ../agent-gateway/contracts/entries.json
 bash scripts/e2e-isolated.sh
 bash scripts/e2e-settings.sh

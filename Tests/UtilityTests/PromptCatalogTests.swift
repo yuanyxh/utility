@@ -7,11 +7,11 @@ final class PromptCatalogTests: XCTestCase {
         let catalog = PromptCatalog.shared
         XCTAssertFalse(catalog.entries.isEmpty)
         XCTAssertEqual(catalog.entries.count, Set(catalog.entries.map(\.key)).count)
+        XCTAssertFalse(PromptCatalog.knownGroups.isEmpty)
+        XCTAssertEqual(PromptCatalog.knownGroups, PromptGroupsGenerated.groups)
+        XCTAssertEqual(PromptCatalog.knownGroups.map(\.id), PromptGroupsGenerated.groups.map(\.id))
         let buckets = catalog.groupedEntries
-        XCTAssertEqual(
-            buckets.map(\.group.id),
-            ["translation", "rss", "memory_summary", "memory_brain", "memory_anchor", "quality"]
-        )
+        XCTAssertEqual(buckets.map(\.group), PromptCatalog.knownGroups)
         XCTAssertEqual(
             catalog.entry(for: "translate")?.placeholders, ["source", "target"]
         )

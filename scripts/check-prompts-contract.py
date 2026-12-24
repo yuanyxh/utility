@@ -29,8 +29,7 @@ def resolve_prompts_dir(arg: str | None, contract: Path) -> Path:
 
 def _ok_detail(path: Path) -> str:
     contract = json.loads(path.read_text(encoding="utf-8"))
-    catalog = checks.PROMPT_CATALOG.read_text(encoding="utf-8")
-    groups = len(set(checks.GROUP_RE.findall(catalog)))
+    groups = len(contract.get("group_metadata", []))
     return f"{len(contract.get('prompts', []))} prompts, {groups} groups"
 
 

@@ -38,7 +38,7 @@
 
 ### 提示词清单协议与可视化设置（PromptCatalog.swift + PromptSettings）
 
-- gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`memory_anchor`/`quality`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）
+- gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`memory_anchor`/`quality`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）与 `group_metadata`（id/order/runtime，唯一来源 `PROMPT_GROUP_SPECS`）
 - 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）并按 `GatewayPromptContract`（`overrideDirName`/`reloadEndpoint`/分隔符）校验后渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
 - 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 由 `LegacyPromptMigration` 在 `ConfigManager.load()` 前迁移并清理，原配置保留 `.bak`，非法旧正文与 `targetLang=auto` 下的旧内联提示词语义变化写 `~/.cache/utility/prompt-migration.log`
 - 保存 gateway 侧提示词（runtime=gateway 分组）后宿主调用 `POST /api/prompts/reload` → `prompt_loader.clear_cache()`；Swift 侧提示词无缓存，下次调用即生效
@@ -53,3 +53,5 @@
 - `param_text(key)` 查表；未登记的键抛 `MissingParamText`（`MissingText` 的别名），不回退成键名——静默回退会把内部标识当文案发给模型
 - **契约第 6 组**（静态 AST，不 import server.py——它导入即拉起 mem0/qdrant）：`handle_list_tools()` 内所有 `"description"` 必须经 `param_text(...)` 取，裸字面量与「无法判定的形式」都算违反；引用的键必须存在、表中不得有孤儿键。看的是 dict 的 `"description"` 键，工具级 `Tool(description=...)` 是关键字参数、天然在范围外
 - **`param.memory_content` 与 `TOOL_DESCRIPTIONS["remember"]` 必须同为三要素口径**（场景/决策/演进）：两处描述的是同一段模型行为，分叉时模型收到两套要求
+- **`context` 只写情境/背景**（触发问题、何时何地适用、关联项），禁止验证状态、待办与「为什么保留」类备注；`param.memory_context` 与 remember 描述必须同口径
+- 翻译请求必须 `thinking: enabled` + `reasoningEffort: low`；关闭思考会让模型在 auto 模式对短词/中英混合句原样返回。`target=auto` 输出为空或与可翻译输入相同时用固定方向重试一次（`TranslationRetryPolicy`），代码/URL/数字/缩写不重试

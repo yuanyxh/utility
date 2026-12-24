@@ -71,7 +71,7 @@ flowchart TD
 - 默认恢复到 manifest 记录的原路径。
 - 目标路径缺失或用户改选时，只改写两个键：`mcp.knowledgeBasePath`、`rss.daily.outputDir`。
 - `mcp.qdrantPath` 不在外部角色内，但 `data/snapshots/memory/` 携带 Qdrant 权威数据；导入前原路径在本机不存在时另选目标，同时改写 `config.yaml` 的 `mcp.qdrantPath` 与 `agent-gateway.yaml` 的 `memory.qdrantPath`。
-- 校验阶段先校验快照（schema/版本、完整状态、embedder 一致性、集合点数与分片）；导入核心文件并复制外部目录后，经 gateway `memorySnapshot` CLI（锁冲突或不可用回退 `/api/memory/snapshot/restore`）恢复；gateway 尚未安装时写 `.memory-snapshot-pending`，安装完成后在启动检测中重试。
+- 校验阶段先校验快照（schema/版本、完整状态、embedder 一致性、集合点数与分片）；宿主由 `MemorySnapshotValidator` 在导入前拒绝缺快照、不完整、维度或点数不符并映射为本地化错误；导入核心文件并复制外部目录后，经 gateway `memorySnapshot` CLI（锁冲突或不可用回退 `/api/memory/snapshot/restore`）恢复；gateway 尚未安装时写 `.memory-snapshot-pending`，安装完成后在启动检测中重试。
 - `rss.daily.outputDir` 若位于旧笔记目录内，notes 改路径时按相对路径一并平移；显式给出的角色路径优先。
 - 同名文件按角色选择「跳过已存在」或「覆盖」；覆盖前把被覆盖文件备份到 `<backup>/external-<role>/`。
 - 外部目录复制使用逐文件复制，失败时回滚本次已复制文件并保留备份，可重试。

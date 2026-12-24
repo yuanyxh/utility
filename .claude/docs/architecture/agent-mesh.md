@@ -76,6 +76,7 @@ agent（Claude 等） ──MCP/HTTP──▶ agent-gateway（唯一入口 + 代
 - `ready` 判据是主会话**前台进程名等于启动命令首个 token**（`MeshAgentState`），只开着一个 shell 的会话是 `offline`；未配置启动命令的工作区始终 `offline` 且 `startable=false`
 - 状态可见性：utility 每次刷新按上述判据派生 `ready/offline` 并随心跳上报；`busy/blocked` 只能由 agent 自报
 - `kind=task` / `kind=reply` 注入目标主会话：渲染为单行提示词；`task` 附 `reply_to` 回执指令，`reply` 不附（防回执乒乓）；agent 未就绪时先拉起并按 FIFO 排队，上限 10 条、15 s 超时丢弃
+- 向 agent TUI 注入命令必须分两步：先发文本，再补两次 `Enter`（TUI 会把批内换行当粘贴内容）
 - `kind=notify` 仍只弹系统通知；回执由 agent 调用 `service_send(kind=reply)` 或 `utility workspace send --reply-to <id>` 发出
 
 ## 跨机转发

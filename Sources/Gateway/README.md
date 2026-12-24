@@ -4,6 +4,6 @@
 wheel、prompts 与 `contracts/*.json` 拷到这里，再由 `Package.swift` 的 `.copy("Gateway")` 带进 app。
 
 - 目录内容不入库：`*.whl`、`prompts/` 已加入 `.gitignore`
-- 契约副本入库并必须与 gateway 字节一致：固定 17 个（manifest 列出，含 `observability.json`）；`scripts/check-contracts.py` 校验 17 项，`scripts/gen-contracts.py --check` 校验 7 个生成器
+- 契约副本入库并必须与 gateway 字节一致：固定 17 个（manifest 列出，含 `observability.json`）；`scripts/check-contracts.py` 校验 17 项，`scripts/gen-contracts.py --check` 校验 8 个生成器
 - 开发期不填充也可：`GatewayResources` 会回退到同级 `../agent-gateway/src/agent_gateway`
 - 运行时路径唯一入口：`Sources/Core/GatewayResources.swift`
