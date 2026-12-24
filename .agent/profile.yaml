@@ -1,4 +1,4 @@
-seed_version: 1.10.0
+seed_version: 1.12.0
 project:
   name: utility
   one_liner: macOS 菜单栏工具箱：剪贴板、翻译、OCR、Stage 暂存、多终端、RSS、定时任务与本地 AI 层
@@ -97,3 +97,4 @@ agent:
   maintenance_stale_days: 7
   isolation_level: process
   isolation_egress: deny
+  research_review_days: 90

@@ -201,3 +201,13 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：用户明确要求移除；`SERVER_TIMEOUT` 注入已随 LLM 超时统一移除，`httpRetryCount` 早已无任何消费者，保留会让设置界面展示无效开关。
 
 **影响与回退**：旧用户配置中的这两个键被 `YAMLDecoder` 忽略、不导致崩溃；设置覆盖从 127 降至 125 键。回退依据本轮 diff（恢复 default-config.yaml、ConfigTypes、SettingsCatalog/SettingsModel/表单、en/zh i18n 与 L10nKeys、测试与文档）。
+
+## 2026-12-25 基座升级 1.10.0 → 1.12.0
+
+**决策**：按 `protocols/zh/upgrade-seeds.md` 与 agent-vibe CHANGELOG 1.11.0/1.12.0 增量合并（来源 commit `041549b`）：新增 `debuggability` / `traceability` / `security-audit` 规则并升级 `observability` v2 与 `engineering` v4 的 ENG-09；同步 build/review/hunt/learn/steward 技能增量与 `interaction-observability` v2 知识副本、索引新增 traceability/security-audit；新增 `.agent/rule-constraints.md`、`.agent/upstream-sources.md`，`agent.research_review_days: 90`，`research.md` 补机器可读查询日期。
+
+**冲突与取舍**：项目既有的技能裁剪全部保留（build 无分支预检与计划对账、learn 无代码健康扫描且只读 `engineering.md`、review 精简优先级条目、技能描述不含种子元数据），只合入 1.11/1.12 的增量条款；`vcs.md` 的 VCS-07 文件删除定制不变（种子为任务分支隔离，非本次变更）；知识索引沿用外部指针约定，只有 `interaction-observability.md` 保留本地副本；`operate`/`ship`/`init` 技能项目未启用，不新增。
+
+**跳过与待办**：`protocols/`、`adapters`、种子元数据与种子仓库自检脚本不复制；`rule-constraints.md` 的 7 条纯文本例外登记到 `todo-20261225-001` 跟踪转程序化约束。
+
+**生效范围与回退**：仅基座文件，无业务代码改动；回退依据本次 diff（恢复 `.agent` 与 `.claude` 原文件并写回 `seed_version: 1.10.0`、移除新增规则/约束/上游来源文件）。

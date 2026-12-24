@@ -4,12 +4,14 @@
 
 | 主题 | 来源 | 触发 |
 | --- | --- | --- |
-| 测试策略 | agent-vibe `seeds/knowledge/testing.md` | 设计验证或补回归 |
-| 可观测性 | agent-vibe `seeds/knowledge/observability.md` | 线上问题难定位 |
-| 自动更新 | agent-vibe `seeds/knowledge/auto-update.md` | 设计分发与升级 |
-| 配置化 | agent-vibe `seeds/knowledge/configuration.md` | 配置分散或频繁改代码 |
-| 代码设计与模式 | agent-vibe `seeds/knowledge/design-patterns.md` | 抽象失控或复制增多 |
-| 缺陷类型与调试手段 | agent-vibe `seeds/knowledge/debugging-playbook.md` | 卡顿、内存、卡死、慢查询、UI 显示与交互 |
+| 测试策略 | agent-vibe `seeds/zh/knowledge/testing.md` | 设计验证或补回归 |
+| 可观测性 | agent-vibe `seeds/zh/knowledge/observability.md` | 设计可观测性、线上问题难定位、审计或可追溯性 |
+| 审计轨迹与溯源 | agent-vibe `seeds/zh/knowledge/traceability.md` | 设计可追溯性、审计或溯源 |
+| 安全审计 | agent-vibe `seeds/zh/knowledge/security-audit.md` | 设计安全审计或处理敏感操作 |
+| 自动更新 | agent-vibe `seeds/zh/knowledge/auto-update.md` | 设计分发与升级 |
+| 配置化 | agent-vibe `seeds/zh/knowledge/configuration.md` | 配置分散或频繁改代码 |
+| 代码设计与模式 | agent-vibe `seeds/zh/knowledge/design-patterns.md` | 抽象失控或复制增多 |
+| 缺陷类型与调试手段 | agent-vibe `seeds/zh/knowledge/debugging-playbook.md` | 卡顿、内存、卡死、慢查询、UI 显示与交互 |
 
 ## 项目内知识
 
