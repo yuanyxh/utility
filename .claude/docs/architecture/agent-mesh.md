@@ -96,7 +96,10 @@ agent（Claude 等） ──MCP/HTTP──▶ agent-gateway（唯一入口 + 代
 | `WorkspaceMeshCoordinator` | 注册/注销服务卡，30s 心跳；`endpoint` 用相对 id，由网关归一为绝对 inbox 路径 |
 | `WorkspaceInboxWatcher` | 1s 轮询 inbox；control 拉起工作区，task/reply 注入会话，其余走通知；启动前的旧文件不重复通知 |
 | `MeshClient` | `/mesh/*` 的 URLSession 客户端 |
-| `WorkspaceManager` | 生命周期编排；新建主会话或向已有 shell 注入启动命令时带上 `MESH_SERVICE_ID`、`MESH_GATEWAY_URL` 与工作区 cwd |
+| `WorkspaceMeshService` | 刷新服务卡、2 s 重试/30 s 状态/协议定时器、30 次重试上限与 inbox 监听接线 |
+| `WorkspaceMeshCommandRouter` | 解析 inbox 消息、control start 一次性命令、task/reply 队列与 15 s token |
+| `WorkspaceProtocolWatcher` | 2 s 轮询磁盘 `protocol` 变更并通知刷新 |
+| `WorkspaceCoordinator` | 生命周期编排；新建主会话或向已有 shell 注入启动命令时带上 `MESH_SERVICE_ID`、`MESH_GATEWAY_URL` 与工作区 cwd |
 
 协议开关只影响服务卡注册与 inbox 监听；`mcp.enabled=false` 时整条链路静默。
 
@@ -142,7 +145,7 @@ workspace:
   agentCli: claude --continue   # 空 = 不启用全局回退
 ```
 
-CLI 端口来源：`mcp.port > 0` 优先，否则读 `~/.config/utility/runtime/mcp.json`（应用启动网关时写入）；`UTILITY_GATEWAY_URL` 可覆盖（联合调试）。
+CLI 端口来源：`mcp.port > 0` 优先，否则读 `~/.config/utility/runtime/gateway-edge.json`（应用启动边缘网关时写入）；`UTILITY_GATEWAY_URL` 可覆盖（联合调试）。
 
 ## 不变量
 
@@ -162,7 +165,7 @@ CLI 端口来源：`mcp.port > 0` 优先，否则读 `~/.config/utility/runtime/
 - 部署版 Utility.app 里的旧 gateway 没有 `/mesh/*`，CLI 会收到 404；已映射为「工作区协议未启用」提示
 - `server.mcp.bind` 默认 `127.0.0.1`；跨机必须显式改 bind、设置 token（REST/MCP 同时受保护）并配置 `advertiseUrl`
 - tmux 会话恢复不会重跑 `start_command`；启动命令只在 control start 新建会话时执行（命中存活会话时不重跑，本地点击也不执行）
-- CLI 与运行中的 App 同时写 `workspaces.json`：App 每 2s 合并磁盘上的 protocol 字段，其余字段以 App 为准
+- CLI 与运行中的 App 同时写 `workspaces.json`：`WorkspaceProtocolWatcher` 每 2s 合并磁盘上的 protocol 字段，其余字段以 App 为准
 - 旧版 utility 读 `workspaces.json` 会丢弃未知字段；带 `protocol` 的文件需新版本写回
 - 工作区卡在恢复会话时以 `.build/debug/utility` 自测需隔离 HOME，避免与真实注册表混淆
 

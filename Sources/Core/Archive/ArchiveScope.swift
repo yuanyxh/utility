@@ -85,6 +85,12 @@ extension ArchiveScope {
                 as: "data/\(GatewayDataContract.consolidationState)",
                 kind: .copy,
             )
+            append("data/memory_sync.sqlite", as: "data/memory_sync.sqlite", kind: .sqliteBackup)
+            append(
+                "data/scheduler_state.sqlite",
+                as: "data/scheduler_state.sqlite",
+                kind: .sqliteBackup
+            )
             for url in Self.cleanupFiles(configDir: configDir, fileManager: fileManager) {
                 result.append(
                     ArchiveMember(

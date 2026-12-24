@@ -83,8 +83,24 @@ enum TerminalShell {
 
 // MARK: - Backend
 
+protocol TerminalBackendProtocol {
+    func prepare(
+        id: String, cwd: String, shell: String,
+        initialCommand: String?, environment: [String: String],
+    ) throws
+    func launch(id: String, cwd: String, shell: String) -> TerminalLaunch
+    func kill(id: String)
+    func liveIDs() -> Set<String>
+    func currentPaths() -> [String: String]
+    func foregroundCommands() -> [String: String]
+    @discardableResult func sendCommand(_ command: String, to id: String) -> Bool
+    func notificationLogPath(id: String) -> String
+    @discardableResult func startNotificationTap(id: String) -> Bool
+    func stopNotificationTap(id: String)
+}
+
 /// tmux on a private socket; survives app quits and offers truecolor + mouse.
-final class TmuxBackend: Sendable {
+final class TmuxBackend: TerminalBackendProtocol, Sendable {
     /// Written into `terminal-sessions.json`; old builds require the key.
     static let storageName = "tmux"
     private let socket = "utility"

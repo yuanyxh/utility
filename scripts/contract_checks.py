@@ -748,7 +748,7 @@ def check_runtime(runtime_path: Path, conventions_path: Path) -> list[str]:
     declared_env = set(_read_contract(env_path).get("env", [])) if env_path.is_file() else set()
     problems: list[str] = []
     services = payload.get("services", {})
-    for name in ("mcp", "proxy"):
+    for name in ("gatewayEdge", "proxy"):
         service = services.get(name)
         if not isinstance(service, dict):
             problems.append(f"runtime.json missing service {name!r}")
@@ -756,6 +756,18 @@ def check_runtime(runtime_path: Path, conventions_path: Path) -> list[str]:
         port = service.get("port", {}).get("launcher_base_port")
         if not isinstance(port, int) or port <= 0:
             problems.append(f"runtime.json {name} launcher_base_port invalid")
+    for name in ("memoryWorker", "schedulerWorker"):
+        service = services.get(name)
+        if not isinstance(service, dict):
+            problems.append(f"runtime.json missing service {name!r}")
+            continue
+        if service.get("transport") != "uds":
+            problems.append(f"runtime.json {name}.transport must be 'uds'")
+        socket = service.get("socket", {})
+        if not socket.get("relative_path"):
+            problems.append(f"runtime.json {name}.socket.relative_path missing")
+        if not service.get("ready_signals", {}).get("values"):
+            problems.append(f"runtime.json {name}.ready_signals missing")
     health = payload.get("health", {})
     if health.get("status_ok") != "ok":
         problems.append("health.status_ok must be 'ok'")
@@ -770,7 +782,14 @@ def check_runtime(runtime_path: Path, conventions_path: Path) -> list[str]:
     for key in ("gateway_home", "gateway_cache", "config_file"):
         if not paths.get(key, {}).get("env"):
             problems.append(f"runtime.json paths.{key}.env missing")
-    for name in ("mcp", "proxy"):
+    tenant = payload.get("tenant", {})
+    for key in ("id_env", "root_env", "user_env"):
+        env_name = tenant.get(key)
+        if not env_name:
+            problems.append(f"runtime.json tenant.{key} missing")
+        elif declared_env and env_name not in declared_env:
+            problems.append(f"runtime.json tenant.{key} {env_name!r} not in env.json")
+    for name in ("gatewayEdge", "proxy"):
         env_name = services.get(name, {}).get("port", {}).get("env")
         if not env_name:
             problems.append(f"runtime.json services.{name}.port.env missing")

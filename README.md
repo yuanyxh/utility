@@ -330,11 +330,15 @@ ditto ~/.config/utility.backup-<timestamp>/ ~/.config/utility/
 | Project graph | `<project>/.agent-gateway/graph.sqlite` | symbol and call graph | — |
 
 ```bash
-tail -f ~/.cache/utility/debug.log         # host trace
-tail -f ~/.cache/utility/token_proxy.log   # model proxy
-tail -f ~/.cache/utility/server.log        # MCP memory service
-tail -f ~/.cache/utility/summarize.log     # daily summary
+tail -f ~/.cache/utility/debug.log                               # host trace
+tail -f ~/.cache/utility/token_proxy-token-proxy-local.log       # model proxy
+tail -f ~/.cache/utility/server-gateway-edge-local.log           # gateway edge
+tail -f ~/.cache/utility/server-memory-worker-local.log          # memory worker
+tail -f ~/.cache/utility/server-scheduler-worker-local.log       # scheduler worker
+tail -f ~/.cache/utility/summarize.log                           # daily summary
 ```
+
+Multi-tenant logs are named by `GATEWAY_LOG_ROLE` and tenant suffix; the local tenant uses `local`.
 
 ## Configuration
 
@@ -399,7 +403,7 @@ bash scripts/e2e-settings.sh
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| MCP service crashes or won't start | missing or broken Python venv | recreate `~/.config/utility/mcp-venv` or rerun the setup wizard; check `~/.cache/utility/server.log` |
+| MCP service crashes or won't start | missing or broken Python venv | recreate `~/.config/utility/mcp-venv` or rerun the setup wizard; check `~/.cache/utility/server-<role>-<tenant>.log` |
 | Proxy unreachable (`ECONNREFUSED`) | proxy disabled or wrong base URL | set `modelProxy.enabled: true`; confirm the client base URL uses the proxy port |
 | OCR selects but returns nothing | Screen Recording permission missing | System Settings → Privacy & Security → Screen Recording → enable Utility, restart |
 | Hotkeys do nothing | Accessibility permission missing or combo taken | grant Accessibility or rebind the hotkey |

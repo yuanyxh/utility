@@ -30,12 +30,14 @@
 | `MemorySnapshotService` | Qdrant 记忆快照导出/校验/恢复、延迟恢复标记与 gateway CLI/server 回退 |
 | `TaskExecutor` | 外部脚本执行（sh/js/py） |
 | `TaskStateDB` | GRDB 任务状态持久化 |
-| `MCPProcessManager` | Python server.py 服务编排：State 语义/EventBus 广播/端口复用探测/python 预检；进程生命周期委托 `PythonDaemon` |
+| `MCPProcessManager` | 多角色服务编排：经 `GatewayProcessSupervisor` 聚合 memory-worker/scheduler-worker/gateway-edge 状态并广播/预检 |
+| `GatewayProcessSupervisor` | 启动顺序、角色独立崩溃重启上限、聚合状态与 `stopAndWait()` 全量回收 |
+| `PythonHealthEndpoint` | HTTP/UDS/注入式健康探测与 Unix socket IPC 客户端 |
 | `PythonScriptRunner` | py 脚本统一入口：venv 路径 / env 构造（baseEnvironment+overrides）/ shell 命令 |
 | `GatewayClock` | 全局 UTC RFC3339 毫秒时间与 `rt_` trace ID 生成 |
 | `Gateway*Contract` | 由 gateway 契约生成的只读常量（memory/runtime/domain/conventions/config/schema/工具目录） |
 | `FileSupport` / `PromptPlaceholders` | 共享相对路径、SHA-256、目录统计与提示词占位符解析 |
-| `PythonDaemon` | 参数化常驻 Python 进程守护：启动/崩溃重启/健康检查/停止（`MCPProcessManager` 与 `TokenProxyManager` 共用） |
+| `PythonDaemon` | 参数化常驻 Python 进程守护：角色配置、启动/崩溃重启/健康探测/停止（supervisor 与 `TokenProxyManager` 共用） |
 | `TokenProxyManager` | token_proxy.py 服务编排：State 语义/EventBus 广播/providers 路由；进程生命周期委托 `PythonDaemon` |
 | `MCPMenuManager` | MCP 服务状态独立菜单栏管理（app 内部分离） |
 | `WorkspaceMeshCoordinator` | 工作区服务卡注册/注销 + 30s 心跳；门控 `MeshGate`（mcp.enabled + gateway 可用） |

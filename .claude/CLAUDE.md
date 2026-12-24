@@ -51,7 +51,8 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - 旧 `.utility/deps.sqlite` 扫描链已移除，**禁止重新引入**；项目索引只有 `graph.sqlite`，见 `project-graph.md`
 
 ### Python 运行时
-- **新增跨语言 env 必须同时加两个注入点**：`baseEnvironment()` 与 `taskEnvironmentOverrides()`（`.sh` 任务）；配置面键由 gateway `core.config` 按 env → `agent-gateway.yaml` → 默认值解析，宿主不再注入 `config-surface` env
+- 多角色监督：`GatewayProcessSupervisor` 按 `memory-worker → scheduler-worker → gateway-edge` 启动，各角色独立崩溃重启、聚合状态 `MCPProcessManager.state`；`PythonDaemon` 支持 HTTP/UDS/注入式健康探测，角色参数含 entry/socket/port/ready signal/service/stop timeout/env 闭包
+- **新增跨语言 env 必须同时加两个注入点**：`baseEnvironment()` 与 `taskEnvironmentOverrides()`（`.sh` 任务）；租户身份 `GATEWAY_TENANT_ID`/`GATEWAY_TENANT_ROOT`/`GATEWAY_USER_ID` 经共享 `tenantEnvironment()` 同时注入两点；配置面键由 gateway `core.config` 按 env → `agent-gateway.yaml` → 默认值解析，宿主不再注入 `config-surface` env；共享 Qdrant 服务经 `memory.qdrantUrl`/`memory.qdrantApiKey`（env `QDRANT_URL`/`QDRANT_API_KEY`）启用，本地模式保留 `qdrantPath`
 - 端口解析必须缓存；显式配置 `port > 0` 始终优先、不走缓存
 - `terminationHandler` 的身份判断 `process !== p` 必须放在 `isStopping` 之前；崩溃判据包含非零退出码；崩溃重启前先探测端口，健康则认领而非再 spawn
 - 健康检查必须 `async/await` + `@MainActor`，禁止 `DispatchSemaphore`（阻塞主线程导致回调死锁）
@@ -86,7 +87,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - 图节点 metadata 由 `link.record_hot_memory` 的 `node_meta` 白名单**整块覆盖**：新增要持久化的节点字段必须同时进白名单，否则下一次写入即丢
 - 摘要折叠：`_write_memory` 去重命中时返回既有节点 id，折叠方必须把它排除出归档名单；层级上限 3，达顶的节点不再折叠但仍占预算名额
 - 归档条目物理迁出：归档 pass 无条件复制到同存储 `<hot>_archive` collection、校验 payload 后删除热层点；`GET/POST /api/memories/archive` 仅支持 `run`/`rollback`，无开关与配置键；`memory_get`、状态设置/恢复、supersede、processed 位与 purge 感知归档层，恢复 active 带向量搬回热层
-- 记忆快照：Qdrant 热/归档/冷层导出到 `data/snapshots/memory`（schema `agent-gateway/memory-snapshot/v1`，manifest 必需字段来自 `memory.json`）；导入先由 `MemorySnapshotValidator` 校验 complete、embedder model/tag/dims/identity、集合点数与分片，再经 `memorySnapshot` CLI 或 `/api/memory/snapshot/{export,restore}` 恢复；缺快照/不完整/维度或点数不符必须拒绝并映射为本地化错误
+- 记忆快照：Qdrant 热/归档/冷层导出到 `data/snapshots/memory`（schema `agent-gateway/memory-snapshot/v1`，manifest 必需字段来自 `memory.json`）；共享 Qdrant 模式下只导出当前租户 collection，外部集合在恢复前被拒绝；导入先由 `MemorySnapshotValidator` 校验 complete、embedder model/tag/dims/identity、集合点数与分片，再经 `memorySnapshot` CLI 或 `/api/memory/snapshot/{export,restore}` 恢复，恢复后自动触发投影对账；缺快照/不完整/维度或点数不符必须拒绝并映射为本地化错误
 - 调度状态：`TaskStatusSnapshot` 字段与 `memory.json` 的 `schedule.task_fields` 一致，任务状态值来自 `ProtocolConventions.DomainStatus.ScheduleRunStatus`；`/api/memory/schedules` 为只读入口
 - 冷层集合维度不一致：`logger.error` + **禁用冷层**，不拒绝启动
 - 同义词只来自用户配置 `server.mcp.synonyms`（`MCP_SYNONYMS` 仅 env 覆盖，无内置表），查询词扩展时并入 `split_terms`；工具默认值 = 内置默认 + 用户增量；配置键与 env 映射以 `config.json` 为准；schema 的 `default` 与 handler 兜底必须同源（`arg_default()`）；整数参数一律经 `_int_arg`；MCP 层文案统一英文，重复文案必须走常量
@@ -103,7 +104,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - `neurons.centroid` 必须与 `EMBEDDER_MODEL` 同源同维；换模型先跑 `memory_centroids.py`（`VACUUM INTO` 备份）再 `--sparse --force`，否则图按维度分裂
 - 建边写入权重用原始余弦、门槛由 `retrieval.network.minSynapseWeight` 配置；高置信自动接受是已回滚的临时策略，禁止恢复默认；桥接边 `kind='bridge'` 绕过门槛、归档后可复活；`llm_skipped` 时必须告警
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区；冷层摘要 `importance` 取源记忆最高值（无源回退 5）
-- 锚点与摘要：schema 演进 v7→v10（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
+- 锚点与摘要：schema 演进 v7→v11（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
 ## 设计原则

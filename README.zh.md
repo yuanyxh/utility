@@ -330,11 +330,15 @@ ditto ~/.config/utility.backup-<时间戳>/ ~/.config/utility/
 | 项目图 | `<项目>/.agent-gateway/graph.sqlite` | 符号与调用图 | — |
 
 ```bash
-tail -f ~/.cache/utility/debug.log         # 宿主运行日志
-tail -f ~/.cache/utility/token_proxy.log   # 模型代理
-tail -f ~/.cache/utility/server.log        # MCP 记忆服务
-tail -f ~/.cache/utility/summarize.log     # 每日总结
+tail -f ~/.cache/utility/debug.log                               # 宿主运行日志
+tail -f ~/.cache/utility/token_proxy-token-proxy-local.log       # 模型代理
+tail -f ~/.cache/utility/server-gateway-edge-local.log           # 网关入口
+tail -f ~/.cache/utility/server-memory-worker-local.log          # 记忆 worker
+tail -f ~/.cache/utility/server-scheduler-worker-local.log       # 调度 worker
+tail -f ~/.cache/utility/summarize.log                           # 每日总结
 ```
+
+多租户日志按 `GATEWAY_LOG_ROLE` 与租户后缀命名，本地租户后缀为 `local`。
 
 ## 配置
 
@@ -399,7 +403,7 @@ bash scripts/e2e-settings.sh
 
 | 现象 | 可能原因 | 处理 |
 | --- | --- | --- |
-| MCP 服务崩溃或无法启动 | Python venv 缺失或损坏 | 重建 `~/.config/utility/mcp-venv` 或重跑初始化向导；查看 `~/.cache/utility/server.log` |
+| MCP 服务崩溃或无法启动 | Python venv 缺失或损坏 | 重建 `~/.config/utility/mcp-venv` 或重跑初始化向导；查看 `~/.cache/utility/server-<role>-<tenant>.log` |
 | 代理不可达（`ECONNREFUSED`） | 代理未启用或 base URL 错误 | 设置 `modelProxy.enabled: true`；确认客户端指向代理端口 |
 | OCR 能框选但无结果 | 缺少屏幕录制权限 | 系统设置 → 隐私与安全性 → 屏幕录制 → 开启 Utility 并重启 |
 | 热键无反应 | 缺少辅助功能权限或组合键冲突 | 授予辅助功能权限或重新绑定热键 |

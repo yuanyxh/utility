@@ -11,11 +11,15 @@ final class TmuxNotificationTap {
     /// Called with the tmux session id, notification title and body.
     var onNotification: ((String, String, String) -> Void)?
 
-    private let backend = TmuxBackend()
+    private let backend: TerminalBackendProtocol
     private var buffer: [String: [UInt8]] = [:]
     private var offset: [String: UInt64] = [:]
     private var timer: Timer?
     private let maxLogBytes: UInt64 = 4 * 1024 * 1024
+
+    init(backend: TerminalBackendProtocol) {
+        self.backend = backend
+    }
 
     func start(id: String) {
         guard offset[id] == nil else { return }

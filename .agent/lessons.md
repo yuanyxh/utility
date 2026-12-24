@@ -148,3 +148,11 @@ temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样�
 事实：guard 只解析单 text block 时会静默透传空 content/多块响应；形态日志若直接转 float，超长数字会变 `Infinity` 产生非法 JSON；先 prepare 响应头则无法重试上游。
 决策：非流式守卫/重试响应先读 body 判定再 prepare；日志只记形态摘要并过滤非有限值、截断类型单值；重试预算与 503/连接重试分开计数，单次重试后交 guard 保持 fail-closed。首次被丢弃响应的 usage 仍不记账，作为已知边界。
 适用范围：agent-gateway token proxy 的分类器守卫与非流式重试链。
+
+## 健康契约按角色区分字段（2026-12-24）
+
+场景：1.3.35 部署后 token-proxy 连续被 watchdog 判 unhealthy，重启 3 次达到上限 crashed。
+事实：`contracts/conventions.json` 中 proxy `/health` 只承诺 `status`，mcp/mesh 才有 `ready`；
+Swift `isHealthyBody` 统一强制 `ready == true`，导致 token-proxy 的 `{"status":"ok"}` 恒判失败。
+决策：健康解析把 `ready` 当作可选字段，出现时非 `true` 才拒绝；`status` 必须为 `ok`。
+适用范围：utility PythonDaemon/TokenProxy 健康检查与各角色 `/health` 契约。

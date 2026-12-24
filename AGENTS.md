@@ -76,7 +76,7 @@
 | Python 层位置 / 模块入口 / wheel | `.claude/docs/architecture/python-layout.md` |
 | Token Proxy | `.claude/docs/architecture/token-proxy.md` |
 | LLM 调用与提示词 | `.claude/docs/architecture/llm-and-prompts.md` |
-| MCP 服务 server.py | `.claude/docs/architecture/mcp-server.md` |
+| MCP 服务（edge/worker 多角色） | `.claude/docs/architecture/mcp-server.md` |
 | Agent Mesh / 服务卡 / 工作区协议 | `.claude/docs/architecture/agent-mesh.md` |
 | RSS 采集 / 解析 / 日报 | `.claude/docs/architecture/rss.md` |
 | 项目依赖图 graph.sqlite | `.claude/docs/architecture/project-graph.md` |

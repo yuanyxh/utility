@@ -3,7 +3,7 @@ import Cocoa
 /// Hosts the workspace list, the main terminal and the sub-terminal area.
 @MainActor
 final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
-    NSSplitViewDelegate, WorkspaceManagerObserving
+    NSSplitViewDelegate, WorkspaceStateObserving
 {
     var onSelectWorkspace: ((String) -> Void)?
     var onCreateWorkspace: ((String) -> Void)?
@@ -257,10 +257,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: item)
     }
 
-    // MARK: - WorkspaceManagerObserving
+    // MARK: - WorkspaceStateObserving
 
-    func workspaceStateDidChange(_ manager: WorkspaceManager) {
-        reload(state: manager.state)
+    func workspaceStateDidChange(_ coordinator: WorkspaceCoordinator) {
+        reload(state: coordinator.state)
     }
 
     // MARK: - NSSplitViewDelegate

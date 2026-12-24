@@ -16,13 +16,13 @@ import Foundation
 enum PortProbe {
     /// Default start port for each service.
     enum Base {
-        static let mcp = GatewayRuntimeContract.mcpBasePort
+        static let gatewayEdge = GatewayRuntimeContract.gatewayEdgeBasePort
         static let tokenProxy = GatewayRuntimeContract.proxyBasePort
     }
 
     /// Runtime-state file names, matching `daemon.SERVICE_*` on the Python side.
     enum Service {
-        static let mcp = GatewayRuntimeContract.mcpService
+        static let gatewayEdge = GatewayRuntimeContract.gatewayEdgeService
         static let tokenProxy = GatewayRuntimeContract.proxyService
     }
 

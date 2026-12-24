@@ -139,7 +139,7 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
     }
 
     @objc private func showTerminal() {
-        Task { @MainActor in WorkspaceManager.shared.showWindow() }
+        Task { @MainActor in WorkspaceCoordinator.shared.showWindow() }
     }
 
     private func refreshRSSItem() {
@@ -213,6 +213,7 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
     private func mcpStateText(_ state: MCPProcessManager.State) -> String {
         switch state {
         case .running: L10n.Menu.mcpStateRunning
+        case .degraded: L10n.Menu.mcpStateDegraded
         case .initializing: L10n.Menu.mcpStateInitializing
         case .restarting: L10n.Menu.mcpStateRestarting
         case .stopped: L10n.Menu.mcpStateStopped
@@ -221,13 +222,16 @@ public final class MenuBarManager: NSObject, NSMenuDelegate {
     }
 
     private func mcpTitleText(_ state: MCPProcessManager.State) -> String {
-        let dot = switch state {
-        case .running: "●"
-        case .initializing,
-             .restarting: "◐"
-        case .stopped: "○"
-        case .crashed: "✕"
-        }
+        let dot =
+            switch state {
+            case .running: "●"
+            case .degraded: "◑"
+            case .initializing,
+                .restarting:
+                "◐"
+            case .stopped: "○"
+            case .crashed: "✕"
+            }
         return "\(dot) MCP"
     }
 

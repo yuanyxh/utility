@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         if ConfigManager.shared.config.app.showTerminalOnLaunch,
             ConfigManager.shared.config.terminal.enabled
         {
-            MainActor.assumeIsolated { WorkspaceManager.shared.showWindow() }
+            MainActor.assumeIsolated { WorkspaceCoordinator.shared.showWindow() }
         }
 
         debugLog("[Utility] Ready")
@@ -169,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         menuBar.terminateAllTasks()
         debugLog("[Shutdown] menu tasks terminated")
         MainActor.assumeIsolated {
-            WorkspaceManager.shared.shutdown()
+            WorkspaceCoordinator.shared.shutdown()
         }
         debugLog("[Shutdown] willTerminate done")
     }
@@ -242,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         guard !flag else { return true }
         MainActor.assumeIsolated {
             if ConfigManager.shared.config.terminal.enabled {
-                WorkspaceManager.shared.showWindow()
+                WorkspaceCoordinator.shared.showWindow()
             } else if let window = AppWindowRegistry.frontmostWindow {
                 window.makeKeyAndOrderFront(nil)
             }
@@ -268,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         if config.terminal.enabled {
             hotkeyManager.register(hotkey: config.terminal.hotkey, id: "term") {
                 Task { @MainActor in
-                    WorkspaceManager.shared.toggleWindow()
+                    WorkspaceCoordinator.shared.toggleWindow()
                 }
             }
         }

@@ -59,6 +59,15 @@ public enum ProtocolConventions {
             public static let targetUnknown = "target_unknown"
             public static let unauthorized = "unauthorized"
         }
+        public enum Ipc {
+            public static let ipcCancelled = "ipc_cancelled"
+            public static let ipcPayloadTooLarge = "ipc_payload_too_large"
+            public static let ipcProtocolError = "ipc_protocol_error"
+            public static let ipcTimeout = "ipc_timeout"
+            public static let overloaded = "overloaded"
+            public static let tenantInvalid = "tenant_invalid"
+            public static let workerUnavailable = "worker_unavailable"
+        }
         public enum Quality {
             public static let circuitOpen = "circuit_open"
             public static let deadlineExceeded = "deadline_exceeded"

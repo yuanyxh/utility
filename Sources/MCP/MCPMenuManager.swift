@@ -12,6 +12,8 @@ final class MCPMenuManager {
         switch state {
         case .running:
             debugLog("[MCP] ● Running")
+        case .degraded:
+            debugLog("[MCP] ◑ Degraded")
         case .initializing, .restarting:
             debugLog("[MCP] ◐ Starting...")
         case .stopped:

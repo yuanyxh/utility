@@ -149,6 +149,7 @@
   "menu.mcp_knowledge_base": "Notes: {path}",
   "menu.mcp_model_cache": "Model Cache: {path}",
   "menu.mcp_state_running": "● Running",
+  "menu.mcp_state_degraded": "◑ Degraded",
   "menu.mcp_state_initializing": "◐ Initializing…",
   "menu.mcp_state_restarting": "◐ Restarting…",
   "menu.mcp_state_stopped": "○ Stopped",

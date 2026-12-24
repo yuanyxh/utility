@@ -106,8 +106,6 @@ enum PythonScriptRunner {
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        let username = NSUserName()
-        if !username.isEmpty { env["GATEWAY_USER_ID"] = username }
         let general = ConfigManager.shared.config.general
         if general.proxyEnabled, let proxyURL = URLSessionManager.shared.systemProxyURL {
             let proxyString = proxyURL.absoluteString
@@ -128,6 +126,7 @@ enum PythonScriptRunner {
         env.merge(rerankEnvironment()) { _, new in new }
         env.merge(languageEnvironment()) { _, new in new }
         env.merge(gatewayPathEnvironment()) { _, new in new }
+        env.merge(tenantEnvironment()) { _, new in new }
         if let binary = Bundle.main.executableURL?.path, !binary.isEmpty {
             env["GATEWAY_SEARCH_PROVIDERS"] = gatewaySearchProviders(binary: binary)
             env[EnvKeys.gatewayRenderProvider] = gatewayRenderProvider(binary: binary)
@@ -196,6 +195,17 @@ enum PythonScriptRunner {
             GatewayRuntimeContract.gatewayCacheEnv: AppPaths.cacheDir.path,
             GatewayRuntimeContract.gatewayConfigEnv: GatewayConfigWriter.fileURL.path,
         ]
+    }
+
+    /// Local tenant identity shared by resident services and `.sh` tasks.
+    static func tenantEnvironment() -> [String: String] {
+        var env: [String: String] = [
+            GatewayRuntimeContract.tenantIDEnv: GatewayRuntimeContract.defaultTenantID,
+            GatewayRuntimeContract.tenantRootEnv: AppPaths.configDir.path,
+        ]
+        let username = NSUserName()
+        if !username.isEmpty { env[GatewayRuntimeContract.userIDEnv] = username }
+        return env
     }
 
     /// Knowledge base notes directory (empty config -> `<config domain>/notes`). Also shared by the two injection points.

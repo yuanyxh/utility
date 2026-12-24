@@ -749,7 +749,7 @@ enum MemorySnapshotService {
         let state =
             configDir
             .appendingPathComponent(GatewayRuntimeContract.runtimeDir)
-            .appendingPathComponent("\(GatewayRuntimeContract.mcpService).json")
+            .appendingPathComponent("\(GatewayRuntimeContract.gatewayEdgeService).json")
         if let data = try? Data(contentsOf: state),
             let object = try? ConfigValue.loadJSON(data),
             let port = object[GatewayRuntimeContract.statePortField]?.flexibleIntValue,

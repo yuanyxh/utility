@@ -13,7 +13,7 @@ enum WorkspaceMeshCLI {
         {
             return port
         }
-        return PortProbe.recordedPort(service: "mcp")
+        return PortProbe.recordedPort(service: PortProbe.Service.gatewayEdge)
     }
 
     static func client() throws -> MeshClient {

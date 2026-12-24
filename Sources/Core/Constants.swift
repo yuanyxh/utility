@@ -86,7 +86,9 @@ enum UDKey {
 /// The host no longer ships Python source: these are import paths resolved inside
 /// the venv that holds the `agent-gateway` wheel.
 enum GatewayEntry {
-    static let server = "agent_gateway.services.mcp.server"
+    static let gatewayEdge = "agent_gateway.services.edge.server"
+    static let memoryWorker = "agent_gateway.services.memory.worker"
+    static let schedulerWorker = "agent_gateway.services.scheduler.worker"
     static let tokenProxy = "agent_gateway.services.proxy.token_proxy"
     static let summarize = "agent_gateway.services.summarize.summarize"
     static let graphIndexer = "agent_gateway.services.graph.indexer"

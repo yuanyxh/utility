@@ -3,15 +3,21 @@ import Foundation
 
 public enum GatewayRuntimeContract {
     public static let contractVersion = 1
-    public static let mcpService = "mcp"
+    public static let gatewayEdgeService = "gateway-edge"
+    public static let memoryWorkerService = "memory-worker"
+    public static let schedulerWorkerService = "scheduler-worker"
     public static let proxyService = "proxy"
-    public static let mcpBasePort = 9001
+    public static let gatewayEdgeBasePort = 9001
     public static let proxyBasePort = 8613
     public static let gatewayHomeEnv = "GATEWAY_HOME"
     public static let gatewayCacheEnv = "GATEWAY_CACHE"
     public static let gatewayConfigEnv = "GATEWAY_CONFIG"
-    public static let mcpPortEnv = "MCP_PORT"
+    public static let gatewayEdgePortEnv = "MCP_PORT"
     public static let proxyPortEnv = "MODEL_PROXY_PORT"
+    public static let tenantIDEnv = "GATEWAY_TENANT_ID"
+    public static let tenantRootEnv = "GATEWAY_TENANT_ROOT"
+    public static let userIDEnv = "GATEWAY_USER_ID"
+    public static let defaultTenantID = "local"
     public static let runtimeDir = "runtime"
     public static let stateServiceField = "service"
     public static let statePortField = "port"
@@ -20,8 +26,15 @@ public enum GatewayRuntimeContract {
     public static let healthPath = "/health"
     public static let healthURLTemplate = "http://127.0.0.1:{port}/health"
     public static let healthStatusOK = "ok"
-    public static let mcpExpectedService = "demo-mcp"
-    public static let mcpReadySignals: [String] = ["Application startup complete", "Uvicorn running on"]
+    public static let gatewayEdgeExpectedService = "demo-mcp"
+    public static let gatewayEdgeReadySignals: [String] = ["Application startup complete", "Uvicorn running on"]
+    public static let gatewayEdgeStopTimeoutSeconds = 5.0
+    public static let memoryWorkerSocketRelativePath = "run/memory-worker.sock"
+    public static let memoryWorkerReadySignals: [String] = ["memory_worker_ready"]
+    public static let memoryWorkerStopTimeoutSeconds = 5.0
+    public static let schedulerWorkerSocketRelativePath = "run/scheduler-worker.sock"
+    public static let schedulerWorkerReadySignals: [String] = ["scheduler_worker_ready"]
+    public static let schedulerWorkerStopTimeoutSeconds = 5.0
     public static let meshHealthPath = "/mesh/health"
     public static let meshGatewayName = "agent-gateway"
     public static let meshGatewayCapabilities: [String] = ["mesh"]

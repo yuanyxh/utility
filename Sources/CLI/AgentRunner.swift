@@ -184,11 +184,11 @@ enum AgentRunner {
         // Set environment for the agent
         var env = ProcessInfo.processInfo.environment
         if ConfigManager.shared.config.mcp != nil {
-            env[GatewayRuntimeContract.mcpPortEnv] = String(MCPProcessManager.shared.currentPort)
+            env[GatewayRuntimeContract.gatewayEdgePortEnv] = String(MCPProcessManager.shared.currentPort)
         }
         // `CLAUDE_CODE_EXTRA_TOOLS` is inspired from `claude_code_extra_tools` from Claude Code
         // This lets any CLI agent discover project tools automatically
-        env["MINO_BRAIN_MCP_PORT"] = env[GatewayRuntimeContract.mcpPortEnv]
+        env["MINO_BRAIN_MCP_PORT"] = env[GatewayRuntimeContract.gatewayEdgePortEnv]
 
         // Restore terminal to raw mode for TUI apps (like claude, aider, etc.)
         // The child process handles this, but we ensure the terminal is in the right state

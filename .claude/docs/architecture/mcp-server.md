@@ -1,9 +1,15 @@
-# MCP 服务（server.py）
+# MCP 服务（gateway-edge / memory-worker / scheduler-worker）
 
 > Python 源码在独立仓 `agent-gateway`（`src/agent_gateway/`）；本仓只有 Swift 宿主与打包时的 wheel。
 
 > 从 `.claude/CLAUDE.md` 分层迁出（2026-10-18），内容逐字保留。
 > 修改对应模块前先读本文件；CLAUDE.md 只保留必须遵守的不变量。
+
+### 多角色进程与边界
+- 宿主 `GatewayProcessSupervisor` 按 `memory-worker` → `scheduler-worker` → `gateway-edge` 顺序启动，每个角色独立崩溃重启；`PythonDaemon` 支持 HTTP（edge）/ UDS IPC（worker）/ 注入式健康探测
+- `gateway-edge` 只做外部 MCP/REST/Mesh 协议、租户解析与无状态能力（LLM/提示词/read_url/search/quality），记忆/检索/图/锚点/快照/归档/调度经 IPC 转发到 worker；禁止 edge import 领域存储
+- `memory-worker` 持有每租户 `MemoryRuntime`/`MemoryService` 与单 active 锁（`<tenant_root>/run/memory-worker.lock`），socket `<tenant_root>/run/memory-worker.sock`；`scheduler-worker` 持有租约调度与 `schedule_status`
+- 以下 server.py 内容描述记忆与工具协议语义，实现已迁至 edge/worker；旧单进程 `services/mcp/server.py` 已移除
 
 ### server.py（MCP Python 服务）
 - mem0 热层（`Memory.from_config`）使用 Qdrant 本地存储 + fastembed 嵌入
@@ -69,11 +75,11 @@
 
 ## 宿主侧接入补充（2026-11-03 从 AGENTS.md 迁入）
 
-- server.py 保留入口 / 健康 / 中间件 / 工具分发与项目与网页工具；记忆 handler 在 `server_memory.py`（remember/forget）、`server_anchor_tools.py`（`anchor_get`/`anchor_list`）、`server_recall_tools.py`（`recall`/`catch_up`），记忆图工具在 `server_memory_graph.py`，宿主 REST 能力在 `server_rest.py` 与 `server_rest_api.py`（从 server.py 拆出的端点集合），应用装配、后台调度与 uvicorn 生命周期在 `server_app.py`，工具注册在 `server_tools.py` 与 `server_utils.py`（共享 `HANDLERS`/`register`），工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`。`hot_memory` / `qdrant` 运行态一律经 `core/runtime_state.py` 存取，禁止模块级全局
-- 锚点摘要刷新运行时由 `server_app.run_server()` 创建与显式停止，ASGI 请求与后台调度任务经 contextvar 绑定；停止后清空 queued/inflight，写入钩子无运行时 no-op
+- 四个角色入口为 `services/edge/server.py`、`services/memory/worker.py`、`services/scheduler/worker.py`、`services/proxy/token_proxy.py`；旧单进程 `services/mcp/server.py`、`server_app.py`、`server_rest.py`、`server_rest_api.py` 与脚本 `scripts/server.py`、`scripts/minod.py` 已移除。工具处理器仍在 `server_memory.py`、`server_anchor_tools.py`、`server_recall_tools.py`、`server_memory_graph.py`，共享注册在 `server_tools.py`/`server_utils.py`，工具 schema 在 `server_tool_schema.py`，归档在 `services/memory/archive.py`，技能扫描在 `server_skills.py`。`hot_memory`/`qdrant` 运行态一律经 `core/runtime_state.py` 存取
+- 锚点摘要刷新运行时由 `memory-worker` 按租户创建与显式停止，ASGI 请求与后台调度任务经 contextvar 绑定；停止后清空 queued/inflight，写入钩子无运行时 no-op
 - `token_proxy.handle_proxy` 只做编排：`_prepare_request` → `_apply_rewrites` → `_forward`，共享字段放在 `_ProxyState`
-- 常驻进程（server.py / token_proxy.py）生命周期统一由 `PythonDaemon` 守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager` / `TokenProxyManager` 负责业务决策（State 语义、EventBus 广播、复用探测、通知）
-- server.py 配置统一经 gateway `core.config`（显式 env → `agent-gateway.yaml` → 默认值）读取；宿主只注入运行环境 `MCP_PORT`、`MEMORY_SERVER_URL` 等（见 `contracts/env.json` 与 `runtime.json`），不再注入 `QDRANT_PATH`、`MCP_SYNONYMS`、`MCP_TOOL_DEFAULTS` 等配置面 env；`contracts/memory.json` 定义快照、embedder 目录与 `/api/memory/schedules` 字段
+- 常驻进程生命周期由 `PythonDaemon`/`GatewayProcessSupervisor` 守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager`/`TokenProxyManager` 负责业务决策（State 语义、EventBus 广播、复用探测、通知）
+- 配置统一经 gateway `core.config`（显式 env → `agent-gateway.yaml` → 默认值）读取；宿主注入角色与租户运行环境（见 `contracts/env.json` 与 `runtime.json`），不再注入 `QDRANT_PATH`、`MCP_SYNONYMS`、`MCP_TOOL_DEFAULTS` 等配置面 env；`contracts/memory.json` 定义快照、embedder 目录、共享 Qdrant 命名空间与 `/api/memory/schedules` 字段
 - 端口仅通过 `MCP_PORT` 环境变量传递（config mcp.port → env）
 - `MEMORY_SERVER_URL` 从配置 mcp.port 动态计算，确保总结流水线连对端口
 

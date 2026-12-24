@@ -14,11 +14,16 @@ final class GatewayEnvironmentTests: XCTestCase {
             GatewayRuntimeContract.gatewayHomeEnv,
             GatewayRuntimeContract.gatewayCacheEnv,
             GatewayRuntimeContract.gatewayConfigEnv,
+            GatewayRuntimeContract.tenantIDEnv,
+            GatewayRuntimeContract.tenantRootEnv,
+            GatewayRuntimeContract.userIDEnv,
         ]
         for key in shared {
             XCTAssertNotNil(base[key], "base missing \(key)")
             XCTAssertEqual(task[key], base[key], "drift for \(key)")
         }
+        XCTAssertEqual(task[GatewayRuntimeContract.tenantIDEnv], GatewayRuntimeContract.defaultTenantID)
+        XCTAssertEqual(task[GatewayRuntimeContract.tenantRootEnv], AppPaths.configDir.path)
         XCTAssertEqual(task[EnvKeys.gatewayRenderProvider], base[EnvKeys.gatewayRenderProvider])
         XCTAssertEqual(task["PYTHONDONTWRITEBYTECODE"], "1")
     }
@@ -29,8 +34,11 @@ final class GatewayEnvironmentTests: XCTestCase {
         XCTAssertEqual(env[GatewayRuntimeContract.gatewayCacheEnv], AppPaths.cacheDir.path)
         XCTAssertEqual(env[GatewayRuntimeContract.gatewayConfigEnv], GatewayConfigWriter.fileURL.path)
         XCTAssertEqual(GatewayRuntimeContract.healthPath, "/health")
-        XCTAssertEqual(PortProbe.Base.mcp, GatewayRuntimeContract.mcpBasePort)
+        XCTAssertEqual(PortProbe.Base.gatewayEdge, GatewayRuntimeContract.gatewayEdgeBasePort)
         XCTAssertEqual(PortProbe.Base.tokenProxy, GatewayRuntimeContract.proxyBasePort)
+        XCTAssertEqual(GatewayEntry.gatewayEdge, "agent_gateway.services.edge.server")
+        XCTAssertEqual(GatewayEntry.memoryWorker, "agent_gateway.services.memory.worker")
+        XCTAssertEqual(GatewayEntry.schedulerWorker, "agent_gateway.services.scheduler.worker")
     }
 
     func testContractVersionMatchesSupportedProtocol() {

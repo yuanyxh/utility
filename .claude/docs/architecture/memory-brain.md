@@ -9,7 +9,7 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v10 schema，`PRAGMA user_version=10`）。
+- 图存储：`memory_graph.sqlite`（v11 schema，`PRAGMA user_version=11`，含 `idx_nodes_episode` 表达式索引）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
   `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`。
@@ -106,14 +106,16 @@
 - v9→v10 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v10-<stamp>.sqlite`（同日一次），
   建 `anchor_summaries(anchor_id, lang, content, facts_snapshot, facts_hash, model, prompt_sha256,
   fact_count, status, last_error, attempts, next_retry_at, updated_at)`，主键 `(anchor_id, lang)`。
+- v10→v11 迁移：升级前 `VACUUM INTO` 备份为 `<stem>.pre-v11-<stamp>.sqlite`（同日一次），
+  建表达式索引 `idx_nodes_episode ON memory_nodes(json_extract(metadata, '$.episode_id')) WHERE json_valid(metadata)`，
+  episode 投影边查询命中索引，避免全表 JSON 扫描。
 - 锚点画像摘要：`services/memory/anchor_summary_store.py`（快照/delta/缓存读写/解析/统计）、`anchor_summary_generate.py`（分块与增量生成）、`anchor_summary_refresh.py`（显式 `AnchorSummaryRefreshRuntime`、contextvar 绑定、daemon 队列与状态）读取 `anchor_worthy=1` 且有证据事实，按
   `facts_snapshot` 计算 delta 增量重算（新增/变化事实送双语 `anchor_summary` 提示词，独立分组
   `memory_anchor`；失效要点本地清理，无旧摘要/旧快照/解析失败才全量），要点必须引用输入 `edge_id`，
   增量要点至少引用一个 delta id，解析/校验失败整次不写库并保留旧摘要；`facts_hash`/模型/提示词哈希
   任一不匹配即 stale；刷新为触发式：事实写入/重判/晋升/实体合并钩子经 contextvar 获取当前运行时通知
   （`trigger=write`，无运行时 no-op），`anchor_get`/`anchor_list` 对缺失或 stale 入队兜底（`trigger=access`，
-  退避期或 LLM 未配置不入队并计入 `queue.skipped`）；`server_app.run_server` 创建、绑定 ASGI 请求/后台任务
-  并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
+  退避期或 LLM 未配置不入队并计入 `queue.skipped`）；`memory-worker` 按租户创建并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
   不阻塞、失败写 `attempts`/`next_retry_at` 指数退避 3600→86400s，`stop()` 取消 worker 并忽略迟到结果；
   `anchor_get(refresh=true)` 仅异步入队不等待 LLM。**摘要不注入 recall**。
 - 跨锚点只读关联展开：`anchor_get` 附带 `related_profiles`，沿 `memory_edges(type='fact')` 做最多 3 跳
@@ -199,7 +201,7 @@
 | `backfill_cold_fact.py` | 冷层节点 `metadata.fact` 从冷层 Qdrant `payload.content` 回填（默认 dry-run，`--apply` 前备份 `<db>.bak-<时间戳>`，按 `point_id`/`legacy_ids` 匹配，幂等） |
 | `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 
-运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。
+运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`QDRANT_URL`、`QDRANT_API_KEY`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；共享 Qdrant 模式下冷/热 collection 带 `t_<slug>_<sha256(tenant_id NUL root)[:8]>` 命名空间，取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。
 
 ## 生产基线（2026-11-12）
 

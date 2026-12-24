@@ -149,6 +149,7 @@
   "menu.mcp_knowledge_base": "知识库: {path}",
   "menu.mcp_model_cache": "模型缓存: {path}",
   "menu.mcp_state_running": "● 运行中",
+  "menu.mcp_state_degraded": "◑ 降级",
   "menu.mcp_state_initializing": "◐ 初始化…",
   "menu.mcp_state_restarting": "◐ 重启中…",
   "menu.mcp_state_stopped": "○ 已停止",
