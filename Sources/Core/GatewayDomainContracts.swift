@@ -8,6 +8,17 @@ public enum GatewayPromptContract {
     public static let overrideDirName = "prompts"
     public static let systemPromptsDelimiter = "---system_prompts"
     public static let contentDelimiter = "---content"
+    public static let systemPromptFoldFormat = "---system_prompts\n{system}\n---system_prompts\n\n---content\n{content}\n---content"
+    public static let llmMaxRetryAttempts = 2
+    public static let llmRetryBaseDelay: Double = 0.5
+    public static let llmRetryableKinds: [String] = ["connection", "http_rate_limit", "http_server", "protocol", "timeout_connect", "timeout_pool", "timeout_read", "timeout_write"]
+    public static let llmFailureKinds: [String] = ["unconfigured", "timeout_read", "timeout_connect", "timeout_write", "timeout_pool", "connection", "protocol", "http_auth", "http_quota", "http_rate_limit", "http_client", "http_server", "invalid_response", "no_choices", "no_content", "empty", "truncated", "unknown"]
+    public static let llmHttpAuthStatuses: [Int] = [401, 403]
+    public static let llmHttpQuotaStatuses: [Int] = [402]
+    public static let llmHttpRateLimitStatuses: [Int] = [429]
+    public static let llmHttpServerMinStatus = 500
+    public static let llmHttpServerMaxStatus = 599
+    public static let llmHttpDefaultFailureKind = "http_client"
     public static let reloadEndpoint = "/api/prompts/reload"
     public static let reloadMethod = "POST"
     public static let promptGroups: [String] = ["translation", "rss", "memory_summary", "memory_brain", "memory_anchor", "quality"]

@@ -153,8 +153,10 @@ public final class PromptManager {
         guard let system else { return content }
         let systemText = system.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !systemText.isEmpty else { return content }
-        return "\(systemPromptsDelimiter)\n\(systemText)\n\(systemPromptsDelimiter)\n\n"
-            + "\(contentDelimiter)\n\(content)\n\(contentDelimiter)"
+        return applyVariables(
+            GatewayPromptContract.systemPromptFoldFormat,
+            variables: ["system": systemText, "content": content]
+        )
     }
 
     // MARK: - Template

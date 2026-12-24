@@ -21,5 +21,6 @@
 ## 程序化检查
 
 - 运行 `python3 scripts/check-overfitting.py`（默认扫描本仓；加 `--repo <绝对路径>` 可扫描其他仓）。
-- 私有词表由本机 `~/.config/utility/overfitting-denylist.txt` 提供，不进入仓库（本行只是路径说明）。
+- 脚本按仓库特征自动选择扫描 profile（utility / gateway）；gateway 仓模型名白名单来自该仓 `scripts/overfitting-whitelist.json`。
+- 私有词表由本机 `~/.config/utility/overfitting-denylist.txt` 提供（可用 `UTILITY_OVERFITTING_DENYLIST` 覆盖），不进入仓库（本行只是路径说明）。
 - 确属合理契约的例外在该行写 `overfit-allow: <理由>`，评审可见；仅同行生效；P0 级（个人路径、私有词、提示词模型名）禁止压制；禁止批量压制。

@@ -38,6 +38,10 @@ def array(values: list[str]) -> str:
     return "[" + ", ".join(swift(value) for value in values) + "]"
 
 
+def int_array(values: list[int]) -> str:
+    return "[" + ", ".join(str(int(value)) for value in values) + "]"
+
+
 def render(contracts: Path) -> str:
     prompts = load(contracts, "prompts")
     proxy = load(contracts, "proxy")
@@ -78,7 +82,49 @@ def render(contracts: Path) -> str:
     if not summarize_module:
         raise ValueError("summarize.json entry.module missing")
     loader = prompts.get("loader", {})
-    folding = prompts.get("llm", {}).get("system_prompt_folding", {})
+    llm = prompts.get("llm", {})
+    if not isinstance(llm, dict):
+        raise ValueError("prompts.json llm missing")
+    folding = llm.get("system_prompt_folding", {})
+    fold_format = folding.get("format")
+    retry = llm.get("retry", {})
+    retry_max = retry.get("max_attempts")
+    retry_delay = retry.get("base_delay_seconds")
+    retryable_kinds = retry.get("retryable_kinds")
+    failure_kinds = llm.get("failure_kinds")
+    status = llm.get("status_classification", {})
+    if not isinstance(status, dict):
+        raise ValueError("prompts.json status_classification missing")
+    auth_statuses = status.get("auth")
+    quota_statuses = status.get("quota")
+    rate_statuses = status.get("rate_limit")
+    server_status = status.get("server")
+    default_status_kind = status.get("default")
+    status_lists = (auth_statuses, quota_statuses, rate_statuses)
+    if (
+        not isinstance(fold_format, str)
+        or not fold_format
+        or not isinstance(retry_max, int)
+        or isinstance(retry_max, bool)
+        or not isinstance(retry_delay, (int, float))
+        or isinstance(retry_delay, bool)
+        or not isinstance(retryable_kinds, list)
+        or not retryable_kinds
+        or not isinstance(failure_kinds, list)
+        or not failure_kinds
+        or not all(isinstance(items, list) and items for items in status_lists)
+        or not all(
+            isinstance(item, int) and not isinstance(item, bool)
+            for items in status_lists
+            for item in items
+        )
+        or not isinstance(server_status, dict)
+        or not isinstance(server_status.get("min"), int)
+        or not isinstance(server_status.get("max"), int)
+        or not isinstance(default_status_kind, str)
+        or not default_status_kind
+    ):
+        raise ValueError("prompts.json llm contract fields missing")
     reload_info = loader.get("cache", {}).get("reload_endpoint", {})
     override_source = loader.get("override_dir")
     if not isinstance(override_source, str) or not override_source:
@@ -162,6 +208,22 @@ def render(contracts: Path) -> str:
         f"    public static let overrideDirName = {swift(override_dir or 'prompts')}",
         f"    public static let systemPromptsDelimiter = {swift(system_delim)}",
         f"    public static let contentDelimiter = {swift(content_delim)}",
+        f"    public static let systemPromptFoldFormat = {swift(fold_format)}",
+        f"    public static let llmMaxRetryAttempts = {int(retry_max)}",
+        f"    public static let llmRetryBaseDelay: Double = {float(retry_delay)}",
+        "    public static let llmRetryableKinds: [String] = "
+        + array([str(item) for item in retryable_kinds]),
+        "    public static let llmFailureKinds: [String] = "
+        + array([str(item) for item in failure_kinds]),
+        "    public static let llmHttpAuthStatuses: [Int] = "
+        + int_array(auth_statuses),
+        "    public static let llmHttpQuotaStatuses: [Int] = "
+        + int_array(quota_statuses),
+        "    public static let llmHttpRateLimitStatuses: [Int] = "
+        + int_array(rate_statuses),
+        f"    public static let llmHttpServerMinStatus = {int(server_status['min'])}",
+        f"    public static let llmHttpServerMaxStatus = {int(server_status['max'])}",
+        f"    public static let llmHttpDefaultFailureKind = {swift(default_status_kind)}",
         f"    public static let reloadEndpoint = {swift(reload_path)}",
         f"    public static let reloadMethod = {swift(reload_method)}",
         "    public static let promptGroups: [String] = "

@@ -260,6 +260,158 @@ final class MemorySnapshotTests: XCTestCase {
         XCTAssertEqual(EmbedderSpecs.tag(for: ""), GatewayMemoryContract.defaultEmbedderTag)
     }
 
+    func testManifestStructureRejectsMissingContractFields() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        let original = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+
+        func assertInvalid(_ mutate: (inout ConfigValue) -> Void) throws {
+            var root = original
+            mutate(&root)
+            try writeJSON(root, to: manifestURL)
+            XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+                guard case ArchiveError.snapshotInvalid = $0 else {
+                    return XCTFail("unexpected \($0)")
+                }
+            }
+        }
+
+        try assertInvalid { root in
+            root["cursor"] = .string("not-object")
+        }
+        try assertInvalid { root in
+            root["collection_names"] = .array([.string("cold:other")])
+        }
+        try assertInvalid { root in
+            var collections = root["collections"]?.arrayValue ?? []
+            var collection = collections[0]
+            collection["status"] = .null
+            collections[0] = collection
+            root["collections"] = .array(collections)
+        }
+        try assertInvalid { root in
+            var collections = root["collections"]?.arrayValue ?? []
+            var collection = collections[0]
+            var shards = collection["shards"]?.arrayValue ?? []
+            var shard = shards[0]
+            shard["sha256"] = .null
+            shards[0] = shard
+            collection["shards"] = .array(shards)
+            collections[0] = collection
+            root["collections"] = .array(collections)
+        }
+        try assertInvalid { root in
+            var collections = root["collections"]?.arrayValue ?? []
+            var collection = collections[0]
+            collection["store"] = .string("warm")
+            collections[0] = collection
+            root["collections"] = .array(collections)
+        }
+        try assertInvalid { root in
+            var collections = root["collections"]?.arrayValue ?? []
+            var collection = collections[0]
+            collection["vector_config"] = .object(["kind": .string("hybrid")])
+            collections[0] = collection
+            root["collections"] = .array(collections)
+        }
+        try assertInvalid { root in
+            var shards = root["shards"]?.arrayValue ?? []
+            var shard = shards[0]
+            shard["store"] = nil
+            shards[0] = shard
+            root["shards"] = .array(shards)
+        }
+    }
+
+    func testManifestTotalsMismatchAreRejected() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        let original = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        var root = original
+        root["expected_point_count"] = .int(2)
+        try writeJSON(root, to: manifestURL)
+        XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+            guard case ArchiveError.snapshotPointMismatch = $0 else {
+                return XCTFail("unexpected \($0)")
+            }
+        }
+    }
+
+    func testCollectionStatusMustBeComplete() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        var root = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        var collections = root["collections"]?.arrayValue ?? []
+        var collection = collections[0]
+        collection["status"] = .string("incomplete")
+        collections[0] = collection
+        root["collections"] = .array(collections)
+        try writeJSON(root, to: manifestURL)
+        XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+            guard case ArchiveError.snapshotIncomplete = $0 else {
+                return XCTFail("unexpected \($0)")
+            }
+        }
+    }
+
+    func testFlatShardListMustMatchCollections() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        var root = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        var shards = root["shards"]?.arrayValue ?? []
+        var shard = shards[0]
+        shard["point_count"] = .int(2)
+        shards[0] = shard
+        root["shards"] = .array(shards)
+        try writeJSON(root, to: manifestURL)
+        XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+            guard case ArchiveError.snapshotPointMismatch = $0 else {
+                return XCTFail("unexpected \($0)")
+            }
+        }
+    }
+
+    func testMaxPointsQuotaIsRejected() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        var root = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        root["max_points"] = .int(0)
+        try writeJSON(root, to: manifestURL)
+        XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+            guard case ArchiveError.snapshotFailed(let code, _) = $0 else {
+                return XCTFail("unexpected \($0)")
+            }
+            XCTAssertEqual(code, ProtocolConventions.ErrorCode.Memory.snapshotQuotaExceeded)
+        }
+    }
+
+    func testDuplicateShardFileIsRejected() throws {
+        let snapshot = try makeSnapshot()
+        let manifestURL = snapshot.appendingPathComponent("manifest.json")
+        var root = try ConfigValue.loadJSON(Data(contentsOf: manifestURL))
+        var collections = root["collections"]?.arrayValue ?? []
+        var duplicate = collections[0]
+        duplicate["name"] = .string("mirror")
+        collections.append(duplicate)
+        root["collections"] = .array(collections)
+        root["collection_names"] = .array([.string("cold:knowledge_base"), .string("cold:mirror")])
+        root["point_count"] = .int(2)
+        root["payload_count"] = .int(2)
+        root["expected_point_count"] = .int(2)
+        root["shard_count"] = .int(2)
+        var shards = root["shards"]?.arrayValue ?? []
+        var mirrorShard = shards[0]
+        mirrorShard["collection"] = .string("mirror")
+        shards.append(mirrorShard)
+        root["shards"] = .array(shards)
+        try writeJSON(root, to: manifestURL)
+        XCTAssertThrowsError(try MemorySnapshotValidator.validate(directory: snapshot, configuredModel: "")) {
+            guard case ArchiveError.snapshotInvalid = $0 else {
+                return XCTFail("unexpected \($0)")
+            }
+        }
+    }
+
     private func makeSnapshot() throws -> URL {
         let snapshot = root.appendingPathComponent("snapshot-\(UUID().uuidString)", isDirectory: true)
         try makeSnapshotFiles(at: snapshot)

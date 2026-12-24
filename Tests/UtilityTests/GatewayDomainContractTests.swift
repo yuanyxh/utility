@@ -32,11 +32,40 @@ final class GatewayDomainContractTests: XCTestCase {
         XCTAssertEqual(PromptManager.systemPromptsDelimiter, GatewayPromptContract.systemPromptsDelimiter)
         XCTAssertEqual(PromptManager.contentDelimiter, GatewayPromptContract.contentDelimiter)
         let composed = PromptManager.composeUserPrompt(system: "sys", content: "body")
-        XCTAssertTrue(composed.contains(GatewayPromptContract.systemPromptsDelimiter))
-        XCTAssertTrue(composed.contains(GatewayPromptContract.contentDelimiter))
+        XCTAssertEqual(
+            composed,
+            "---system_prompts\nsys\n---system_prompts\n\n---content\nbody\n---content"
+        )
+        let tricky = PromptManager.composeUserPrompt(system: "{content}", content: "body")
+        XCTAssertEqual(
+            tricky,
+            "---system_prompts\n{content}\n---system_prompts\n\n---content\nbody\n---content"
+        )
         let taskEnv = PythonScriptRunner.taskEnvironmentOverrides(memoryServerURL: "http://127.0.0.1:9001")
         XCTAssertEqual(taskEnv[GatewaySummarizeContract.memoryServerURLEnv], "http://127.0.0.1:9001")
         XCTAssertEqual(GatewaySummarizeContract.module, GatewayEntry.summarize)
+    }
+
+    func testLLMConstantsComeFromGeneratedContract() {
+        XCTAssertEqual(LLMRetryPolicy.maxAttemptsCap, 2)
+        XCTAssertEqual(LLMRetryPolicy().baseDelay, 0.5)
+        XCTAssertTrue(LLMFailureKind.timeoutRead.isRetryable)
+        XCTAssertTrue(LLMFailureKind.timeoutConnect.isRetryable)
+        XCTAssertTrue(LLMFailureKind.timeoutWrite.isRetryable)
+        XCTAssertTrue(LLMFailureKind.timeoutPool.isRetryable)
+        XCTAssertTrue(LLMFailureKind.connection.isRetryable)
+        XCTAssertTrue(LLMFailureKind.protocolViolation.isRetryable)
+        XCTAssertTrue(LLMFailureKind.httpRateLimit.isRetryable)
+        XCTAssertTrue(LLMFailureKind.httpServer.isRetryable)
+        XCTAssertFalse(LLMFailureKind.httpAuth.isRetryable)
+        XCTAssertFalse(LLMFailureKind.httpClient.isRetryable)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 401), .httpAuth)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 403), .httpAuth)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 402), .httpQuota)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 429), .httpRateLimit)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 500), .httpServer)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 599), .httpServer)
+        XCTAssertEqual(LLMFailureKind.from(httpStatus: 400), .httpClient)
     }
 
     func testQualityRequestFieldsAndFilterTypeNormalization() throws {

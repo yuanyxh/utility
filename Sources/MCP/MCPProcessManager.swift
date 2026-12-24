@@ -190,16 +190,13 @@ final class MCPProcessManager {
     private func ensureDaemon() -> PythonDaemon {
         if let daemon { return daemon }
 
-        let config = PythonDaemon.Config(
-            arguments: {
-                PythonScriptRunner.bootstrapArguments(for: GatewayEntry.server)
-            },
+        let config = PythonDaemon.Config.make(
+            entry: GatewayEntry.server,
             port: { [weak self] in
                 // The fallback value shares its source with PortProbe.Base.mcp,
                 // so the two literals cannot drift apart
                 self?.currentPort ?? PortProbe.Base.mcp
             },
-            healthPath: GatewayRuntimeContract.healthPath,
             // Reject another service reusing the same port
             service: GatewayRuntimeContract.mcpExpectedService,
             readySignals: GatewayRuntimeContract.mcpReadySignals,
@@ -208,15 +205,17 @@ final class MCPProcessManager {
             environment: { [weak self] in
                 self?.serverEnvironment ?? [:]
             },
-            logTag: "MCP",
+            logTag: "MCP"
         )
-        let daemon = PythonDaemon(config: config)
-        daemon.onStateChange = { [weak self] daemonState in
-            self?.applyDaemonState(daemonState)
-        }
-        daemon.onMaxRestarts = { [weak self] _ in
-            self?.notifyCrash()
-        }
+        let daemon = PythonDaemon.assemble(
+            config: config,
+            onStateChange: { [weak self] daemonState in
+                self?.applyDaemonState(daemonState)
+            },
+            onMaxRestarts: { [weak self] _ in
+                self?.notifyCrash()
+            }
+        )
         self.daemon = daemon
         return daemon
     }

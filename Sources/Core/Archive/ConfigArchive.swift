@@ -217,8 +217,15 @@ enum ConfigArchive {
             else {
                 throw ArchiveError.snapshotMissing(relative)
             }
+            let stagedGatewayConfig = staging.appendingPathComponent(GatewayConfigWriter.archivePath)
+            let hasStagedGatewayConfig = FileManager.default.fileExists(
+                atPath: stagedGatewayConfig.path
+            )
             _ = try MemorySnapshotValidator.validate(
-                directory: snapshot, config: stagedConfig(staging: staging, configDir: configDir)
+                directory: snapshot,
+                config: stagedConfig(staging: staging, configDir: configDir),
+                configDir: hasStagedGatewayConfig ? staging : configDir,
+                gatewayConfigFile: hasStagedGatewayConfig ? stagedGatewayConfig : nil
             )
         }
         for file in manifest.files {

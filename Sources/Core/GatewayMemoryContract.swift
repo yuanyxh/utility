@@ -14,6 +14,12 @@ public enum GatewayMemoryContract {
     public static let snapshotRestoreRestored = "restored"
     public static let snapshotFinalDir = "snapshots/memory"
     public static let snapshotRequiredManifestFields: [String] = ["package", "contract_version", "schema", "schema_version", "created_at", "updated_at", "status", "embedder", "batch_size", "max_points", "time_budget_seconds", "collections", "collection_names", "point_count", "payload_count", "expected_point_count", "shard_count", "shards", "cursor"]
+    public static let snapshotEmbedderIdentityFields: [String] = ["model", "tag", "dims", "identity"]
+    public static let snapshotStores: [String] = ["cold", "hot"]
+    public static let snapshotCollectionRequiredFields: [String] = ["store", "name", "point_count", "payload_count", "expected_point_count", "vector_config", "shards", "status"]
+    public static let snapshotShardRequiredFields: [String] = ["file", "point_count", "payload_count", "sha256"]
+    public static let snapshotTopShardRequiredFields: [String] = ["store", "collection", "file", "point_count", "payload_count", "sha256"]
+    public static let snapshotVectorConfigKinds: [String] = ["dense", "named", "none"]
     public static let legacyEmbedderTag = "minilm384"
     public static let hotCollectionBase = "mem0"
     public static let hotArchiveSuffix = "_archive"

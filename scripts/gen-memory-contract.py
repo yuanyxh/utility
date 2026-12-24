@@ -37,6 +37,26 @@ def render(contract: dict) -> str:
     required_fields = snapshot.get("manifest_required_fields", [])
     if not isinstance(required_fields, list) or not required_fields:
         raise ValueError("memory.json snapshot manifest_required_fields missing")
+    embedder_fields = snapshot.get("embedder_identity_fields", [])
+    store_ids = snapshot.get("store_ids", [])
+    collection_fields = snapshot.get("collection_required_fields", [])
+    shard_fields = snapshot.get("shard_required_fields", [])
+    top_shard_fields = snapshot.get("top_shard_required_fields", [])
+    vector_kinds = snapshot.get("vector_config_kinds", [])
+    for name, values in (
+        ("embedder_identity_fields", embedder_fields),
+        ("store_ids", store_ids),
+        ("collection_required_fields", collection_fields),
+        ("shard_required_fields", shard_fields),
+        ("top_shard_required_fields", top_shard_fields),
+        ("vector_config_kinds", vector_kinds),
+    ):
+        if (
+            not isinstance(values, list)
+            or not values
+            or not all(isinstance(item, str) and item for item in values)
+        ):
+            raise ValueError(f"memory.json snapshot {name} missing")
     for key in ("model", "tag", "dims", "identity", "query_prefix", "doc_prefix", "max_tokens"):
         if key not in default:
             raise ValueError(f"memory.json embedder.default.{key} missing")
@@ -99,6 +119,12 @@ def render(contract: dict) -> str:
         f"    public static let snapshotRestoreRestored = {json.dumps(restored_status)}",
         f"    public static let snapshotFinalDir = {json.dumps(snapshot['archive_relative_dir'])}",
         f"    public static let snapshotRequiredManifestFields: [String] = {json.dumps(required_fields)}",
+        f"    public static let snapshotEmbedderIdentityFields: [String] = {json.dumps(embedder_fields)}",
+        f"    public static let snapshotStores: [String] = {json.dumps(store_ids)}",
+        f"    public static let snapshotCollectionRequiredFields: [String] = {json.dumps(collection_fields)}",
+        f"    public static let snapshotShardRequiredFields: [String] = {json.dumps(shard_fields)}",
+        f"    public static let snapshotTopShardRequiredFields: [String] = {json.dumps(top_shard_fields)}",
+        f"    public static let snapshotVectorConfigKinds: [String] = {json.dumps(vector_kinds)}",
         f"    public static let legacyEmbedderTag = {json.dumps(legacy_tag)}",
         f"    public static let hotCollectionBase = {json.dumps(hot_base)}",
         f"    public static let hotArchiveSuffix = {json.dumps(hot.get('archive_collection_suffix', '_archive'))}",

@@ -49,6 +49,8 @@ bash scripts/e2e-settings.sh                    # 临时 HOME 跑真实二进制
 - `e2e-isolated.sh`：`HOME`/`CFFIXED_USER_HOME` 指向临时目录，软链 gateway `.venv`，真实跑 `utility -a`；断言首建、watcher 增量、`project_lookup`/`project_impact`。`KEEP_TEMP=1` 保留现场，`GATEWAY_REPO`/`PYTHON` 可覆盖路径，失败自动保留并打印日志尾部
 - `e2e-settings.sh`：临时 `HOME` + `CFFIXED_USER_HOME` 跑真实二进制的 `settings-check --coverage --roundtrip --render`，断言默认配置键全覆盖、保存/备份/重载往返、嵌套未知键保留与可编辑映射删除生效、`agent-gateway.yaml` 同步、非法值拒绝写入、14 个分类离屏渲染 PNG 非空，并用 SHA-256 比对生产配置未变（`RENDER=0` 可跳过渲染）
 - `check-dynamic-access.py`：扫描 `Sources/` 与 `Tests/` 的 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`，读取 `dynamic-access-allowlist.txt`；白名单外新增命中失败，已接入 `run-tests.sh`
+- `check-deps.py`：离线校验 `Package.swift` 与 `Package.resolved` 版本范围；`--outdated` 经 `git ls-remote` 对比 semver；`--audit` 查询 OSV `SwiftURL`；网络未知退出码 2，`.agent/profile.yaml` 的 `verify.outdated`/`verify.audit` 使用它
+- `check-overfitting.py`：按仓库特征自动选择扫描 profile（utility / gateway），私有词表来自本机配置目录，gateway 模型名白名单来自该仓 `scripts/overfitting-whitelist.json`；`--repo` 可扫描其他仓
 - 校验器实现放子包或 `contract_checks.py`；新增校验脚本同样建包，根部入口只做 import + `main()`
 - 子包内路径常量：`SCRIPTS_DIR = dirname(dirname(__file__))`、`ROOT = dirname(SCRIPTS_DIR)`
 - 引用 Python 源码的校验（`router_contract`、`config_parity`、web-search、向量缓存不变式）已随源码迁往 `agent-gateway` 仓的 `scripts/`

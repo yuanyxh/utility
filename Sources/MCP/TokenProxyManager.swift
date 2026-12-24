@@ -80,23 +80,7 @@ final class TokenProxyManager {
 
     func start() {
         guard state == .stopped || state == .crashed else { return }
-        guard proxyConfig?.enabled == true else {
-            debugLog("[TokenProxy] Disabled by config")
-            return
-        }
-        if let error = Self.classifierConfigError(proxyConfig) {
-            debugLog("[TokenProxy] Refusing to start: \(error)")
-            return
-        }
-        guard !upstreamURL.isEmpty else {
-            debugLog("[TokenProxy] No upstream URL configured")
-            return
-        }
-        guard let daemon = ensureDaemon() else {
-            debugLog("[TokenProxy] token_proxy.py not found")
-            state = .crashed
-            return
-        }
+        guard let daemon = readyDaemon(phase: "start") else { return }
         daemon.start(reuseIfHealthy: false)
     }
 
@@ -110,17 +94,39 @@ final class TokenProxyManager {
     }
 
     func forceRestart() {
-        guard proxyConfig?.enabled == true else { return }
-        if let error = Self.classifierConfigError(proxyConfig) {
-            debugLog("[TokenProxy] Refusing to restart: \(error)")
-            return
-        }
-        guard !upstreamURL.isEmpty else { return }
-        guard let daemon = ensureDaemon() else {
-            state = .crashed
-            return
-        }
+        guard
+            let daemon = readyDaemon(
+                phase: "restart", logDisabled: false, logMissingUpstream: false
+            )
+        else { return }
         daemon.forceRestart()
+    }
+
+    private func readyDaemon(
+        phase: String,
+        logDisabled: Bool = true,
+        logMissingUpstream: Bool = true
+    ) -> PythonDaemon? {
+        guard proxyConfig?.enabled == true else {
+            if logDisabled { debugLog("[TokenProxy] Disabled by config") }
+            return nil
+        }
+        if let error = Self.classifierConfigError(proxyConfig) {
+            debugLog("[TokenProxy] Refusing to \(phase): \(error)")
+            return nil
+        }
+        guard !upstreamURL.isEmpty else {
+            if logMissingUpstream {
+                debugLog("[TokenProxy] No upstream URL configured")
+            }
+            return nil
+        }
+        guard let daemon = ensureDaemon() else {
+            debugLog("[TokenProxy] token_proxy.py not found")
+            state = .crashed
+            return nil
+        }
+        return daemon
     }
 
     // MARK: - Query API (called by the menu bar)
@@ -151,36 +157,31 @@ final class TokenProxyManager {
 
     private func ensureDaemon() -> PythonDaemon? {
         if let daemon { return daemon }
-        var config = PythonDaemon.Config(
-            // The entry is fixed; the port may change on config reload, so it stays a closure
-            arguments: {
-                PythonScriptRunner.bootstrapArguments(for: GatewayEntry.tokenProxy)
-            },
+        let proxy = proxyConfig
+        let config = PythonDaemon.Config.make(
+            entry: GatewayEntry.tokenProxy,
             port: { [weak self] in
                 // The fallback value shares the same source as PortProbe.Base.tokenProxy, avoiding two literals drifting apart
                 self?.currentPort ?? PortProbe.Base.tokenProxy
             },
-            healthPath: GatewayRuntimeContract.healthPath,
             service: nil,  // token_proxy does not validate the service field
             readySignals: [],  // silent launch, health-check directly
+            maxRestarts: proxy?.maxRestarts ?? 3,
+            restartDelaySec: Double(proxy?.restartDelayMs ?? 2000) / 1000.0,
             environment: { [weak self] in
                 self?.proxyEnvironment ?? [:]
             },
-            logTag: "TokenProxy",
+            logTag: "TokenProxy"
         )
-        // Crash restart parameters are synonymous with the mcp section and read from config -- previously hardcoded
-        // as 3 / 2.0, inconsistent with MCPProcessManager reading config, and changing one while forgetting the other would diverge
-        if let proxy = proxyConfig {
-            config.maxRestarts = proxy.maxRestarts
-            config.restartDelaySec = Double(proxy.restartDelayMs) / 1000.0
-        }
-        let daemon = PythonDaemon(config: config)
-        daemon.onStateChange = { [weak self] daemonState in
-            self?.applyDaemonState(daemonState)
-        }
-        daemon.onMaxRestarts = { _ in
-            debugLog("[TokenProxy] Crashed (reached max restarts)")
-        }
+        let daemon = PythonDaemon.assemble(
+            config: config,
+            onStateChange: { [weak self] daemonState in
+                self?.applyDaemonState(daemonState)
+            },
+            onMaxRestarts: { _ in
+                debugLog("[TokenProxy] Crashed (reached max restarts)")
+            }
+        )
         self.daemon = daemon
         return daemon
     }

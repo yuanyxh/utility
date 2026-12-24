@@ -41,6 +41,29 @@ final class PythonDaemon: @unchecked Sendable {
         /// Build environment variables from config live (no caching)
         var environment: () -> [String: String]
         var logTag = "PythonDaemon"
+
+        static func make(
+            entry: String,
+            port: @escaping () -> Int,
+            service: String?,
+            readySignals: [String] = [],
+            maxRestarts: Int = 3,
+            restartDelaySec: TimeInterval = 2.0,
+            environment: @escaping () -> [String: String],
+            logTag: String
+        ) -> Config {
+            Config(
+                arguments: { PythonScriptRunner.bootstrapArguments(for: entry) },
+                port: port,
+                healthPath: GatewayRuntimeContract.healthPath,
+                service: service,
+                readySignals: readySignals,
+                maxRestarts: maxRestarts,
+                restartDelaySec: restartDelaySec,
+                environment: environment,
+                logTag: logTag
+            )
+        }
     }
 
     /// Generic daemon state. The composing party maps it to its own State enum in onStateChange and broadcasts.
@@ -78,6 +101,17 @@ final class PythonDaemon: @unchecked Sendable {
 
     init(config: Config) {
         self.config = config
+    }
+
+    static func assemble(
+        config: Config,
+        onStateChange: @escaping (State) -> Void,
+        onMaxRestarts: @escaping (Int) -> Void
+    ) -> PythonDaemon {
+        let daemon = PythonDaemon(config: config)
+        daemon.onStateChange = onStateChange
+        daemon.onMaxRestarts = onMaxRestarts
+        return daemon
     }
 
     var isRunning: Bool {

@@ -25,42 +25,42 @@ public enum LLMFailureKind: String, Codable, Sendable {
     case encodeFailed = "encode_failed"
     case unknown
 
+    private static let retryableKinds = Set(GatewayPromptContract.llmRetryableKinds)
+
     public var isRetryable: Bool {
-        switch self {
-        case .timeoutRead, .timeoutConnect, .timeoutWrite, .timeoutPool,
-            .connection, .protocolViolation, .httpRateLimit, .httpServer:
-            return true
-        default:
-            return false
-        }
+        Self.retryableKinds.contains(rawValue)
     }
 
     public static func from(httpStatus status: Int) -> LLMFailureKind {
-        switch status {
-        case 401, 403:
+        if GatewayPromptContract.llmHttpAuthStatuses.contains(status) {
             return .httpAuth
-        case 402:
-            return .httpQuota
-        case 429:
-            return .httpRateLimit
-        case 500...599:
-            return .httpServer
-        default:
-            return .httpClient
         }
+        if GatewayPromptContract.llmHttpQuotaStatuses.contains(status) {
+            return .httpQuota
+        }
+        if GatewayPromptContract.llmHttpRateLimitStatuses.contains(status) {
+            return .httpRateLimit
+        }
+        if status >= GatewayPromptContract.llmHttpServerMinStatus,
+            status <= GatewayPromptContract.llmHttpServerMaxStatus
+        {
+            return .httpServer
+        }
+        return LLMFailureKind(rawValue: GatewayPromptContract.llmHttpDefaultFailureKind) ?? .httpClient
     }
 }
 
 /// Bounded transient retry; total attempts never exceed two.
 public struct LLMRetryPolicy: Equatable, Sendable {
-    public static let maxAttemptsCap = 2
+    public static let maxAttemptsCap = GatewayPromptContract.llmMaxRetryAttempts
+    public static let defaultBaseDelay: TimeInterval = GatewayPromptContract.llmRetryBaseDelay
     public static let singleAttempt = LLMRetryPolicy()
     public static let background = LLMRetryPolicy(maxAttempts: maxAttemptsCap)
 
     public let maxAttempts: Int
     public let baseDelay: TimeInterval
 
-    public init(maxAttempts: Int = 1, baseDelay: TimeInterval = 0.5) {
+    public init(maxAttempts: Int = 1, baseDelay: TimeInterval = LLMRetryPolicy.defaultBaseDelay) {
         self.maxAttempts = min(max(1, maxAttempts), Self.maxAttemptsCap)
         self.baseDelay = max(0, baseDelay)
     }
