@@ -92,7 +92,7 @@
 ## 2026-11-16 审查后续计划端到端
 
 - Level: virtual-machine，优先复用 `utility-env`；本轮不创建新 VM。
-- 被测：计划 `.agent/plans/2026-11-16-review-followups/` 的 T1-T4 与 T3b（gateway），T5-T7（utility）。
+- 被测：计划 `.agent/plans/archive/2026-11-16-review-followups/` 的 T1-T4 与 T3b（gateway），T5-T7（utility）。
 - 分两轮：先验 gateway（源码进 VM，`PYTHONPATH` 启动 9001），再验 utility（打包 app 进 VM）。
 
 ### 隔离对象
@@ -288,7 +288,7 @@
 - 回填：dry-run 与真实运行摘要完全一致（aliases_added 39966、promoted 200、demoted 0、embeddings_updated 201、merged_self_entities 1）；第二次运行幂等；备份 `pre-anchor-backfill-*.sqlite` 为 v4，迁移后 `user_version=5`。
 - MCP：真实服务调用 `anchor_list`、`anchor_get("我")`（用户锚点 356 facts / 129 memories / 3 related）、`recall("我在示例区")`（status ok、3 results、anchors 含 用户/我 alias）；服务日志 0 ERROR/Traceback。
 - 清理：VM 临时目录移入 `~/.Trash`，服务停止，VM 已 `lume stop`；宿主生产库 mtime/大小未变，未生成新备份文件。
-- 证据：`agent-gateway/.agent/plans/2026-12-16-memory-anchors/evidence/vm-e2e.md` 与 `vm-mcp-server.log`。
+- 证据：`agent-gateway/.agent/plans/archive/2026-12-16-memory-anchors/evidence/vm-e2e.md` 与 `vm-mcp-server.log`。
 
 ## 2026-12-17 质量判别器修复 RSS 实跑
 

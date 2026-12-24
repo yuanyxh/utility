@@ -4,7 +4,6 @@
 
 | 编号 | 事项 | 优先级与状态 | 来源与备注 |
 | --- | --- | --- | --- |
-| todo-20261103-003 | 为 SwiftPM 增加可执行的依赖版本扫描与审计入口 | P3 open | 基座升级；`verify.outdated` / `verify.audit` 暂为 none；2026-11-23 已手工扫描一次，见 `upgrades.md` |
 
 ## 规则
 
@@ -18,6 +17,7 @@
 
 | 编号 | 事项 | 结果 | 日期 |
 | --- | --- | --- | --- |
+| todo-20261103-003 | 为 SwiftPM 增加可执行的依赖版本扫描与审计入口 | 已完成：新增 `scripts/check-deps.py`（离线校验 / `--outdated` / `--audit`），profile `verify.outdated`/`verify.audit` 已接入 | 2026-12-24 |
 | todo-20261103-002 | RSS 历史 430 条未知日期无法回溯来源日期 | 用户决定不处理 | 2026-12-24 |
 | todo-20261202-005 | `yunxiao` MCP Authorization 为 `~/.claude.json` 明文 token | 用户决定不处理 | 2026-12-24 |
 | todo-20261202-001 | `status.md` 当前目标停留在 1.2.48 | 已完成：目标改为 1.2.59 与 12-02 审查整改，Mesh 已完成项转入「最近完成」 | 2026-12-02 |
