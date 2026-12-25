@@ -103,4 +103,58 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertEqual(config.resolvedLanguages, ["python"])
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
+
+    func testStateDirFollowsGatewayConfigAndEnv() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scanner-\(UUID().uuidString)", isDirectory: true)
+        let custom = root.appendingPathComponent("custom-state")
+        try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
+        try Data("{\"version\":2,\"graph\":{\"includes\":[\"src/**\"]},\"project\":{\"id\":\"p1\"}}".utf8)
+            .write(to: custom.appendingPathComponent(GatewayGraphProtocol.projectConfigFile))
+        let gatewayConfig = root.appendingPathComponent("gateway.yaml")
+        try Data("graph:\n  stateDir: custom-state\n".utf8).write(to: gatewayConfig)
+        let key = GatewayConfigSchema.configEnv
+        let previous = getenv(key).map { String(cString: $0) }
+        setenv(key, gatewayConfig.path, 1)
+        addTeardownBlock {
+            if let previous { setenv(key, previous, 1) } else { unsetenv(key) }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.projectID, "p1")
+        XCTAssertTrue(config.isProjectStatePath("custom-state/config.json"))
+        XCTAssertFalse(config.shouldInclude("custom-state/graph.sqlite"))
+    }
+
+    func testProjectSummarySanitizesSensitiveValues() throws {
+        let root = try makeProject(
+            """
+            {"version":2,"ownership":{"tenant":"acme","organization":"a@b.com","owner":"token-user","department":"platform"},"llm":{"providerProfile":"sk-secret"}}
+            """)
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.projectSummary, "acme · platform")
+    }
+
+    func testGlobGitignoreSemantics() throws {
+        let root = try makeProject(
+            """
+            {"version":2,"graph":{"includes":["src/","*.py"],"excludes":["src/**","!src/keep.py","build/[ab]*.py"]}}
+            """)
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertFalse(config.shouldInclude("src/app.py"))
+        XCTAssertTrue(config.shouldInclude("src/keep.py"))
+        XCTAssertFalse(config.shouldInclude("build/a1.py"))
+        XCTAssertTrue(config.shouldInclude("lib/mod.py"))
+    }
+
+    func testNonStringLanguagesIgnoreInvalidItems() throws {
+        let root = try makeProject(
+            """
+            {"version":2,"graph":{"includes":["src/**"],"languages":["python",123,null]}}
+            """)
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.resolvedLanguages, ["python"])
+        XCTAssertTrue(config.shouldInclude("src/app.py"))
+        XCTAssertFalse(config.shouldInclude("src/app.ts"))
+    }
 }

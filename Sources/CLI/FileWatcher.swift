@@ -133,10 +133,7 @@ final class FileWatcher {
             if relPath.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
                 continue
             }
-            let stateDirs = [".agent-gateway"]
-            if stateDirs.contains(where: {
-                relPath == $0 || relPath.hasPrefix($0 + "/")
-            }) {
+            if scannerConfig.isProjectStatePath(relPath) {
                 continue
             }
 

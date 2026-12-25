@@ -27,16 +27,25 @@
 | utility v1/v2 与 glob/languages 不一致 | v1 忽略 v2 段、v2 才校验 scope；无斜杠 glob 匹配任意层级；语言裁剪空白 |
 | provider profile 设置面缺失 | 表单、SettingsCatalog、双语 i18n、default-config 与生成访问器同步 |
 
-## 尚未修复/待确认项（如实保留）
+## 第二轮修复（遗留关闭）
 
-- 冷层 scope 迁移 `--limit` 续跑 cursor/`_rewrite_graph` 跨 scope 边归属。
-- `/api/llm/chat` 与 snapshot API 契约新增字段未补导出；自定义 JWT tenantClaim 解析与 JWT 缺失 token 错误码仍不一致。
-- `/mesh/*` 在 MembershipResolver 下缺 user_id 问题、graph refresh Timer 线程未绑定传入租户上下文。
-- 项目配置 `memory.retrievalMode` 在生产 recall 调用链消费、`projectSummary` 字段校验/脱敏、`graph.stateDir` 项目目录解析一致性。
-- 计划中“真实企业网关 JWKS/真实 LLM 上游联调、真实 utility app 长期 smoke”仍未执行。
+| 发现 | 修复 |
+| --- | --- |
+| 冷层 scope 迁移 `--limit` 无法续跑 | `migrate_collection` 支持 `cursor`、返回 `next_cursor`/`done`，`migrate_cold_scope.py` 新增 `--cursor`；回归测试覆盖两段续跑 |
+| `_rewrite_graph` 覆盖跨 scope/其他 scope 边 | 仅更新 `cross_scope=0` 且原 scope 为空或相同 scope 的边；回归测试验证三类边归属 |
+| `/api/llm/chat` 与 snapshot API 契约字段缺失 | 契约补 `profile`/`provider`、`scope_ids`/`full_tenant` 请求字段及 manifest `tenant_id`/`scope_ids` 响应字段，重导 `api.json` 并同步两仓 |
+| 自定义 JWT `tenantClaim` 与缺 token 错误码 | 未验签 claim 值候选兜底解析任意 claim 名；JWT 部署无 Bearer 且无法解析租户时返回 `401 unauthorized`；回归测试 |
+| `/mesh/*` 在 `MembershipResolver` 下缺 `user_id` | 非认证 mesh 分支走 `base_context` 解析租户；回归测试 |
+| graph refresh Timer 线程未绑定租户上下文 | `_run_refresh` 绑定传入 `TenantContext`，Timer 线程读取租户 `graph.stateDir`；回归测试 |
+| 生产 recall 未消费项目 `memory.retrievalMode` | recall 新增 `project_path`/`project_id`，经注册表解析后传递项目配置给 `resolve_retrieval_mode`，显式模式仍优先、未登记路径返回 `project_path_denied`；schema/文案/契约同步并有回归测试 |
+| utility `graph.stateDir`/glob/容错/摘要脱敏 | `ScannerConfig` 按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway` 解析状态目录并供 `FileWatcher` 排除；glob 支持 `!`/尾 `/`/字符类/转义；非字符串语言项忽略；`projectSummary` 控制字符收敛、截断并丢弃邮箱与疑似密钥值；回归测试 4 例 |
+
+## 未执行项（如实保留）
+
+- 真实企业网关 JWKS/真实 LLM 上游联调、真实 utility app 长期 smoke 未在本地环境执行；VM 使用合成 JWKS/本地 stub 完成端到端。
 
 ## 修复后验证
 
-- gateway：ruff format/check、mypy 510 files、`--check-contracts`、`--check-config-schema`、overfitting 661 files 0、全量 `Ran 2019 tests OK (skipped=1)`。
-- utility：`swift build`、`run-tests.sh`、`e2e-settings.sh`、契约 17 项、8 生成器、overfitting 0 通过。
-- VM `utility-env`：28 个定向测试 OK；`scripts/e2e_multitenant_scope.py --isolated` 在 VM 输出 `E2E_MULTITENANT_OK`（含真实角色进程 JWT 双租户两用户、跨租户拒绝、项目白名单、LLM profile、v11 迁移、日志脱敏与清理），临时目录移入废纸篓，VM 已停止。
+- gateway：ruff format/check、mypy 510 files、`--check-contracts`、`--check-config-schema`、overfitting 661 files 0、全量 `Ran 2026 tests OK (skipped=1)`。
+- utility：`swift build`、`run-tests.sh`（334 tests）、`e2e-settings.sh`、契约 17 项、8 生成器、`check-doc-contracts.py`、overfitting 0 通过。
+- VM `utility-env`：`scripts/e2e_multitenant_scope.py --isolated` 输出 `E2E_MULTITENANT_OK`，`role_processes.ok=true`、`cross_tenant_rejected=true`、`logging.no_secret/no_body=true`、`cleanup.temp_exists=false`，临时目录移入废纸篓，VM 已停止。VM 定向测试 71/72 通过，唯一失败为 `test_edge_import_has_no_disk_side_effects` 子进程仅保留 `src` 的 `PYTHONPATH` 而 VM 将 uvicorn 放在 `stage0-deps` 的环境差异，宿主 `.venv` 同用例通过。

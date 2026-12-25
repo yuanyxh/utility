@@ -108,7 +108,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
 ### 多租户与项目配置（阶段 3）
-- 项目统一配置 `.agent-gateway/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据。
+- 项目统一配置 `<stateDir>/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据；`stateDir` 按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway` 解析，`projectSummary` 只展示脱敏归属与 profile 名。
 - 项目必须在 gateway 租户 `projects.json` 或租户配置 `projects` 登记；`project_lookup`/`project_impact` 只接受 `project_id` 或登记路径，越界返回 `project_path_denied`。
 - gateway 契约 `config.json`/`tools.json`/`observability.json` 变更后需逐字节同步 `Sources/Gateway/` 并运行 `gen-config-schema.py`/`gen-contracts.py`。
 - `ProviderConfig.profile` 对应 gateway proxy provider `profile` 字段，用于按 profile 选择上游。
