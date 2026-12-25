@@ -8,7 +8,7 @@
 
 **技术栈：** Python 3.12（unittest / mypy strict / ruff / aiohttp）；Swift / AppKit / SwiftPM；GRDB 本地 SQLite；Qdrant 本地嵌入与服务端模式；Unix Domain Socket 内部 IPC。
 
-**计划状态：** 待批准
+**计划状态：** 已取代（由 2026-12-25-gateway-multitenant 取代）
 
 **依据：** 2026-12-19 架构复审记录；2026-12-24 多租户能力修正（用户原话：后续要扩展支持单人和多企业多租户多用户）；2026-12-24 总纲重写要求（一次做齐、每阶段完整计划、至少两次 Review、隔离端到端验证、可观测性、quality/token_proxy 有必要就做）；两仓现有代码与契约只读核对。
 
@@ -472,6 +472,6 @@ flowchart TD
 
 ## 批准记录
 
-- 状态：待批准
-- 批准人：
-- 批准时间：
+- 状态：已取代（由 `2026-12-25-gateway-multitenant` 取代）
+- 批准人：用户
+- 批准时间：2026-12-25（用户确认扩展并取代旧计划）

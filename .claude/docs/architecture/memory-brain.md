@@ -9,10 +9,10 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v11 schema，`PRAGMA user_version=11`，含 `idx_nodes_episode` 表达式索引）。
+- 图存储：`memory_graph.sqlite`（v12 schema，`PRAGMA user_version=12`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
-  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`。
+  `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`、`scopes`/`networks`（作用域与分层神经网容器）。
 - 图索引：`GraphIndex` 是内存 CSR，30 秒 TTL 重建；扩展开销亚毫秒级，禁止在检索路径回到 SQL。
 
 ## 分组

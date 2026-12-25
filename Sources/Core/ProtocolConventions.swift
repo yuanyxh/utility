@@ -45,6 +45,19 @@ public enum ProtocolConventions {
             public static let invalidRequest = "invalid_request"
             public static let llmUnavailable = "llm_unavailable"
         }
+        public enum Auth {
+            public static let invalidToken = "invalid_token"
+            public static let unauthorized = "unauthorized"
+        }
+        public enum Scope {
+            public static let crossScopeDenied = "cross_scope_denied"
+            public static let promotionDenied = "promotion_denied"
+            public static let scopeInvalid = "scope_invalid"
+        }
+        public enum Project {
+            public static let projectConfigInvalid = "project_config_invalid"
+            public static let projectPathDenied = "project_path_denied"
+        }
         public enum Mesh {
             public static let deliveryFailed = "delivery_failed"
             public static let invalidCard = "invalid_card"

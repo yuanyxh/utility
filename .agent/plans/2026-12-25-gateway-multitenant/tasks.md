@@ -4,13 +4,13 @@
 
 ## 阶段 0：基座（T0-T5）
 
-- [ ] T0 旧计划归档与取代记录（依赖：无，规模：XS）
-- [ ] T1 身份/作用域契约与数据模型（依赖：T0，规模：M）
-- [ ] T2 schema v12：scopes 表、scope 列与旧数据回填（依赖：T1，规模：M）
-- [ ] T3 项目统一配置 `.agent-gateway/config.json`（依赖：T1，规模：M）
-- [ ] T4 JWT 验签器、auth mode 与安全默认值（依赖：T1，规模：M）
-- [ ] T5 租户启动安全校验、mesh 租户标识与 gatewayId（依赖：T4，规模：M）
-- [ ] G0 阶段 0 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T5，规模：M）
+- [x] T0 旧计划归档与取代记录（依赖：无，规模：XS）
+- [x] T1 身份/作用域契约与数据模型（依赖：T0，规模：M）
+- [x] T2 schema v12：scopes 表、scope 列与旧数据回填（依赖：T1，规模：M）
+- [x] T3 项目统一配置 `.agent-gateway/config.json`（依赖：T1，规模：M）
+- [x] T4 JWT 验签器、auth mode 与安全默认值（依赖：T1，规模：M）
+- [x] T5 租户启动安全校验、mesh 租户标识与 gatewayId（依赖：T4，规模：M）
+- [x] G0 阶段 0 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T5，规模：M）
 
 ### T0 旧计划归档与取代记录
 
@@ -26,8 +26,8 @@
 
 **验收**
 
-- [ ] 归档目录存在且旧计划 `plan.md` 状态为已取代，无未提交冲突
-- [ ] 新计划 `plan.md` 保留「依据」中对旧计划的引用
+- [x] 归档目录存在且旧计划 `plan.md` 状态为已取代，无未提交冲突
+- [x] 新计划 `plan.md` 保留「依据」中对旧计划的引用
 
 **验证**
 
@@ -36,10 +36,10 @@
 
 **依赖 / 规模**：无 / XS
 
-- [ ] 步骤 1：核对旧计划状态与任务勾选（全部未勾选、待批准），记录当前基线代码已落地部分
-- [ ] 步骤 2：`mv` 旧计划目录到 `.agent/plans/archive/`，不删除
-- [ ] 步骤 3：更新归档 `plan.md` 状态与批准记录
-- [ ] 步骤 4：运行验证命令确认
+- [x] 步骤 1：核对旧计划状态与任务勾选（全部未勾选、待批准），记录当前基线代码已落地部分
+- [x] 步骤 2：`mv` 旧计划目录到 `.agent/plans/archive/`，不删除
+- [x] 步骤 3：更新归档 `plan.md` 状态与批准记录
+- [x] 步骤 4：运行验证命令确认
 
 ### T1 身份/作用域契约与数据模型
 
@@ -59,9 +59,9 @@
 
 **验收**
 
-- [ ] `Principal`/`ScopeRef`/`ScopeFilter` 校验空值、路径分隔符与跨租户组合并抛 `ScopeError(code="scope_invalid")`
-- [ ] 新配置键全部在 `config_schema` 登记且 schema 检查通过
-- [ ] 错误码在 `conventions.json` 与默认配置文档中可查
+- [x] `Principal`/`ScopeRef`/`ScopeFilter` 校验空值、路径分隔符与跨租户组合并抛 `ScopeError(code="scope_invalid")`
+- [x] 新配置键全部在 `config_schema` 登记且 schema 检查通过
+- [x] 错误码在 `conventions.json` 与默认配置文档中可查
 
 **验证**
 
@@ -70,11 +70,11 @@
 
 **依赖 / 规模**：T0 / M
 
-- [ ] 步骤 1：写失败测试，覆盖冻结类型、校验拒绝、错误码
-- [ ] 步骤 2：运行验证命令确认失败
-- [ ] 步骤 3：实现 `core/principal.py`、登记错误码与配置键、导出契约
-- [ ] 步骤 4：运行测试与 schema 检查确认通过
-- [ ] 步骤 5：运行 `ruff format --check src tests && ruff check src tests && .venv/bin/mypy`
+- [x] 步骤 1：写失败测试，覆盖冻结类型、校验拒绝、错误码
+- [x] 步骤 2：运行验证命令确认失败
+- [x] 步骤 3：实现 `core/principal.py`、登记错误码与配置键、导出契约
+- [x] 步骤 4：运行测试与 schema 检查确认通过
+- [x] 步骤 5：运行 `ruff format --check src tests && ruff check src tests && .venv/bin/mypy`
 
 ### T2 schema v12：scopes 表、scope 列与旧数据回填
 
@@ -95,9 +95,9 @@
 
 **验收**
 
-- [ ] 对 v11 备份库执行迁移前已有 `VACUUM INTO <db>.pre-scope-<ts>` 备份，备份失败中止且不写新列
-- [ ] 迁移后旧节点/边/实体/锚点/self/摘要均非空 scope，默认个人 scope 行数与原行数一致；重复执行幂等
-- [ ] 中途中断后用 `--cursor` 续跑，最终行数与一次跑完一致，输出 `truncated/remaining/next_cursor`
+- [x] 对 v11 备份库执行迁移前已有 `VACUUM INTO <db>.pre-scope-<ts>` 备份，备份失败中止且不写新列
+- [x] 迁移后旧节点/边/实体/锚点/self/摘要均非空 scope，默认个人 scope 行数与原行数一致；重复执行幂等
+- [x] 中途中断后用 `--cursor` 续跑，最终行数与一次跑完一致，输出 `truncated/remaining/next_cursor`
 
 **验证**
 
@@ -106,11 +106,11 @@
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：构造 v11 fixture 测试，断言备份、列、唯一约束、回填、幂等、续跑
-- [ ] 步骤 2：运行测试确认失败
-- [ ] 步骤 3：实现迁移、store schema、`migrate_memory_scope.py` 与契约更新
-- [ ] 步骤 4：运行测试与 `--check-contracts` 确认通过
-- [ ] 步骤 5：运行 ruff/mypy/overfitting
+- [x] 步骤 1：构造 v11 fixture 测试，断言备份、列、唯一约束、回填、幂等、续跑
+- [x] 步骤 2：运行测试确认失败
+- [x] 步骤 3：实现迁移、store schema、`migrate_memory_scope.py` 与契约更新
+- [x] 步骤 4：运行测试与 `--check-contracts` 确认通过
+- [x] 步骤 5：运行 ruff/mypy/overfitting
 
 ### T3 项目统一配置 `.agent-gateway/config.json`
 
@@ -131,9 +131,9 @@
 
 **验收**
 
-- [ ] v1 与 v2 文件读取结果一致；未知字段进入 `unknown` 且不影响解析；损坏 JSON 返回默认配置并记日志
-- [ ] 全量 graph sync 与增量索引都应用同一 includes/excludes/languages 结果
-- [ ] utility `ScannerConfig` 读取 `languages` 与 `graph.*`，与 gateway 对同一 fixture 输出一致
+- [x] v1 与 v2 文件读取结果一致；未知字段进入 `unknown` 且不影响解析；损坏 JSON 返回默认配置并记日志
+- [x] 全量 graph sync 与增量索引都应用同一 includes/excludes/languages 结果
+- [x] utility `ScannerConfig` 读取 `languages` 与 `graph.*`，与 gateway 对同一 fixture 输出一致
 
 **验证**
 
@@ -142,11 +142,11 @@
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：写 v1/v2/损坏/敏感键 fixture 测试与增量索引测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 `project_config.py`、接入 `project_scan`/`indexer`/`project_paths`、更新契约与 `ScannerConfig.swift`
-- [ ] 步骤 4：运行测试、契约检查与 utility `swift build`
-- [ ] 步骤 5：运行两仓格式/静态检查
+- [x] 步骤 1：写 v1/v2/损坏/敏感键 fixture 测试与增量索引测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 `project_config.py`、接入 `project_scan`/`indexer`/`project_paths`、更新契约与 `ScannerConfig.swift`
+- [x] 步骤 4：运行测试、契约检查与 utility `swift build`
+- [x] 步骤 5：运行两仓格式/静态检查
 
 ### T4 JWT 验签器、auth mode 与安全默认值
 
@@ -166,9 +166,9 @@
 
 **验收**
 
-- [ ] JWT 正反用例：有效 RS256/ES256 通过；过期、未生效、错签、错 iss/aud、未知 kid、缺 claim、JWKS 不可用且缓存过期均返回对应 401 错误码
-- [ ] `local` 模式仅回环可用，非回环无有效 JWT 时拒绝启动/拒绝请求；`enforce_security` 默认拒绝
-- [ ] 伪造 `x-user-id`/`x-agent-id` 无法改变 Principal；日志不含 token 原文
+- [x] JWT 正反用例：有效 RS256/ES256 通过；过期、未生效、错签、错 iss/aud、未知 kid、缺 claim、JWKS 不可用且缓存过期均返回对应 401 错误码
+- [x] `local` 模式仅回环可用，非回环无有效 JWT 时拒绝启动/拒绝请求；`enforce_security` 默认拒绝
+- [x] 伪造 `x-user-id`/`x-agent-id` 无法改变 Principal；日志不含 token 原文
 
 **验证**
 
@@ -177,11 +177,11 @@
 
 **依赖 / 规模**：T1 / M
 
-- [ ] 步骤 1：写使用本地测试密钥签发 JWT 的正反测试与 JWKS mock 测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 `core/auth.py`、接入 edge 与 mesh 中间件、更新依赖与配置 schema/契约
-- [ ] 步骤 4：运行测试与契约检查确认通过
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写使用本地测试密钥签发 JWT 的正反测试与 JWKS mock 测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 `core/auth.py`、接入 edge 与 mesh 中间件、更新依赖与配置 schema/契约
+- [x] 步骤 4：运行测试与契约检查确认通过
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T5 租户启动安全校验、mesh 租户标识与 gatewayId
 
@@ -198,9 +198,9 @@
 
 **验收**
 
-- [ ] 多租户缺失 JWT 配置、重复 gatewayId、端口/路由冲突时启动失败并给出错误码
-- [ ] mesh 出站携带当前租户标识，多租户入站可解析到目标租户；跨租户 peer token 不匹配返回 `unauthorized`
-- [ ] 单租户 local 启动行为无回归
+- [x] 多租户缺失 JWT 配置、重复 gatewayId、端口/路由冲突时启动失败并给出错误码
+- [x] mesh 出站携带当前租户标识，多租户入站可解析到目标租户；跨租户 peer token 不匹配返回 `unauthorized`
+- [x] 单租户 local 启动行为无回归
 
 **验证**
 
@@ -209,11 +209,11 @@
 
 **依赖 / 规模**：T4 / M
 
-- [ ] 步骤 1：写启动校验与 mesh 多租户测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现启动校验、mesh 租户信封、gatewayId 派生
-- [ ] 步骤 4：运行测试与全量 unittest 确认无回归
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写启动校验与 mesh 多租户测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现启动校验、mesh 租户信封、gatewayId 派生
+- [x] 步骤 4：运行测试与全量 unittest 确认无回归
+- [x] 步骤 5：运行 ruff/mypy
 
 ### G0 阶段 0 收口
 
@@ -230,9 +230,9 @@
 
 **验收**
 
-- [ ] 可观测性验收（事件/指标/status 输出与脱敏扫描）、暴力测试、实跑、VM `utility-env` 隔离 E2E 通过并留证
-- [ ] `project_impact` 影响点检查报告覆盖 T1-T5 改动符号；两次独立 Review 阻断/应修项全部关闭
-- [ ] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
+- [x] 可观测性验收（事件/指标/status 输出与脱敏扫描）、暴力测试、实跑、VM `utility-env` 隔离 E2E 通过并留证
+- [x] `project_impact` 影响点检查报告覆盖 T1-T5 改动符号；两次独立 Review 阻断/应修项全部关闭
+- [x] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
 
 **验证**
 
@@ -241,20 +241,20 @@
 
 **依赖 / 规模**：T5 / M
 
-- [ ] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
-- [ ] 步骤 2：运行阶段 0 暴力测试（畸形 JWT/JWKS、scope 注入、迁移破坏、项目配置攻击）并修复
-- [ ] 步骤 3：真实启动角色进程 + mock JWKS 实跑两租户/本地模式并落盘
-- [ ] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
-- [ ] 步骤 5：在 VM `utility-env` 复跑阶段 0 隔离场景并清理环境
-- [ ] 步骤 6：个人 local 只读 smoke 与租户 mock 实测并落盘，确认不影响个人正常使用
-- [ ] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
-- [ ] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
-- [ ] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
+- [x] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
+- [x] 步骤 2：运行阶段 0 暴力测试（畸形 JWT/JWKS、scope 注入、迁移破坏、项目配置攻击）并修复
+- [x] 步骤 3：真实启动角色进程 + mock JWKS 实跑两租户/本地模式并落盘
+- [x] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
+- [x] 步骤 5：在 VM `utility-env` 复跑阶段 0 隔离场景并清理环境
+- [x] 步骤 6：个人 local 只读 smoke 与租户 mock 实测并落盘，确认不影响个人正常使用
+- [x] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
+- [x] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
+- [x] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
 
 ### 检查点 A（T0-T5、G0）
 
-- [ ] JWT 正反用例与默认安全通过；非回环无有效 JWT 拒绝启动；local 模式回归通过
-- [ ] v12 迁移在 v11 备份库演练成功、可续跑、旧数据归个人 scope；项目配置 loader 与旧字段兼容读取通过
+- [x] JWT 正反用例与默认安全通过；非回环无有效 JWT 拒绝启动；local 模式回归通过
+- [x] v12 迁移在 v11 备份库演练成功、可续跑、旧数据归个人 scope；项目配置 loader 与旧字段兼容读取通过
 
 ## 阶段 1：多用户与数据面（T6-T11）
 

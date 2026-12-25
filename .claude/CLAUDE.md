@@ -104,7 +104,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - `neurons.centroid` 必须与 `EMBEDDER_MODEL` 同源同维；换模型先跑 `memory_centroids.py`（`VACUUM INTO` 备份）再 `--sparse --force`，否则图按维度分裂
 - 建边写入权重用原始余弦、门槛由 `retrieval.network.minSynapseWeight` 配置；高置信自动接受是已回滚的临时策略，禁止恢复默认；桥接边 `kind='bridge'` 绕过门槛、归档后可复活；`llm_skipped` 时必须告警
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区；冷层摘要 `importance` 取源记忆最高值（无源回退 5）
-- 锚点与摘要：schema 演进 v7→v11（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
+- 锚点与摘要：schema 演进 v7→v12（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引、v12 `scopes`/`networks` 表与各表 `scope_id` 列及旧数据默认个人 scope 回填，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
 ## 设计原则
