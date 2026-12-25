@@ -41,7 +41,7 @@ flowchart TD
         TP[token-proxy<br/>逐请求身份 · provider profile 路由]
     end
 
-    subgraph Scope[租户内可配置作用域层级]
+    subgraph ScopeLayer[租户内可配置作用域层级]
         EN[企业公共层 tenant_public]
         DP[部门 / 团队 / 项目层]
         PS[个人层 personal]
@@ -78,9 +78,9 @@ flowchart TD
     ENV --> MW
     ENV --> SW
     ENV --> TP
-    MW --> Scope
-    SW --> Scope
-    Scope --> Memory
+    MW --> ScopeLayer
+    SW --> ScopeLayer
+    ScopeLayer --> Memory
     Memory --> Store
     CONS --> Store
     MW --> CONS
@@ -90,9 +90,9 @@ flowchart TD
     NET --> Store
     PROMO --> CONS
     PROMO --> NET
-    AUTH -.日志/指标.-> FS
-    MW -.事件/指标.-> FS
-    TP -.usage.-> SQ
+    AUTH -->|日志/指标| FS
+    MW -->|事件/指标| FS
+    TP -->|usage| SQ
 ```
 
 ```mermaid
