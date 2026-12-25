@@ -7,6 +7,7 @@
 - 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 17 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`、`observability`。
 - 本仓 `Sources/Gateway/*.json` 是 byte-for-byte 副本，`Sources/Gateway/README.md` 说明来源与拷贝流程；生成物与副本禁止手改。
 - 契约字段、错误码、枚举、服务名、端点、默认值与文件名常量由 gateway 定义；本仓不反向修改契约。需要变更时先在 gateway 仓登记并导出，再同步副本、重新生成 Swift 常量并跑校验。
+- 阶段 3 新增契约面：`config.json` 的 `llm.profiles`/`llm.defaultProfile`/`projects` 键，`tools.json` 的 `project_lookup`/`project_impact` `project_id` 参数，`observability.json` 的 `llm_profile_resolved` 字段；宿主同步后运行 `gen-config-schema.py`、`gen-contracts.py --check` 与 `check-contracts.py`。
 - gateway 源码、测试与 CI 不读取本仓文件、配置或脚本；本仓脚本只负责消费者校验。
 
 ## 契约与生成物

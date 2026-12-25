@@ -32,3 +32,10 @@
 - `GatewayConfigWriter`、`ConfigManager` 与跨语言 JSON/YAML 解析统一走 `ConfigValue`（`Sources/Core/ConfigValue.swift`）：`null/bool/int/double/string/array/object` 值树提供 `loadYAML`、`yamlString(sortedKeys:)`、`jsonData(pretty:sortedKeys:)`、`fromEncodable`、`merging(_:dynamicMapPaths:path:)` 与 `leafPaths(prefix:)`；未知键保留与 `mcp.synonyms`/`mcp.toolDefaults` 整块替换语义由 `merging` 实现
 - `ConfigManager.mergeUnknownKeys(_ updated: ConfigValue, original: ConfigValue, path:)` 与 `mergedWithTemplate(_ original: ConfigValue, _ template: ConfigValue, path:)` 取代 `[String: Any]` 字典合并；`SettingsCatalog.bundledTemplate()` 返回 `ConfigValue?`
 - 生产源码与测试同口径禁止 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`；门禁 `python3 scripts/check-dynamic-access.py` 扫描 `Sources/**/*.swift` 与 `Tests/**/*.swift`，白名单 `scripts/dynamic-access-allowlist.txt` 只减不增（生成契约文件豁免），已接入 `scripts/run-tests.sh`
+
+## 项目配置与多租户（阶段 3）
+
+- `.agent-gateway/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）、`memory`（scope/retrievalMode）与 `llm`（providerProfile）；`ScannerConfig` 的 `projectSummary` 展示归属与 `llm:<profile>`，忽略与 tenant 同名的 organization。
+- `memory.scope` 按 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$` 校验，非法值使项目配置整体回退默认；`retrievalMode` 仅接受 `personal`/`authorized`/`global`，其他回退 `personal`。
+- `ProviderConfig.profile` 写入 proxy provider 的 `profile` 字段；项目 `llm.providerProfile` 只存 profile 名，凭据留用户配置/环境变量，不进入项目文件或界面回显。
+- gateway 契约 `config.json`/`tools.json`/`observability.json` 同步到 `Sources/Gateway/` 并重跑 `gen-config-schema.py`、`gen-contracts.py`。

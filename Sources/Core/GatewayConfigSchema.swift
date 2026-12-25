@@ -166,6 +166,7 @@ public enum GatewayConfigSchema {
         "notes.excludeDirs",
         "notes.excludeTags",
         "notes.extensions",
+        "projects",
         "quality.cache.enabled",
         "quality.cache.maxEntries",
         "quality.cache.ttlDays",

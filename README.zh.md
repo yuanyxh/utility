@@ -365,6 +365,8 @@ ai:
   model: "your-model"
 ```
 
+项目级配置统一位于 `<project>/.agent-gateway/config.json`：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；项目须在 gateway 租户 `projects.json` 登记，路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。
+
 ## 打包
 
 ```bash

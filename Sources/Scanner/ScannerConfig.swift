@@ -9,12 +9,37 @@ final class ScannerConfig {
         var languages: [String]?
     }
 
+    struct ProjectInfo: Codable {
+        var id: String?
+        var name: String?
+    }
+
+    struct OwnershipInfo: Codable {
+        var tenant: String?
+        var organization: String?
+        var department: String?
+        var owner: String?
+    }
+
+    struct MemoryInfo: Codable {
+        var scope: String?
+        var retrievalMode: String?
+    }
+
+    struct LLMInfo: Codable {
+        var providerProfile: String?
+    }
+
     struct Config: Codable {
         var version: Int?
         var graph: GraphConfig?
         var includes: [String]?
         var excludes: [String]?
         var languages: [String]?
+        var project: ProjectInfo?
+        var ownership: OwnershipInfo?
+        var memory: MemoryInfo?
+        var llm: LLMInfo?
     }
 
     private struct FileStamp: Equatable {
@@ -50,6 +75,15 @@ final class ScannerConfig {
     private(set) var resolvedIncludes: [String] = ScannerConfig.defaultIncludes
     private(set) var resolvedExcludes: [String] = ScannerConfig.defaultExcludes
     private(set) var resolvedLanguages: Set<String> = []
+    private(set) var projectID = ""
+    private(set) var projectName = ""
+    private(set) var tenant = ""
+    private(set) var organization = ""
+    private(set) var department = ""
+    private(set) var owner = ""
+    private(set) var memoryScope = "personal"
+    private(set) var retrievalMode = "personal"
+    private(set) var llmProviderProfile = ""
     private var includeRegexes: [NSRegularExpression] = []
     private var excludeRegexes: [NSRegularExpression] = []
     private let lock = NSLock()
@@ -74,6 +108,27 @@ final class ScannerConfig {
         stamp = current
         let decoded = Self.readConfig(configPath)
         config = decoded ?? Config()
+        let project = config.project
+        projectID = project?.id?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        projectName = project?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let ownership = config.ownership
+        tenant = ownership?.tenant?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        organization =
+            ownership?.organization?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        department =
+            ownership?.department?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        owner = ownership?.owner?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let configuredScope =
+            config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        memoryScope = configuredScope.isEmpty ? "personal" : configuredScope
+        let configuredMode =
+            config.memory?.retrievalMode?.trimmingCharacters(in: .whitespacesAndNewlines)
+            ?? ""
+        retrievalMode =
+            ["personal", "authorized", "global"].contains(configuredMode)
+            ? configuredMode : "personal"
+        llmProviderProfile =
+            config.llm?.providerProfile?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let graph = config.graph
         let hasConfig = decoded != nil
         let configuredIncludes = graph != nil ? graph?.includes : config.includes
@@ -113,7 +168,36 @@ final class ScannerConfig {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
             return nil
         }
-        return try? JSONDecoder().decode(Config.self, from: data)
+        guard let decoded = try? JSONDecoder().decode(Config.self, from: data) else {
+            return nil
+        }
+        if let raw = decoded.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !raw.isEmpty, !isValidScopeID(raw)
+        {
+            return nil
+        }
+        return decoded
+    }
+
+    private static func isValidScopeID(_ value: String) -> Bool {
+        guard value.count <= 192 else { return false }
+        return value.range(
+            of: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$", options: .regularExpression
+        ) != nil
+    }
+
+    /// Ownership and provider reference shown in workspace rows; never secrets.
+    var projectSummary: String {
+        lock.lock()
+        defer { lock.unlock() }
+        refreshIfNeeded()
+        var parts: [String] = []
+        if !tenant.isEmpty { parts.append(tenant) }
+        if !organization.isEmpty, organization != tenant { parts.append(organization) }
+        if !department.isEmpty { parts.append(department) }
+        if !owner.isEmpty { parts.append(owner) }
+        if !llmProviderProfile.isEmpty { parts.append("llm:\(llmProviderProfile)") }
+        return parts.joined(separator: " · ")
     }
 
     /// Directory names pruned before traversal. Only VCS metadata is pruned;

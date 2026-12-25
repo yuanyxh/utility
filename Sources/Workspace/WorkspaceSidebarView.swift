@@ -266,8 +266,12 @@ private final class WorkspaceRowView: NSTableCellView {
 
     func configure(with workspace: Workspace) {
         nameLabel.stringValue = workspace.name
-        pathLabel.stringValue = workspace.path
-        let exists = FileManager.default.fileExists(atPath: workspace.path)
+        let projectSummary = ScannerConfig(projectPath: workspace.path).projectSummary
+        let basePath = workspace.path
+        pathLabel.stringValue =
+            projectSummary.isEmpty ? basePath : "\(basePath) · \(projectSummary)"
+        pathLabel.toolTip = pathLabel.stringValue
+        let exists = FileManager.default.fileExists(atPath: basePath)
         pathLabel.textColor = exists ? VSTheme.secondaryText : VSTheme.error
     }
 }

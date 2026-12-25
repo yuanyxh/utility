@@ -726,11 +726,11 @@
 
 ## 阶段 3：项目与客户端（T17-T20）
 
-- [ ] T17 LLM 路由：provider profile、项目偏好与内部 target（依赖：T3，规模：M）
-- [ ] T18 项目注册表与 project 路径白名单（依赖：T3,T6，规模：M）
-- [ ] T19 utility 客户端适配与配置同步（依赖：T17,T18，规模：M）
-- [ ] T20 跨仓契约、生成器、文档与迁移说明（依赖：T12,T13,T15,T16,T19，规模：M）
-- [ ] G3 阶段 3 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T20，规模：M）
+- [x] T17 LLM 路由：provider profile、项目偏好与内部 target（依赖：T3，规模：M）
+- [x] T18 项目注册表与 project 路径白名单（依赖：T3,T6，规模：M）
+- [x] T19 utility 客户端适配与配置同步（依赖：T17,T18，规模：M）
+- [x] T20 跨仓契约、生成器、文档与迁移说明（依赖：T12,T13,T15,T16,T19，规模：M）
+- [x] G3 阶段 3 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T20，规模：M）
 
 ### T17 LLM 路由：provider profile、项目偏好与内部 target
 
@@ -749,9 +749,9 @@
 
 **验收**
 
-- [ ] 内部 LLM 调用按 profile/项目选择不同 endpoint/model/key；未配置 profile 时回退 `llm.*` 现有行为
-- [ ] proxy 按 profile > body.model > 默认 provider 顺序路由，跨租户 provider 不可用
-- [ ] 项目配置中的 `llm.providerProfile` 生效；任何日志/项目文件/响应不泄露密钥
+- [x] 内部 LLM 调用按 profile/项目选择不同 endpoint/model/key；未配置 profile 时回退 `llm.*` 现有行为
+- [x] proxy 按 profile > body.model > 默认 provider 顺序路由，跨租户 provider 不可用
+- [x] 项目配置中的 `llm.providerProfile` 生效；任何日志/项目文件/响应不泄露密钥
 
 **验证**
 
@@ -760,11 +760,11 @@
 
 **依赖 / 规模**：T3 / M
 
-- [ ] 步骤 1：写 profile 解析、路由优先级、凭据不泄露测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 profiles 配置访问器、`resolve_llm_target`、REST/proxy 入参与路由
-- [ ] 步骤 4：运行测试、schema 与契约检查
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写 profile 解析、路由优先级、凭据不泄露测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 profiles 配置访问器、`resolve_llm_target`、REST/proxy 入参与路由
+- [x] 步骤 4：运行测试、schema 与契约检查
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T18 项目注册表与 project 路径白名单
 
@@ -782,9 +782,9 @@
 
 **验收**
 
-- [ ] 未登记绝对路径、`..` 逃逸、符号链接越界均返回 `project_path_denied`，不建图不读文件
-- [ ] 登记项目正常查询/建图；跨租户项目不可见、不可访问
-- [ ] 项目注册表损坏时移入废纸篓并拒绝对应请求，不崩溃
+- [x] 未登记绝对路径、`..` 逃逸、符号链接越界均返回 `project_path_denied`，不建图不读文件
+- [x] 登记项目正常查询/建图；跨租户项目不可见、不可访问
+- [x] 项目注册表损坏时移入废纸篓并拒绝对应请求，不崩溃
 
 **验证**
 
@@ -793,11 +793,11 @@
 
 **依赖 / 规模**：T3,T6 / M
 
-- [ ] 步骤 1：写越界/未登记/跨租户/损坏注册表测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现注册表与路径白名单校验，接入 project/graph 工具
-- [ ] 步骤 4：运行测试与全量 unittest
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写越界/未登记/跨租户/损坏注册表测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现注册表与路径白名单校验，接入 project/graph 工具
+- [x] 步骤 4：运行测试与全量 unittest
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T19 utility 客户端适配与配置同步
 
@@ -816,9 +816,9 @@
 
 **验收**
 
-- [ ] utility 与 gateway 对同一 v1/v2 项目配置文件读取结果一致（含 `languages`）
-- [ ] 设置修改后生成的 `agent-gateway.yaml` 通过 `GatewayConfigSchema` 校验；契约生成检查通过
-- [ ] 现有设置表单与 e2e-settings 回归通过；不新增明文凭据存储
+- [x] utility 与 gateway 对同一 v1/v2 项目配置文件读取结果一致（含 `languages`）
+- [x] 设置修改后生成的 `agent-gateway.yaml` 通过 `GatewayConfigSchema` 校验；契约生成检查通过
+- [x] 现有设置表单与 e2e-settings 回归通过；不新增明文凭据存储
 
 **验证**
 
@@ -827,11 +827,11 @@
 
 **依赖 / 规模**：T17,T18 / M
 
-- [ ] 步骤 1：同步契约副本并运行 `gen-contracts.py` 更新生成文件
-- [ ] 步骤 2：写 ScannerConfig/项目关联测试
-- [ ] 步骤 3：实现 Swift 侧读取、展示与必要设置同步
-- [ ] 步骤 4：运行 utility 全量验证与契约检查
-- [ ] 步骤 5：运行 gateway 契约检查确认双向一致
+- [x] 步骤 1：同步契约副本并运行 `gen-contracts.py` 更新生成文件
+- [x] 步骤 2：写 ScannerConfig/项目关联测试
+- [x] 步骤 3：实现 Swift 侧读取、展示与必要设置同步
+- [x] 步骤 4：运行 utility 全量验证与契约检查
+- [x] 步骤 5：运行 gateway 契约检查确认双向一致
 
 ### T20 跨仓契约、生成器、文档与迁移说明
 
@@ -848,9 +848,9 @@
 
 **验收**
 
-- [ ] `.venv/bin/agent-gateway --export-contracts` 后 `--check-contracts` 退出码 0；utility 契约副本与 gateway 逐字节一致
-- [ ] `contracts/observability.json` 覆盖新增事件且与源码发点一致；`contracts/data.json` 覆盖新数据文件
-- [ ] 文档包含新增配置键、JWT 配置示例、项目配置 schema、迁移/回滚步骤与多租户部署说明
+- [x] `.venv/bin/agent-gateway --export-contracts` 后 `--check-contracts` 退出码 0；utility 契约副本与 gateway 逐字节一致
+- [x] `contracts/observability.json` 覆盖新增事件且与源码发点一致；`contracts/data.json` 覆盖新数据文件
+- [x] 文档包含新增配置键、JWT 配置示例、项目配置 schema、迁移/回滚步骤与多租户部署说明
 
 **验证**
 
@@ -859,10 +859,10 @@
 
 **依赖 / 规模**：T12,T13,T15,T16,T19 / M
 
-- [ ] 步骤 1：导出一致契约并同步 utility 副本与生成文件
-- [ ] 步骤 2：更新两仓 README/CLAUDE/docs 与迁移说明
-- [ ] 步骤 3：运行两仓契约、schema、文档契约与过拟合检查
-- [ ] 步骤 4：核对契约 diff 与源码一致
+- [x] 步骤 1：导出一致契约并同步 utility 副本与生成文件
+- [x] 步骤 2：更新两仓 README/CLAUDE/docs 与迁移说明
+- [x] 步骤 3：运行两仓契约、schema、文档契约与过拟合检查
+- [x] 步骤 4：核对契约 diff 与源码一致
 
 ### G3 阶段 3 收口
 
@@ -879,9 +879,9 @@
 
 **验收**
 
-- [ ] 可观测性验收、路径与配置攻击暴力测试、实跑项目工具/LLM 路由/utility、VM `utility-env` 隔离 E2E 通过并留证
-- [ ] `project_impact` 影响点报告覆盖 T17-T20 改动符号；两次独立 Review 阻断/应修项全部关闭
-- [ ] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
+- [x] 可观测性验收、路径与配置攻击暴力测试、实跑项目工具/LLM 路由/utility、VM `utility-env` 隔离 E2E 通过并留证
+- [x] `project_impact` 影响点报告覆盖 T17-T20 改动符号；两次独立 Review 阻断/应修项全部关闭
+- [x] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
 
 **验证**
 
@@ -890,20 +890,20 @@
 
 **依赖 / 规模**：T20 / M
 
-- [ ] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
-- [ ] 步骤 2：运行阶段 3 暴力测试（路径逃逸/符号链接/配置 fuzz/敏感键/LLM 故障）并修复
-- [ ] 步骤 3：真实启动 gateway 与 utility/CLI 实跑项目配置、路径白名单与 LLM profile 并落盘
-- [ ] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
-- [ ] 步骤 5：在 VM `utility-env` 复跑阶段 3 场景并清理环境
-- [ ] 步骤 6：个人本机只读 smoke（设置、项目配置、MCP、LLM 调用）与租户项目隔离实测并落盘
-- [ ] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
-- [ ] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
-- [ ] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
+- [x] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
+- [x] 步骤 2：运行阶段 3 暴力测试（路径逃逸/符号链接/配置 fuzz/敏感键/LLM 故障）并修复
+- [x] 步骤 3：真实启动 gateway 与 utility/CLI 实跑项目配置、路径白名单与 LLM profile 并落盘
+- [x] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
+- [x] 步骤 5：在 VM `utility-env` 复跑阶段 3 场景并清理环境
+- [x] 步骤 6：个人本机只读 smoke（设置、项目配置、MCP、LLM 调用）与租户项目隔离实测并落盘
+- [x] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
+- [x] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
+- [x] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
 
 ### 检查点 D（T17-T20、G3）
 
-- [ ] 项目统一配置在 gateway 与 utility 一致读取，路径白名单生效，LLM profile 路由正确
-- [ ] 两仓契约/生成器/文档/迁移说明同步通过
+- [x] 项目统一配置在 gateway 与 utility 一致读取，路径白名单生效，LLM profile 路由正确
+- [x] 两仓契约/生成器/文档/迁移说明同步通过
 
 ## 阶段 4：最终验证与全量收口（T21-T22、G4）
 

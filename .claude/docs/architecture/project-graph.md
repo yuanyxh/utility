@@ -68,6 +68,7 @@
 - **扩展名唯一源**：python `services/graph/constants.py` 是扩展名/语言族唯一表；Swift 侧对应 `GraphProtocol.languagesByExtension`，只用于 watcher 事件过滤，并由契约脚本断言一致。
 - **Watcher 入图白名单**：`FileWatcher.processChanges` 只把 `ScannerConfig.shouldInclude` 通过且是普通文件的路径发给 indexer；目录与无 parser 扩展名在客户端截断，不再依赖 indexer 报错。
 - **解析器独立降级**：`parsers/__init__.py` 逐语言 try-import，缺一个 grammar 只禁用该语言，ping 仍可用。
+- **项目白名单（阶段 3）**：`project_lookup`/`project_impact` 与建图只接受租户注册表 `<tenant_root>/projects.json`（或租户配置 `projects`）中的 `project_id` 或登记路径；未登记、相对路径、`..` 与符号链接越界返回 `project_path_denied` 且不读文件、不建图；注册表损坏移入废纸篓并拒绝请求。
 - **常驻进程单线程**：stdin 请求串行处理；DB 写与解析在同一线程。
 - **日志单一入口**：graph logger 只能由 `services/graph/logging_setup.py` 创建，模块级 `setup_logging("graph")` 会让先 import 者决定路径。
 - **退出**：`Darwin.exit` 跳过 defer，`AgentRunner` 必须显式 `watcher.stop()` → `graph.stop()`；PID 由 `onProcessChange` 回填供信号处理使用。索引器 `main()` 的 `finally` 把自己从 `indexer.json` 移除。

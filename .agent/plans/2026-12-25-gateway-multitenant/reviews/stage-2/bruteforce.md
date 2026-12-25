@@ -18,7 +18,7 @@
 主机执行：
 
 ```bash
-cd /Users/yuanyxh/Documents/selfdata/projects/agent-gateway
+cd <repo-root>/agent-gateway
 PYTHONPATH=src .venv/bin/python -m unittest tests.bruteforce.test_stage2_layers_runtime -v
 ```
 

@@ -365,6 +365,8 @@ ai:
   model: "your-model"
 ```
 
+Project-level configuration is unified in `<project>/.agent-gateway/config.json`: v1 top-level `includes`/`excludes`/`languages` and v2 `graph.*` are both read, plus `project`, `ownership`, `memory` (`scope`/`retrievalMode`) and `llm.providerProfile`; projects must be registered in the gateway tenant `projects.json`, and path escapes return `project_path_denied`. LLM profiles live in gateway `agent-gateway.yaml` (`llm.profiles`/`llm.defaultProfile`); project config and `X-Gateway-Profile` reference profile names only, with keys from user config or `apiKeyEnv`.
+
 ## Packaging
 
 ```bash

@@ -107,6 +107,12 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - 锚点与摘要：schema 演进 v7→v12（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引、v12 `scopes`/`networks` 表与各表 `scope_id` 列及旧数据默认个人 scope 回填，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
+### 多租户与项目配置（阶段 3）
+- 项目统一配置 `.agent-gateway/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据。
+- 项目必须在 gateway 租户 `projects.json` 或租户配置 `projects` 登记；`project_lookup`/`project_impact` 只接受 `project_id` 或登记路径，越界返回 `project_path_denied`。
+- gateway 契约 `config.json`/`tools.json`/`observability.json` 变更后需逐字节同步 `Sources/Gateway/` 并运行 `gen-config-schema.py`/`gen-contracts.py`。
+- `ProviderConfig.profile` 对应 gateway proxy provider `profile` 字段，用于按 profile 选择上游。
+
 ## 设计原则
 - 最小暴露：内部实现 private/fileprivate，仅暴露必要 public/internal API；不在 AppDelegate 暴露内部属性
 - 解耦：视图与逻辑分离，Service/Manager 不依赖 NSView/NSWindow/NSViewController；`PasteHelper`/`SelectedTextService`/`Translator`/`OCRService` 无视图依赖

@@ -220,3 +220,4 @@
   默认即生产推荐值，改用户 `config.yaml` 的 `mcp.brain` 后重启生效。
 - 默认模板 `default-config.yaml` 中 `brain` 必须与 `neuron` 平级（`mcp.brain`），
   不能嵌在 `mcp.neuron` 下——宿主 `Codable` 只解码 `MCPConfig.brain`。
+- 多租户（阶段 3）：记忆 schema v12 的 `scopes`/`networks` 与 scope 字段按租户身份隔离，项目通过租户 `projects.json` 白名单绑定（`project_id`/`root`/`scope_id`/`tenant_id`）；项目配置 `memory.scope`/`retrievalMode` 只影响作用域选择，跨 scope 提升走显式 promotion 与审计，宿主不直接编辑作用域数据。

@@ -75,3 +75,6 @@
 ### i18n 补充
 - 本仓 JSON 只保留 Swift 用到的键；`mcp` / `proxy` 已随 RSS 上移全部迁到 gateway
 - 语言无关的路径/默认值常量（季度目录名、Clash 节点名）两语言取同值，避免切换语言后路径漂移
+
+### 工作区项目摘要（阶段 3）
+- `WorkspaceSidebarView` 展示项目路径与 `ScannerConfig.projectSummary`（租户 · 组织 · 部门 · 负责人 · `llm:<profile>`），摘要来自项目 `.agent-gateway/config.json`；仅展示非敏感归属与 profile 名，不读取或回显密钥。
