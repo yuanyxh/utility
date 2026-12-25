@@ -258,13 +258,13 @@
 
 ## 阶段 1：多用户与数据面（T6-T11）
 
-- [ ] T6 请求上下文多用户扩展与 IPC/worker 传递（依赖：T2,T4，规模：M）
-- [ ] T7 Scope 解析、层级与 ScopeFilter 注入（依赖：T2,T6，规模：M）
-- [ ] T8 记忆数据面 scope 化（依赖：T7，规模：M）
-- [ ] T9 检索臂、图工具与按 id 操作的 scope 化（依赖：T7,T8，规模：M）
-- [ ] T10 多用户画像：self 锚点、实体、别名、锚点摘要（依赖：T8,T9，规模：M）
-- [ ] T11 cold 层 scope（依赖：T8,T9，规模：M）
-- [ ] G1 阶段 1 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T10,T11，规模：M）
+- [x] T6 请求上下文多用户扩展与 IPC/worker 传递（依赖：T2,T4，规模：M）
+- [x] T7 Scope 解析、层级与 ScopeFilter 注入（依赖：T2,T6，规模：M）
+- [x] T8 记忆数据面 scope 化（依赖：T7，规模：M）
+- [x] T9 检索臂、图工具与按 id 操作的 scope 化（依赖：T7,T8，规模：M）
+- [x] T10 多用户画像：self 锚点、实体、别名、锚点摘要（依赖：T8,T9，规模：M）
+- [x] T11 cold 层 scope（依赖：T8,T9，规模：M）
+- [x] G1 阶段 1 收口：可观测性/暴力测试/实跑/影响点/两次 Review/VM E2E/实测/提交推送（依赖：T10,T11，规模：M）
 
 ### T6 请求上下文多用户扩展与 IPC/worker 传递
 
@@ -283,9 +283,9 @@
 
 **验收**
 
-- [ ] 同租户两个用户（不同 JWT sub）请求都被接受并进入各自上下文；跨租户/错 root/空 user 均拒绝
-- [ ] IPC 信封缺 principal/scope 时拒绝；worker 内 `current_tenant_context()`/scope 始终为请求主体；不再回退 `default_local()`
-- [ ] agent_id 在 JWT 模式下由 claims 决定，伪造入参不生效
+- [x] 同租户两个用户（不同 JWT sub）请求都被接受并进入各自上下文；跨租户/错 root/空 user 均拒绝
+- [x] IPC 信封缺 principal/scope 时拒绝；worker 内 `current_tenant_context()`/scope 始终为请求主体；不再回退 `default_local()`
+- [x] agent_id 在 JWT 模式下由 claims 决定，伪造入参不生效
 
 **验证**
 
@@ -294,11 +294,11 @@
 
 **依赖 / 规模**：T2,T4 / M
 
-- [ ] 步骤 1：写多用户 resolver、IPC 严格校验、worker 上下文隔离测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 RequestContext/Principal 传递、MembershipResolver、IPC/worker 改动
-- [ ] 步骤 4：运行测试与全量 unittest 确认无回归
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写多用户 resolver、IPC 严格校验、worker 上下文隔离测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 RequestContext/Principal 传递、MembershipResolver、IPC/worker 改动
+- [x] 步骤 4：运行测试与全量 unittest 确认无回归
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T7 Scope 解析、层级与 ScopeFilter 注入
 
@@ -317,9 +317,9 @@
 
 **验收**
 
-- [ ] scope 层级父子可配置（任意 scope_type），可解析多级链；未知/他租户 scope 拒绝
-- [ ] 三种模式的 `ScopeFilter` 结果符合定义；项目声明的 `retrievalMode` 不得超过 JWT 授权范围（取交集，未授权则拒绝）
-- [ ] 缺 active scope 且无默认时不静默回退，返回 `scope_invalid`
+- [x] scope 层级父子可配置（任意 scope_type），可解析多级链；未知/他租户 scope 拒绝
+- [x] 三种模式的 `ScopeFilter` 结果符合定义；项目声明的 `retrievalMode` 不得超过 JWT 授权范围（取交集，未授权则拒绝）
+- [x] 缺 active scope 且无默认时不静默回退，返回 `scope_invalid`
 
 **验证**
 
@@ -328,11 +328,11 @@
 
 **依赖 / 规模**：T2,T6 / M
 
-- [ ] 步骤 1：写层级解析、三模式、越权拒绝测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 `core/scope.py` 与 pipeline 注入
-- [ ] 步骤 4：运行测试确认通过
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写层级解析、三模式、越权拒绝测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 `core/scope.py` 与 pipeline 注入
+- [x] 步骤 4：运行测试确认通过
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T8 记忆数据面 scope 化
 
@@ -350,9 +350,9 @@
 
 **验收**
 
-- [ ] 两个用户各自写入、检索、归档、忘记、清理互不可见/不可改；按 id 读取他用户节点返回 `not_found`
-- [ ] outbox 投影按 job.scope_id 恢复上下文；孤儿清理不跨 scope 误删
-- [ ] 快照导出仅含目标 scope（租户整库快照标记 `scope_ids=all` 且需管理员权限）
+- [x] 两个用户各自写入、检索、归档、忘记、清理互不可见/不可改；按 id 读取他用户节点返回 `not_found`
+- [x] outbox 投影按 job.scope_id 恢复上下文；孤儿清理不跨 scope 误删
+- [x] 快照导出仅含目标 scope（租户整库快照标记 `scope_ids=all` 且需管理员权限）
 
 **验证**
 
@@ -361,11 +361,11 @@
 
 **依赖 / 规模**：T7 / M
 
-- [ ] 步骤 1：写两用户 × hot/投影/outbox/归档/生命周期/快照隔离测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 hot/投影/outbox/lifecycle/archive/service/快照 scope 化
-- [ ] 步骤 4：运行测试与全量 unittest
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写两用户 × hot/投影/outbox/归档/生命周期/快照隔离测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 hot/投影/outbox/lifecycle/archive/service/快照 scope 化
+- [x] 步骤 4：运行测试与全量 unittest
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T9 检索臂、图工具与按 id 操作的 scope 化
 
@@ -383,9 +383,9 @@
 
 **验收**
 
-- [ ] 同租户两用户召回结果不串；冷层、lexical、semantic、associative、episode/边扩展均只返回可读 scope
-- [ ] 按 node id 越权读取/删除/改状态被拒绝且无副作用
-- [ ] `visible_to` 的 `user-only`/`agent-specific` 语义在 JWT 模式下按 Principal 生效
+- [x] 同租户两用户召回结果不串；冷层、lexical、semantic、associative、episode/边扩展均只返回可读 scope
+- [x] 按 node id 越权读取/删除/改状态被拒绝且无副作用
+- [x] `visible_to` 的 `user-only`/`agent-specific` 语义在 JWT 模式下按 Principal 生效
 
 **验证**
 
@@ -394,11 +394,11 @@
 
 **依赖 / 规模**：T7,T8 / M
 
-- [ ] 步骤 1：写跨用户召回/扩展/越权 id 测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：改造各 arm、图工具、service 工具、autocalibrate/rebuild 与 `visible_to`
-- [ ] 步骤 4：运行测试与全量 unittest
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写跨用户召回/扩展/越权 id 测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：改造各 arm、图工具、service 工具、autocalibrate/rebuild 与 `visible_to`
+- [x] 步骤 4：运行测试与全量 unittest
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T10 多用户画像：self 锚点、实体、别名、锚点摘要
 
@@ -417,9 +417,9 @@
 
 **验收**
 
-- [ ] 两用户在各自 scope 都有独立 self 锚点，A 的事实/画像/相关画像不出现在 B
-- [ ] 同名实体不跨用户合并；跨 scope 只产生提案；别名按 scope 解析
-- [ ] 锚点摘要按 scope 生成/刷新/重判，不互相覆盖；`tool_anchor_list` 只返回可读 scope
+- [x] 两用户在各自 scope 都有独立 self 锚点，A 的事实/画像/相关画像不出现在 B
+- [x] 同名实体不跨用户合并；跨 scope 只产生提案；别名按 scope 解析
+- [x] 锚点摘要按 scope 生成/刷新/重判，不互相覆盖；`tool_anchor_list` 只返回可读 scope
 
 **验证**
 
@@ -428,11 +428,11 @@
 
 **依赖 / 规模**：T8,T9 / M
 
-- [ ] 步骤 1：写双用户 self/实体/别名/合并/摘要测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 per-scope self、实体/别名约束、合并隔离、摘要 scope 化
-- [ ] 步骤 4：运行测试与全量 unittest
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写双用户 self/实体/别名/合并/摘要测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 per-scope self、实体/别名约束、合并隔离、摘要 scope 化
+- [x] 步骤 4：运行测试与全量 unittest
+- [x] 步骤 5：运行 ruff/mypy
 
 ### T11 cold 层 scope
 
@@ -450,9 +450,9 @@
 
 **验收**
 
-- [ ] 两用户相同 `source_file + content` 写入得到不同 point，不覆盖
-- [ ] 两用户 cold 召回/归档/校准/投影/矛盾检测互不可见
-- [ ] 旧 cold 点（无 scope）迁移后按 user_id 归属默认个人 scope，无 scope 缺失查询
+- [x] 两用户相同 `source_file + content` 写入得到不同 point，不覆盖
+- [x] 两用户 cold 召回/归档/校准/投影/矛盾检测互不可见
+- [x] 旧 cold 点（无 scope）迁移后按 user_id 归属默认个人 scope，无 scope 缺失查询
 
 **验证**
 
@@ -461,11 +461,11 @@
 
 **依赖 / 规模**：T8,T9 / M
 
-- [ ] 步骤 1：写 cold 覆盖、召回、归档、校准、矛盾检测跨用户测试
-- [ ] 步骤 2：运行确认失败
-- [ ] 步骤 3：实现 cold point id、payload、所有 cold 路径过滤与迁移回填
-- [ ] 步骤 4：运行测试与全量 unittest
-- [ ] 步骤 5：运行 ruff/mypy
+- [x] 步骤 1：写 cold 覆盖、召回、归档、校准、矛盾检测跨用户测试
+- [x] 步骤 2：运行确认失败
+- [x] 步骤 3：实现 cold point id、payload、所有 cold 路径过滤与迁移回填
+- [x] 步骤 4：运行测试与全量 unittest
+- [x] 步骤 5：运行 ruff/mypy
 
 ### G1 阶段 1 收口
 
@@ -482,9 +482,9 @@
 
 **验收**
 
-- [ ] 可观测性验收、随机越权矩阵与并发暴力测试、实跑双用户/双租户服务、VM `utility-env` 隔离 E2E 通过并留证
-- [ ] `project_impact` 影响点报告覆盖 T6-T11 改动符号；两次独立 Review 阻断/应修项全部关闭
-- [ ] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
+- [x] 可观测性验收、随机越权矩阵与并发暴力测试、实跑双用户/双租户服务、VM `utility-env` 隔离 E2E 通过并留证
+- [x] `project_impact` 影响点报告覆盖 T6-T11 改动符号；两次独立 Review 阻断/应修项全部关闭
+- [x] 定向与全量门禁退出码 0；按明确文件列表提交并推送两仓改动，工作区干净
 
 **验证**
 
@@ -493,20 +493,20 @@
 
 **依赖 / 规模**：T10,T11 / M
 
-- [ ] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
-- [ ] 步骤 2：运行阶段 1 暴力测试（随机越权矩阵、并发竞态、越权 id、payload 上限）并修复
-- [ ] 步骤 3：真实启动双用户/双租户服务实跑读写/召回/画像/cold 并落盘
-- [ ] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
-- [ ] 步骤 5：在 VM `utility-env` 复跑阶段 1 隔离场景并清理环境
-- [ ] 步骤 6：个人 local 单用户回归 smoke 与租户实测并落盘，确认不影响个人正常使用
-- [ ] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
-- [ ] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
-- [ ] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
+- [x] 步骤 1：执行阶段可观测性验收与脱敏扫描并落盘
+- [x] 步骤 2：运行阶段 1 暴力测试（随机越权矩阵、并发竞态、越权 id、payload 上限）并修复
+- [x] 步骤 3：真实启动双用户/双租户服务实跑读写/召回/画像/cold 并落盘
+- [x] 步骤 4：对改动符号执行 `project_impact` 并落盘影响点报告
+- [x] 步骤 5：在 VM `utility-env` 复跑阶段 1 隔离场景并清理环境
+- [x] 步骤 6：个人 local 单用户回归 smoke 与租户实测并落盘，确认不影响个人正常使用
+- [x] 步骤 7：独立 Review 1 → 修复 → 复核，落盘 `review-1.md`
+- [x] 步骤 8：独立 Review 2 → 修复 → 复核，落盘 `review-2.md`
+- [x] 步骤 9：按明确文件列表提交并推送两仓改动，记录提交哈希与 `git status --short`
 
 ### 检查点 B（T6-T11、G1）
 
-- [ ] 同租户两用户全链路隔离矩阵通过：读写/召回/扩展/画像/实体/cold/归档/快照
-- [ ] 本地单用户回归、现有单元测试全绿，无 `default_local()` 绕过新路径
+- [x] 同租户两用户全链路隔离矩阵通过：读写/召回/扩展/画像/实体/cold/归档/快照
+- [x] 本地单用户回归、现有单元测试全绿，无 `default_local()` 绕过新路径
 
 ## 阶段 2：分层与运行面（T12-T16）
 

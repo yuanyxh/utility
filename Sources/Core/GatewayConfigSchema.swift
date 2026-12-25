@@ -327,6 +327,7 @@ public enum GatewayConfigSchema {
         "server.auth.jwt.scopeClaim",
         "server.auth.jwt.tenantClaim",
         "server.auth.jwt.userClaim",
+        "server.auth.members",
         "server.auth.mode",
         "server.mcp.bind",
         "server.mcp.enabled",
