@@ -149,6 +149,7 @@ public enum GatewayConfigSchema {
         "memory.retention.midDays",
         "memory.retention.midQuality",
         "memory.retention.recencyWindowDays",
+        "memory.scopes",
         "memory.strength.accessReinforce",
         "memory.strength.coactivateInitialFactor",
         "memory.strength.coactivateReinforce",
