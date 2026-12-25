@@ -9,5 +9,6 @@ enum PromptGroupsGenerated {
         PromptGroup(id: "memory_brain", order: 40, runtime: .gateway),
         PromptGroup(id: "memory_anchor", order: 45, runtime: .gateway),
         PromptGroup(id: "quality", order: 50, runtime: .gateway),
+        PromptGroup(id: "other", order: 60, runtime: .gateway),
     ]
 }

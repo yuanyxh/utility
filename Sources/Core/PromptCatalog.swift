@@ -175,6 +175,10 @@ final class PromptCatalog {
         case "anchor_validate": L10n.Settings.promptNameAnchorValidate
         case "anchor_summary": L10n.Settings.promptNameAnchorSummary
         case "quality_score": L10n.Settings.promptNameQualityScore
+        case "usage_resolver": L10n.Settings.promptNameUsageResolver
+        case "summarize_text": L10n.Settings.promptNameSummarizeText
+        case "summarize_default_instruction":
+            L10n.Settings.promptNameSummarizeDefaultInstruction
         default: key
         }
     }

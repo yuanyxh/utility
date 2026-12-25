@@ -77,7 +77,7 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - `LLMTarget.ready` 与 `configured` 别混；**api_key 为空是合法的**（透传客户端 key）
 - 提示词在 gateway 仓 `prompts/<lang>/<feature>.md`，打包拷到 `Sources/Gateway/prompts/`；目录优先级：用户覆盖（`~/.config/utility/prompts/`，语言无关）→ 内置（当前语言 → `zh-Hans` 基线）
 - 提示词清单与分组元数据由 `contracts/prompts.json` 导出（`group`、`group_metadata` 的 id/order/runtime）；新增/删除提示词或分组须重导并运行 `check-prompts-contract.py` 与设置页分组文案；Swift 分组由 `PromptGroups.generated.swift` 生成
-- 设置页「提示词模板」可编辑全部 25 个提示词，覆盖唯一落盘 `~/.config/utility/prompts/<feature>.md`（恢复默认移入废纸篓）；旧 `translation.prompt`/`prompts.templates` 启动迁移后移除，不得重新引入内联模板配置键
+- 设置页「提示词模板」可编辑全部 28 个提示词，覆盖唯一落盘 `~/.config/utility/prompts/<feature>.md`（恢复默认移入废纸篓）；旧 `translation.prompt`/`prompts.templates` 启动迁移后移除，不得重新引入内联模板配置键
 - gateway 侧提示词保存后由宿主调用 `POST /api/prompts/reload` 清 `prompt_loader` 缓存；渲染**禁用** `str.format` / 逐 key 替换，必须按名字**一次性**替换；语言唯一判据 `L10n.resolvedLanguage()` / `GATEWAY_LANG`
 - 工具描述与参数描述固定英文，不进语言目录；参数描述只做 `inputSchema.description`，未登记的键抛 `MissingParamText`；`param.memory_content` 与 `TOOL_DESCRIPTIONS["remember"]` 必须同为三要素口径；`context` 只写情境/背景，**禁止**验证状态、待办与「为什么保留」类备注，`param.memory_context` 与 remember 描述同口径
 - 翻译请求必须 `thinking: enabled` + `reasoningEffort: low`；`target=auto` 输出为空或与可翻译输入相同时用固定方向重试一次（`TranslationRetryPolicy`），代码/URL/数字/缩写不重试

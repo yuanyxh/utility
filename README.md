@@ -257,7 +257,7 @@ Restart the MCP service from the menu bar after changing `mcp.*`.
 
 ### Prompt system
 
-Prompts are externalized to `agent-gateway`'s `prompts/<lang>/<feature>.md` files and exported to the host as `contracts/prompts.json` (25 prompts in 6 groups). Lookup order: `<config dir>/prompts/<feature>.md` (language-independent user override) → bundled `Gateway/prompts/<lang>/<feature>.md` (current language, falling back to `zh-Hans`) → L10n fallback for translation only. System prompts are not sent as `role=system`: the host and gateway fold system and content into a single user message (`---system_prompts` … `---system_prompts`, then `---content` … `---content`), keeping plain content when the system prompt is empty.
+Prompts are externalized to `agent-gateway`'s `prompts/<lang>/<feature>.md` files and exported to the host as `contracts/prompts.json` (28 prompts in 7 groups). Lookup order: `<config dir>/prompts/<feature>.md` (language-independent user override) → bundled `Gateway/prompts/<lang>/<feature>.md` (current language, falling back to `zh-Hans`) → L10n fallback for translation only. System prompts are not sent as `role=system`: the host and gateway fold system and content into a single user message (`---system_prompts` … `---system_prompts`, then `---content` … `---content`), keeping plain content when the system prompt is empty.
 
 | Group | Features |
 | --- | --- |
@@ -267,6 +267,7 @@ Prompts are externalized to `agent-gateway`'s `prompts/<lang>/<feature>.md` file
 | `memory_brain` | `entity_extract`, `fact_classify`, `entity_merge`, `contradiction`, `consolidate`, `neuron_link`, `replay_sequence`, `anchor_validate` |
 | `memory_anchor` | `anchor_summary` |
 | `quality` | `quality_score` |
+| `other` | `usage_resolver`, `summarize_text`, `summarize_default_instruction` |
 
 Settings → Prompts lists every prompt grouped by feature, prefilled with the current language's built-in body. A valid override shows a Customized badge, and Restore Default (shown as a bordered button when an override exists or the draft differs from the built-in body) moves the override to Trash. Saving validates placeholders and declared JSON output keys and writes `<config dir>/prompts/<feature>.md`. Swift-side prompts take effect on the next call; gateway-processed prompts take effect right after save through `POST /api/prompts/reload`, which clears the gateway process cache.
 
