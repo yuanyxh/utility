@@ -730,5 +730,7 @@
   "setup.snapshot_embedder_mismatch": "记忆快照的嵌入模型与当前配置不一致：{detail}，请切换到匹配模型或重新导出快照。",
   "setup.snapshot_point_mismatch": "记忆快照点数不一致：{detail}，请重新导出快照。",
   "setup.snapshot_failed": "记忆快照恢复失败（{code}）：{detail}",
-  "cli.archive_qdrant_help": "恢复 Qdrant 记忆存储的目标目录"
+  "cli.archive_qdrant_help": "恢复 Qdrant 记忆存储的目标目录",
+  "settings.field_provider_profile": "LLM Profile",
+  "settings.help_provider_profile": "可选 profile 名，供 X-Gateway-Profile 或项目 llm.providerProfile 匹配路由。"
 }

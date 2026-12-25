@@ -730,5 +730,7 @@
   "setup.snapshot_embedder_mismatch": "Memory snapshot embedder does not match the current model: {detail}. Use the matching model or re-export the snapshot.",
   "setup.snapshot_point_mismatch": "Memory snapshot point counts are inconsistent: {detail}. Re-export the snapshot.",
   "setup.snapshot_failed": "Memory snapshot restore failed ({code}): {detail}",
-  "cli.archive_qdrant_help": "Destination for the restored Qdrant memory store"
+  "cli.archive_qdrant_help": "Destination for the restored Qdrant memory store",
+  "settings.field_provider_profile": "LLM profile",
+  "settings.help_provider_profile": "Optional profile name matched by X-Gateway-Profile or project llm.providerProfile."
 }

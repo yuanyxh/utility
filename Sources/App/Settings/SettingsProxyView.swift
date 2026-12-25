@@ -212,6 +212,11 @@ private struct ProviderCard: View {
                 text: $provider.apiKey,
                 help: L10n.Settings.helpProviderApiKey,
             )
+            SettingsTextField(
+                title: L10n.Settings.fieldProviderProfile,
+                text: $provider.profile,
+                help: L10n.Settings.helpProviderProfile,
+            )
             SettingsStringList(
                 title: L10n.Settings.fieldProviderModels,
                 items: $provider.models,

@@ -95,12 +95,14 @@ modelProxy:
   # (the upstream model uses its models[0]).
   # apiFormat: anthropic | openai; protocol conversion is applied when the client format differs.
   # apiKey: provider key substituted when forwarding; if empty, the client key is passed through.
+  # profile: optional profile name matched by X-Gateway-Profile or project llm.providerProfile.
   providers: []
   # Example:
   #   - name: example
   #     url: 'https://api.example.com/anthropic'
   #     apiFormat: anthropic
   #     apiKey: ''
+  #     profile: corp
   #     models:
   #       - your-model
 

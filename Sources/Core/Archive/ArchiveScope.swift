@@ -46,6 +46,7 @@ extension ArchiveScope {
         case .config:
             append("config.yaml", as: "config/config.yaml", kind: .copy)
             append(GatewayConfigWriter.fileName, as: GatewayConfigWriter.archivePath, kind: .copy)
+            append("projects.json", as: "config/projects.json", kind: .copy)
             append(
                 GatewayDataContract.retrievalThresholds,
                 as: "config/\(GatewayDataContract.retrievalThresholds)",

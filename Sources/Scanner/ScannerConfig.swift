@@ -108,10 +108,11 @@ final class ScannerConfig {
         stamp = current
         let decoded = Self.readConfig(configPath)
         config = decoded ?? Config()
-        let project = config.project
+        let isV2 = (config.version ?? 1) >= 2
+        let project = isV2 ? config.project : nil
         projectID = project?.id?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         projectName = project?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let ownership = config.ownership
+        let ownership = isV2 ? config.ownership : nil
         tenant = ownership?.tenant?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         organization =
             ownership?.organization?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -119,16 +120,23 @@ final class ScannerConfig {
             ownership?.department?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         owner = ownership?.owner?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let configuredScope =
-            config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            isV2
+            ? config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            : ""
         memoryScope = configuredScope.isEmpty ? "personal" : configuredScope
         let configuredMode =
-            config.memory?.retrievalMode?.trimmingCharacters(in: .whitespacesAndNewlines)
-            ?? ""
+            isV2
+            ? config.memory?.retrievalMode?.trimmingCharacters(in: .whitespacesAndNewlines)
+                ?? ""
+            : ""
         retrievalMode =
             ["personal", "authorized", "global"].contains(configuredMode)
             ? configuredMode : "personal"
         llmProviderProfile =
-            config.llm?.providerProfile?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            isV2
+            ? config.llm?.providerProfile?.trimmingCharacters(in: .whitespacesAndNewlines)
+                ?? ""
+            : ""
         let graph = config.graph
         let hasConfig = decoded != nil
         let configuredIncludes = graph != nil ? graph?.includes : config.includes
@@ -144,7 +152,9 @@ final class ScannerConfig {
         let configuredLanguages =
             graph != nil ? (graph?.languages ?? []) : (config.languages ?? [])
         resolvedLanguages = Set(
-            configuredLanguages.map { $0.lowercased() }.filter { !$0.isEmpty })
+            configuredLanguages.map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            }.filter { !$0.isEmpty })
         includeRegexes = resolvedIncludes.compactMap {
             try? NSRegularExpression(pattern: Self.globToRegex($0))
         }
@@ -171,7 +181,8 @@ final class ScannerConfig {
         guard let decoded = try? JSONDecoder().decode(Config.self, from: data) else {
             return nil
         }
-        if let raw = decoded.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if (decoded.version ?? 1) >= 2,
+            let raw = decoded.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
             !raw.isEmpty, !isValidScopeID(raw)
         {
             return nil
@@ -239,7 +250,8 @@ final class ScannerConfig {
     }
 
     private static func globToRegex(_ pattern: String) -> String {
-        var out = "^"
+        let anchored = !pattern.contains("/") && !pattern.hasPrefix("!")
+        var out = anchored ? "^(?:.*/)?" : "^"
         let chars = Array(pattern)
         var index = 0
         while index < chars.count {

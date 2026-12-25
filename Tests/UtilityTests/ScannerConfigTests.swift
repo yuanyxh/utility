@@ -80,4 +80,27 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertEqual(config.memoryScope, "personal")
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
+
+    func testV1IgnoresV2SectionsAndGlobMatchesNested() throws {
+        let root = try makeProject(
+            """
+            {"version":1,"includes":["*.py"],"ownership":{"tenant":"acme","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"global"},"llm":{"providerProfile":"corp"}}
+            """)
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.projectSummary, "")
+        XCTAssertEqual(config.memoryScope, "personal")
+        XCTAssertEqual(config.retrievalMode, "personal")
+        XCTAssertEqual(config.llmProviderProfile, "")
+        XCTAssertTrue(config.shouldInclude("src/app.py"))
+    }
+
+    func testV2LanguageWhitespaceIsTrimmed() throws {
+        let root = try makeProject(
+            """
+            {"version":2,"graph":{"includes":["src/**"],"languages":[" Python "]}}
+            """)
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.resolvedLanguages, ["python"])
+        XCTAssertTrue(config.shouldInclude("src/app.py"))
+    }
 }

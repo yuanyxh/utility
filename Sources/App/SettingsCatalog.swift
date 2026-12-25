@@ -107,6 +107,7 @@ enum SettingsCatalog {
         "modelProxy.providers.url",
         "modelProxy.providers.apiFormat",
         "modelProxy.providers.apiKey",
+        "modelProxy.providers.profile",
         "modelProxy.providers.models",
         "modelProxy.clientAccel.enabled",
         "modelProxy.clientAccel.replaceDefaults",
