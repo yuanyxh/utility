@@ -100,8 +100,8 @@ enum GatewayEntry {
 /// Environment variable names Swift injects into Python scripts (cross-language contract).
 ///
 /// The same name has **two injection points**: `PythonScriptRunner.baseEnvironment()` (the common layer for all scripts)
-/// and the inline cmd of `AppDelegate`'s internal tasks (`TaskExecConfig.toProcess()` sets no environment,
-/// so the subprocess only inherits the App environment, and tasks must assemble it fully themselves). When literals are scattered, a rename is bound to miss one place,
+/// and the inline cmd of `AppDelegate`'s internal tasks (`TaskExecConfig.toProcess()` inherits the App
+/// environment with `GATEWAY_TENANTS` stripped, and tasks inline the remaining overrides themselves). When literals are scattered, a rename is bound to miss one place,
 /// and the symptom of a miss is the Python side reading an empty value and the feature silently degrading (e.g. `config.ai_api_key()` returns "",
 /// and summary and embedding grind to a silent halt). Hence all cross-language env vars are registered here; env vars used only inside a single script are not included.
 enum EnvKeys {

@@ -35,9 +35,10 @@
 
 ## 项目配置与多租户（阶段 3）
 
-- `<stateDir>/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先；v1 忽略 v2 专属段），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）、`memory`（scope/retrievalMode）与 `llm`（providerProfile）；`ScannerConfig` 的 `projectSummary` 展示归属与 `llm:<profile>`，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
+- `<project_root>/.agent-gateway/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先；v1 忽略 v2 专属段），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）、`memory`（scope/retrievalMode）与 `llm`（providerProfile）；`ScannerConfig` 的 `projectSummary` 展示归属与 `llm:<profile>`，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
 - `memory.scope` 按 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$` 校验，非法值使项目配置整体回退默认；`retrievalMode` 仅接受 `personal`/`authorized`/`global`，其他回退 `personal`；非字符串数组项被忽略而非使整份配置失效。
-- 项目状态目录解析与 gateway 一致：`GATEWAY_PROJECT_DIR` 环境变量 → `agent-gateway.yaml`（`GATEWAY_CONFIG` 或默认配置目录）中的 `graph.stateDir` → `.agent-gateway`；`FileWatcher` 与默认排除规则使用同一目录。
+- 项目声明配置固定 `<project_root>/.agent-gateway/config.json`；gateway 项目状态（`graph.sqlite`/锁/日志/索引标记）默认位于 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`，`GATEWAY_PROJECT_DIR`/`graph.stateDir` 仅允许相对路径并解析到租户 root 内（绝对或越界拒绝 `project_path_denied`）；命名租户需匹配 `ownership.tenant`；旧项目内 `.agent-gateway/graph.sqlite` 不迁移。
 - include/exclude 采用 gitignore 风格 glob：无 `/` 的模式匹配任意深度，尾 `/` 等价 `**`，支持 `!` 取反（后匹配者优先）、`[...]` 字符类与 `\` 转义。
 - `ProviderConfig.profile` 写入 proxy provider 的 `profile` 字段；项目 `llm.providerProfile` 只存 profile 名，凭据留用户配置/环境变量，不进入项目文件或界面回显。
-- gateway 契约 `config.json`/`tools.json`/`observability.json` 同步到 `Sources/Gateway/` 并重跑 `gen-config-schema.py`、`gen-contracts.py`。
+- gateway 契约 `contracts/*.json` 变更后逐字节同步到 `Sources/Gateway/` 并重跑 `gen-contracts.py`、`gen-contracts.py --check`、`check-contracts.py`；JWT `writable_scope_ids`/错误码 `scope_forbidden`/`rate_limited`/JWKS 配置键/`schema v13` 均已进入契约。
+- 桌面宿主固定本地单租户 `local`（`tenantEnvironment()` 只注入 `GATEWAY_TENANT_ID=local`/root/user，不注入 `GATEWAY_TENANTS`；任务子进程启动环境同样剥离 `GATEWAY_TENANTS`）；多租户成员、JWT、supervisor 与项目租户配置只部署在独立 gateway。

@@ -23,13 +23,11 @@ struct WorkspaceProjectRegistry {
     private struct Entry: Codable, Equatable {
         var projectID: String
         var root: String
-        var scopeID: String
         var tenantID: String
 
         enum CodingKeys: String, CodingKey {
             case projectID = "project_id"
             case root
-            case scopeID = "scope_id"
             case tenantID = "tenant_id"
         }
     }
@@ -47,22 +45,18 @@ struct WorkspaceProjectRegistry {
     private let fileURL: URL
     private let lockURL: URL
     private let tenantID: String
-    private let scopeID: String
     private let fileManager: FileManager
 
     init(
         fileURL: URL = AppPaths.configDir.appendingPathComponent("projects.json"),
         lockURL: URL? = nil,
         tenantID: String = GatewayRuntimeContract.defaultTenantID,
-        userID: String = NSUserName(),
         fileManager: FileManager = .default,
     ) {
         self.fileURL = fileURL
         self.lockURL =
             lockURL ?? fileURL.deletingLastPathComponent().appendingPathComponent("projects.lock")
         self.tenantID = tenantID
-        self.scopeID = UnixSocketIPC.Tenant.personalScopeID(
-            tenantID: tenantID, userID: userID)
         self.fileManager = fileManager
     }
 
@@ -72,8 +66,7 @@ struct WorkspaceProjectRegistry {
             var changed = false
             for workspace in workspaces {
                 guard let root = Self.existingDirectoryRoot(workspace.path) else { continue }
-                let entry = Entry(
-                    projectID: workspace.id, root: root, scopeID: scopeID, tenantID: tenantID)
+                let entry = Entry(projectID: workspace.id, root: root, tenantID: tenantID)
                 if let index = entries.firstIndex(where: {
                     $0.tenantID == tenantID && $0.projectID == workspace.id
                 }) {
@@ -164,13 +157,7 @@ struct WorkspaceProjectRegistry {
                 .trimmingCharacters(in: .whitespacesAndNewlines),
             tenant == tenantID
         else { return nil }
-        guard
-            let rawScope = Self.pythonOr(item["scope_id"], .string(scopeID)),
-            let scope = Self.pythonString(rawScope)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-            Self.isValidScopeID(scope)
-        else { return nil }
-        return Entry(projectID: projectID, root: root, scopeID: scope, tenantID: tenant)
+        return Entry(projectID: projectID, root: root, tenantID: tenant)
     }
 
     private func writeUnlocked(_ entries: [Entry]) throws {
@@ -233,18 +220,6 @@ struct WorkspaceProjectRegistry {
     private static func rootString(_ value: ConfigValue?) -> String? {
         guard case .string(let text)? = value else { return nil }
         return text
-    }
-
-    private static func isValidScopeID(_ value: String) -> Bool {
-        let bytes = Array(value.utf8)
-        guard (1...192).contains(bytes.count), let first = bytes.first else { return false }
-        func isAlphaNumeric(_ byte: UInt8) -> Bool {
-            (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
-        }
-        guard isAlphaNumeric(first) else { return false }
-        return bytes.allSatisfy {
-            isAlphaNumeric($0) || $0 == 46 || $0 == 95 || $0 == 58 || $0 == 45
-        }
     }
 
     private static func normalizedRoot(_ raw: String) -> String? {

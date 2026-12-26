@@ -8,6 +8,7 @@
 - 本仓 `Sources/Gateway/*.json` 是 byte-for-byte 副本，`Sources/Gateway/README.md` 说明来源与拷贝流程；生成物与副本禁止手改。
 - 契约字段、错误码、枚举、服务名、端点、默认值与文件名常量由 gateway 定义；本仓不反向修改契约。需要变更时先在 gateway 仓登记并导出，再同步副本、重新生成 Swift 常量并跑校验。
 - 阶段 3 新增契约面：`config.json` 的 `llm.profiles`/`llm.defaultProfile`/`projects` 键，`tools.json` 的 `project_lookup`/`project_impact` `project_id` 参数，`observability.json` 的 `llm_profile_resolved` 字段；宿主同步后运行 `gen-config-schema.py`、`gen-contracts.py --check` 与 `check-contracts.py`。
+- 多租户加固新增契约面：`api.json` 的 `authentication`（`local`/`jwt`、JWT claims `tenant_id`/`sub`/`agent_id`/`scope_ids`/`writable_scope_ids`/`active_scope_id`、成员配置）与 `POST /api/memories/promote`、`POST /api/memory/network/promote` 路由；`conventions.json` 的 `scope_forbidden`(403)、`rate_limited`(429) 与租户项目状态路径 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`；`graph-protocol.json` 的只读项目声明配置 `<project_root>/.agent-gateway/config.json`、`state_dir`（`tenant_default`/`resolution_order`/相对路径解析）与 `refresh_lock`；`memory.json` 的 schema v13（`memory_schema_version`/`schema_version_of_sqlite`）；`observability.json` 的 graph 渠道租户路径与认证/迁移事件；`config.json` 的 `server.auth.jwt.jwksTtlSeconds`/`jwksMaxStaleSeconds`/`jwksMinRefreshSeconds`/`jwksFetchTimeoutSeconds`；`tools.json` 的 `project_id`/`project_path` 参数；宿主同步后运行 `gen-contracts.py --check`、`check-contracts.py` 与 `check-doc-contracts.py`。
 - gateway 源码、测试与 CI 不读取本仓文件、配置或脚本；本仓脚本只负责消费者校验。
 
 ## 契约与生成物

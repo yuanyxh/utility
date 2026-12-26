@@ -428,3 +428,21 @@
 - VM 实测发现并修复（gateway）：① `HotMemoryArm` 在 authorized/global 下传空实体过滤被 mem0 拒绝，改传通配 `user_id="*"` 并由 `metadata_visible` 后过滤（新增回归测试）；② mem0 `Qdrant/bm25` 稀疏编码器未使用配置缓存目录（本地 app 未注入 `FASTEMBED_CACHE_PATH` 时在线下载到临时目录、离线阻塞并触发健康看门狗），改为按布局 `fastembed_cache_dir` 传入（新增测试）；离线测试环境将 Qdrant/bm25 模型缓存预置到配置缓存目录。
 - 清理：VM 测试 app/临时目录移入 VM `~/.Trash`，移除注入的临时 SSH 公钥；宿主临时脚本/缓存移入宿主 `~/.Trash`；无测试进程残留。
 - 限制：离线 VM 无 `en_core_web_sm` 与 reranker 模型（按设计降级，不影响隔离结论）；多租户未覆盖桌面 app 守护路径（宿主无 GATEWAY_TENANTS 注入）；测试 app 副本替换 wheel 后做了 ad-hoc 重签（二进制未变）。
+
+## 2026-12-26 VM L3：多租户隔离加固 local 全路径 + JWT 双租户实跑
+
+- Level: virtual-machine（L3 隔离实跑）。VM `utility-env`（Lume 0.7.0），真实打包 `Utility-1.3.43.app`（宿主/VM 二进制 SHA-256 `372e4a35…` 一致），VM 经 GUI 会话启动隔离 HOME（`/tmp/e2e-mt/home`，合成 `config.yaml`，不复制生产配置/数据/凭据；仅 dummy LLM key）。
+- 被测：utility `run-tests.sh`/`e2e-settings.sh`/`e2e-isolated.sh`；VM 内真实打包 app 首启 wheel 安装、三角色 ready、MCP remember/recall/memory_get、项目自动登记与 agent 建图/watcher、任务 e2e-task/task_state、重启与优雅退出；同一安装包 venv wheel 直启 supervisor+edge+token-proxy 两租户两用户 JWT E2E（proxy 鉴权、个人/共享 scope 读写、self 隔离、项目/ownership、promotion、metrics/trace、worker 故障隔离、JWKS 轮换、并发 IPC）；VM 内安装包轮子运行 `test_schema_v13_migration.py` 6 tests OK。
+- 结果：`MT_E2E_OK`（9 项），local `LOCAL_MCP_OK`；v13 6/6；证据已复制 `.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/`（`final-gates.md`、`work/mt_e2e.out`、`work/mt_e2e.py`、本地/多租户日志）。
+- 隔离与合成数据：`tenant-a`/`tenant-b`、`user-a`/`user-b`、`admin-a`、`dept-x`、项目 `pa`/`pb`、mock 上游/页面 127.0.0.1:19200/19201、端口 19101/19102；不接触生产配置、SQLite、Qdrant、端口与进程；VM 内已存在的旧 `~/.config/utility` 配置未读取。
+- 环境说明：首次隔离 HOME 缺少 `Qdrant/bm25` 模型缓存导致 recall 阻塞触发应用健康看门狗重启；从宿主预取同源缓存到隔离 fastembed 目录后重启通过，未改业务代码。
+- 清理：VM 测试进程 0、四端口无监听；`/tmp/e2e-mt*` 移入 VM `~/.Trash`；VM 临时自动登录配置与 `/etc/kcpassword` 已撤销；`lume stop utility-env`；宿主 `/tmp` 临时产物 `trash` 清理。
+- 限制：真实打包 app 的 local 路径未触发真实 LLM 摘要成功（dummy key；`summarize_last_run` 未生成，计划 T16 未要求）；多租户在 VM 中用同一打包 wheel 直启角色（桌面宿主按设计不注入 `GATEWAY_TENANTS`）；未做 GUI 点击交互。
+
+## 2026-12-26 VM L3：除 UI 外全功能验证（部署版 Utility 1.3.43）
+
+- Level: virtual-machine（L3 隔离实跑）。VM `utility-env` 复制部署版 `/Applications/Utility.app`（二进制 SHA-256 `fb52cd14…` 与宿主一致），隔离 HOME `/tmp/e2e-all/home`、合成配置/数据/项目/笔记、dummy key、mock 上游与 RSS/页面 127.0.0.1:19310/19311；不触碰生产配置/数据/进程。
+- 结果：`VERIFY_ALL_OK`（56/56：MCP 全工具 + 动态 skill、项目工具、read_url/tool_resource、mesh service 工具、网关全部 `/api/*` 含 snapshot export/restore、quality、consolidation dry-run、retrieval、token-proxy 直通/双向协议转换/流式/分类器/改写/注记/路径/鉴权/usage）；`proxy-extra`（`/raw` 透明、`/open` 改写、注记剥离）通过；CLI 自检（config/settings/setup/workspace/archive/render/graph/rss/workspace 协议）、`-a` agent 建图与 watcher、三类任务 sh/js/py 与 `task_state`、摘要入口写入 `Extracts` 与 `summarize_last_run`、RSS fetch/mark-read/digest、部署包 wheel 复跑 `MT_E2E_OK` 9 项全部通过。
+- 证据：`.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/all-features-20261226/`（`README.md`、`verify-all.{out,json}`、脚本、输出与生成笔记）。
+- 限制：VM 无 tmux、无 shortcuts 配置、直连 Google 不可达（CLI `websearch` 合规返回 `network_error`；网关 `websearch_engine` 返回真实结果）；真实 LLM 用 mock 上游替代；冷启动时内置 `mcp-summary` 补触发早于 gateway edge ready 的竞态已记录，正常整点未等待验证。
+- 清理：优雅退出应用、终止 mock、8 个测试端口无监听、VM `/tmp/e2e-all*`/`/tmp/e2e-mt*` 移入 VM `~/.Trash`、临时 SSH 公钥行移除、VM 自动登录配置与 `/etc/kcpassword` 撤销；`lume stop utility-env`；宿主临时目录已 trash。

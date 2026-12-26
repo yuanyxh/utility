@@ -15,6 +15,19 @@ final class InternalTasksTests: XCTestCase {
         XCTAssertTrue(command.contains("MEMORY_SERVER_URL"))
     }
 
+    func testTaskProcessEnvironmentStripsTenantTable() {
+        let env = TaskExecConfig.sanitizedEnvironment(from: [
+            "GATEWAY_TENANTS": "[]",
+            "GATEWAY_TENANT_ID": "local",
+            "PATH": "/usr/bin",
+        ])
+        XCTAssertNil(env["GATEWAY_TENANTS"])
+        XCTAssertEqual(env["GATEWAY_TENANT_ID"], "local")
+        XCTAssertEqual(env["PATH"], "/usr/bin")
+        let process = TaskExecConfig.sh("echo ok").toProcess().task
+        XCTAssertNil(process.environment?["GATEWAY_TENANTS"])
+    }
+
     func testRSSDailyTaskModeFollowsCronPresence() {
         let scheduled = InternalTasks.rssDailyTask(executable: "/tmp/utility", cron: " 5 8 * * * ")
         XCTAssertEqual(scheduled.name, InternalTasks.rssDailyName)

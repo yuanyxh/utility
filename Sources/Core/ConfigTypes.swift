@@ -912,6 +912,16 @@ public enum TaskExecConfig: Codable {
         let errorPipe: Pipe
     }
 
+    /// Inherit the parent environment without the multi-tenant table: the desktop
+    /// host is a single-tenant local process and tasks must not see tenant routing.
+    static func sanitizedEnvironment(
+        from base: [String: String] = ProcessInfo.processInfo.environment,
+    ) -> [String: String] {
+        var env = base
+        env.removeValue(forKey: "GATEWAY_TENANTS")
+        return env
+    }
+
     /// Convert the config into a ProcessConfig
     func toProcess() -> ProcessConfig {
         let outPipe = Pipe()
@@ -919,6 +929,7 @@ public enum TaskExecConfig: Codable {
         let task = Process()
         task.standardOutput = outPipe
         task.standardError = errPipe
+        task.environment = Self.sanitizedEnvironment()
 
         switch self {
         case .sh(let cmd):

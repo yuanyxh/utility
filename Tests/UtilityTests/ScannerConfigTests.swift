@@ -104,12 +104,16 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
 
-    func testStateDirFollowsGatewayConfigAndEnv() throws {
+    func testProjectConfigIsFixedWhileStateDirFollowsGatewayConfigAndEnv() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("scanner-\(UUID().uuidString)", isDirectory: true)
+        let fixed = root.appendingPathComponent(GatewayGraphProtocol.stateDir)
         let custom = root.appendingPathComponent("custom-state")
         try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: fixed, withIntermediateDirectories: true)
         try Data("{\"version\":2,\"graph\":{\"includes\":[\"src/**\"]},\"project\":{\"id\":\"p1\"}}".utf8)
+            .write(to: fixed.appendingPathComponent(GatewayGraphProtocol.projectConfigFile))
+        try Data("{\"version\":2,\"project\":{\"id\":\"ignored\"}}".utf8)
             .write(to: custom.appendingPathComponent(GatewayGraphProtocol.projectConfigFile))
         let gatewayConfig = root.appendingPathComponent("gateway.yaml")
         try Data("graph:\n  stateDir: custom-state\n".utf8).write(to: gatewayConfig)

@@ -39,8 +39,7 @@ final class WorkspaceCoordinatorTests: XCTestCase {
             configProvider: { config },
         )
         let registry = WorkspaceProjectRegistry(
-            fileURL: dir.appendingPathComponent("projects.json"),
-            userID: "alice",
+            fileURL: dir.appendingPathComponent("projects.json")
         )
         let coordinator = WorkspaceCoordinator(
             documentController: controller,

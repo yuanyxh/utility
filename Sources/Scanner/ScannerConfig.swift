@@ -100,7 +100,9 @@ final class ScannerConfig {
         } else {
             statePath = (projectPath as NSString).appendingPathComponent(expanded)
         }
-        configPath = (statePath as NSString)
+        let fixedConfigDir = (projectPath as NSString)
+            .appendingPathComponent(GatewayGraphProtocol.stateDir)
+        configPath = (fixedConfigDir as NSString)
             .appendingPathComponent(GatewayGraphProtocol.projectConfigFile)
         let rootPrefix = (projectPath as NSString).standardizingPath
         let normalizedState = (statePath as NSString).standardizingPath

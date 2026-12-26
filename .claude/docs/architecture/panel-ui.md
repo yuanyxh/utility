@@ -77,4 +77,4 @@
 - 语言无关的路径/默认值常量（季度目录名、Clash 节点名）两语言取同值，避免切换语言后路径漂移
 
 ### 工作区项目摘要（阶段 3）
-- `WorkspaceSidebarView` 展示项目路径与 `ScannerConfig.projectSummary`（租户 · 组织 · 部门 · 负责人 · `llm:<profile>`），摘要来自项目 `<stateDir>/config.json`；仅展示非敏感归属与 profile 名，字段经控制字符/空白收敛与截断，含邮箱或疑似密钥值被丢弃，不读取或回显密钥。
+- `WorkspaceSidebarView` 展示项目路径与 `ScannerConfig.projectSummary`（租户 · 组织 · 部门 · 负责人 · `llm:<profile>`），摘要来自项目 `<project_root>/.agent-gateway/config.json`；仅展示非敏感归属与 profile 名，字段经控制字符/空白收敛与截断，含邮箱或疑似密钥值被丢弃，不读取或回显密钥。

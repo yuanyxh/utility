@@ -275,7 +275,7 @@ Legacy `translation.prompt` and `prompts.templates` are migrated into override f
 
 ### Project graph and agent mode
 
-`utility -a "<command>" [--dir <dir>]` launches an Agent CLI with the project graph maintained at `<project>/.agent-gateway/graph.sqlite`. The host starts the graph indexer, sends a `sync` reconciliation, mirrors file events through FSEvents, and exports `MCP_PORT` / `MINO_BRAIN_MCP_PORT` to the agent subprocess so `project_lookup` and `project_impact` can query it.
+`utility -a "<command>" [--dir <dir>]` launches an Agent CLI with the project graph maintained by the gateway at `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite` (local tenant root defaults to `~/.config/utility/`). The host starts the graph indexer, sends a `sync` reconciliation, mirrors file events through FSEvents, and exports `MCP_PORT` / `MINO_BRAIN_MCP_PORT` to the agent subprocess so `project_lookup` and `project_impact` can query it.
 
 ```bash
 utility -a "claude -p 'analyze this module'"
@@ -328,7 +328,7 @@ ditto ~/.config/utility.backup-<timestamp>/ ~/.config/utility/
 | Workspaces | `~/.config/utility/workspaces.json` | layout and workspace list | — |
 | Model cache | `~/.cache/utility/fastembed/`, `~/.cache/utility/models/` | embedder and reranker | `mcp.fastembedCacheDir` |
 | Logs | `~/.cache/utility/` | per-process logs | — |
-| Project graph | `<project>/.agent-gateway/graph.sqlite` | symbol and call graph | — |
+| Project graph | `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite` | symbol and call graph | — |
 
 ```bash
 tail -f ~/.cache/utility/debug.log                               # host trace
@@ -365,7 +365,7 @@ ai:
   model: "your-model"
 ```
 
-Project-level configuration is unified in `<stateDir>/config.json` (default `.agent-gateway`, resolved from `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir`): v1 top-level `includes`/`excludes`/`languages` and v2 `graph.*` are both read, plus `project`, `ownership`, `memory` (`scope`/`retrievalMode`) and `llm.providerProfile`; include/exclude use gitignore-style globs (`!` negation, trailing `/`, character classes), non-string language entries are ignored, and the workspace summary redacts emails/secret-like values. projects must be registered in the gateway tenant `projects.json` (the app mirrors local workspaces there on startup and workspace add/remove while preserving manual entries), and path escapes return `project_path_denied`. LLM profiles live in gateway `agent-gateway.yaml` (`llm.profiles`/`llm.defaultProfile`); project config and `X-Gateway-Profile` reference profile names only, with keys from user config or `apiKeyEnv`.
+Project-level declarative configuration lives in `<project>/.agent-gateway/config.json`; per-tenant gateway graph state defaults to `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/` (relative-only `graph.stateDir`/`GATEWAY_PROJECT_DIR`, named tenants need matching `ownership.tenant`, old in-project `graph.sqlite` is not migrated): v1 top-level `includes`/`excludes`/`languages` and v2 `graph.*` are both read, plus `project`, `ownership`, `memory` (`scope`/`retrievalMode`) and `llm.providerProfile`; include/exclude use gitignore-style globs (`!` negation, trailing `/`, character classes), non-string language entries are ignored, and the workspace summary redacts emails/secret-like values. projects must be registered in the gateway tenant `projects.json` (the app mirrors local workspaces there on startup and workspace add/remove while preserving manual entries), and path escapes return `project_path_denied`. LLM profiles live in gateway `agent-gateway.yaml` (`llm.profiles`/`llm.defaultProfile`); project config and `X-Gateway-Profile` reference profile names only, with keys from user config or `apiKeyEnv`. The utility desktop app is the local single-tenant host: it injects only `GATEWAY_TENANT_ID=local`/root/user, never `GATEWAY_TENANTS`; multi-tenant JWT/members/supervisor deployment is standalone agent-gateway only.
 
 ## Packaging
 

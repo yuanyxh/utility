@@ -2,7 +2,7 @@ import Foundation
 
 /// Thin client for the gateway-owned project graph.
 ///
-/// The gateway walks files, parses symbols and writes `.agent-gateway/graph.sqlite`.
+/// The gateway walks files, parses symbols and writes `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite`.
 /// This type only owns the resident process and forwards file events.
 final class GraphScanner {
     struct Summary {

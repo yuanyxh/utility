@@ -255,7 +255,7 @@ search:
     concurrency: 4
 
 # ---------- Project graph ----------
-# Dependency graph built into <project>/.agent-gateway/graph.sqlite in `utility -a` mode.
+# Dependency graph built into <tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite in `utility -a` mode.
 # If graphIndexer is unavailable the agent still starts and the graph is skipped.
 graph:
   enabled: true

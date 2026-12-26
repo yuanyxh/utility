@@ -211,3 +211,17 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **跳过与待办**：`protocols/`、`adapters`、种子元数据与种子仓库自检脚本不复制；`rule-constraints.md` 的 7 条纯文本例外登记到 `todo-20261225-001` 跟踪转程序化约束。
 
 **生效范围与回退**：仅基座文件，无业务代码改动；回退依据本次 diff（恢复 `.agent` 与 `.claude` 原文件并写回 `seed_version: 1.10.0`、移除新增规则/约束/上游来源文件）。
+
+## 多租户隔离加固（2026-12-26）
+
+场景：多租户 Review 1-9 存在权限/管理入口/self/项目产物/进程/观测缺口，Review 10 要求桌面宿主保持本地单租户。
+事实：token-proxy 锚定 local base 跳过 JWT、读权限复用删改权限、self 实体不含用户、项目图共享旧路径、worker 单进程承载全部租户、IPC/JWKS/观测跨租户共享。
+决策：统一 `Principal.writable_scope_ids`（缺省仅个人、显式空/null 零写）、`core/access.py` 与限流、v13 owner 约束与可续跑迁移、promotion 仅 admin/local 且校验源读/目标写、项目状态按 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`、命名租户强制 JWT 且 local 模式拒绝、单租户 worker + supervisor 故障隔离、同名服务由 edge 共享连接池按租户上下文转发、观测按租户分片、桌面宿主只注入 local 租户身份。旧架构不做兼容回退，契约/文档/生成器同步。
+适用范围：agent-gateway 全部角色与 utility 宿主注入；后续新增跨语言路径/契约需同步生成器与两仓副本。
+
+## token-proxy local 模式 Authorization 头处理（2026-12-26）
+
+场景：local base + 命名租户表时无 token 需 401，但任意非空 Authorization（garbage/伪造 Bearer）曾可绕过鉴权进入本地分支。
+事实：`authenticate_request_with_context` 只在 config.mode == "jwt" 时检查 Bearer；local 模式直接 Principal.local。
+决策：local 模式下任何非空 Authorization 一律 401 `unexpected_authorization`，并计入本租户 auth denied 指标；命名租户 local 模式启动即拒绝。
+适用范围：edge/token-proxy/worker 共用认证入口。

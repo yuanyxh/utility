@@ -43,7 +43,7 @@
 | `WorkspaceMeshCoordinator` | 工作区服务卡注册/注销 + 30s 心跳；门控 `MeshGate`（mcp.enabled + gateway 可用） |
 | `WorkspaceInboxWatcher` | 1s 轮询工作区 inbox；control 消息拉起工作区，其余转本地通知 |
 | `MeshClient` | 网关 `/mesh/*` HTTP 客户端（注册/心跳/发送/列表） |
-| `GraphScanner` | 项目调用图客户端：启动 `sync` 对账、文件事件增量、`.agent-gateway/graph.sqlite` 由 gateway 写入 |
+| `GraphScanner` | 项目调用图客户端：启动 `sync` 对账、文件事件增量、租户状态目录 `projects/<sha256(realpath(project_root))[:16]>/graph.sqlite` 由 gateway 写入 |
 | `FileWatcher` | FSEvents 文件监控 + 3s 防抖，把变更镜像到图库 |
 | `NotificationManager` | 本地通知 |
 | `Translator` | OpenAI 兼容 API 翻译 |

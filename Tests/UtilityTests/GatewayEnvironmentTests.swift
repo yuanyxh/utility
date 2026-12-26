@@ -28,6 +28,22 @@ final class GatewayEnvironmentTests: XCTestCase {
         XCTAssertEqual(task["PYTHONDONTWRITEBYTECODE"], "1")
     }
 
+    func testTenantEnvironmentIsLocalSingleTenantOnly() {
+        let env = PythonScriptRunner.tenantEnvironment()
+        let allowed = Set([
+            GatewayRuntimeContract.tenantIDEnv,
+            GatewayRuntimeContract.tenantRootEnv,
+            GatewayRuntimeContract.userIDEnv,
+        ])
+        XCTAssertTrue(Set(env.keys).isSubset(of: allowed), "unexpected keys: \(env.keys)")
+        XCTAssertNil(env["GATEWAY_TENANTS"])
+        XCTAssertEqual(env[GatewayRuntimeContract.tenantIDEnv], GatewayRuntimeContract.defaultTenantID)
+        XCTAssertEqual(env[GatewayRuntimeContract.tenantRootEnv], AppPaths.configDir.path)
+        let local = UnixSocketIPC.Tenant.local()
+        XCTAssertEqual(local.tenantID, GatewayRuntimeContract.defaultTenantID)
+        XCTAssertEqual(local.root, AppPaths.configDir.path)
+    }
+
     func testRuntimeEnvironmentKeysMatchContract() {
         let env = PythonScriptRunner.gatewayPathEnvironment()
         XCTAssertEqual(env[GatewayRuntimeContract.gatewayHomeEnv], AppPaths.configDir.path)

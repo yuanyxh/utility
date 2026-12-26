@@ -275,7 +275,7 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 
 ### 项目图与 Agent 寄生模式
 
-`utility -a "<命令>" [--dir <目录>]` 启动 Agent CLI，并在 `<项目>/.agent-gateway/graph.sqlite` 维护项目图。宿主启动图索引器、发送 `sync` 对账、通过 FSEvents 镜像文件事件，并向 Agent 子进程导出 `MCP_PORT` / `MINO_BRAIN_MCP_PORT`，供 `project_lookup` 与 `project_impact` 查询。
+`utility -a "<命令>" [--dir <目录>]` 启动 Agent CLI，并在租户状态目录 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite` 维护项目图。宿主启动图索引器、发送 `sync` 对账、通过 FSEvents 镜像文件事件，并向 Agent 子进程导出 `MCP_PORT` / `MINO_BRAIN_MCP_PORT`，供 `project_lookup` 与 `project_impact` 查询。
 
 ```bash
 utility -a "claude -p 'analyze this module'"
@@ -328,7 +328,7 @@ ditto ~/.config/utility.backup-<时间戳>/ ~/.config/utility/
 | 工作区 | `~/.config/utility/workspaces.json` | 布局与工作区列表 | — |
 | 模型缓存 | `~/.cache/utility/fastembed/`、`~/.cache/utility/models/` | 嵌入与重排模型 | `mcp.fastembedCacheDir` |
 | 日志 | `~/.cache/utility/` | 各进程日志 | — |
-| 项目图 | `<项目>/.agent-gateway/graph.sqlite` | 符号与调用图 | — |
+| 项目图 | `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite` | 符号与调用图 | — |
 
 ```bash
 tail -f ~/.cache/utility/debug.log                               # 宿主运行日志
@@ -365,7 +365,7 @@ ai:
   model: "your-model"
 ```
 
-项目级配置统一位于 `<stateDir>/config.json`（默认 `.agent-gateway`，按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` 解析）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。
+项目声明配置固定位于 `<project>/.agent-gateway/config.json`；gateway 项目状态默认位于租户 root 下 `projects/<sha256(realpath(project_root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径，命名租户需匹配 `ownership.tenant`，旧项目内 `graph.sqlite` 不迁移）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。utility 桌面应用仅作为本地单租户宿主，不注入 `GATEWAY_TENANTS`；多租户 JWT/成员/supervisor 部署由独立 `agent-gateway` 网关承担。
 
 ## 打包
 

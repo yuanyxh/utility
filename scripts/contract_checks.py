@@ -737,6 +737,9 @@ def check_graph_protocol(protocol_path: Path, graph_path: Path) -> list[str]:
     state = payload.get("state_dir", {})
     if state.get("default") != ".agent-gateway":
         problems.append("state_dir.default must be '.agent-gateway'")
+    expected_tenant = "<tenant_root>/projects/<sha256(realpath(project_root))[:16]>"
+    if state.get("tenant_default") != expected_tenant:
+        problems.append(f"state_dir.tenant_default must be {expected_tenant!r}")
     if not payload.get("reason_codes"):
         problems.append("reason_codes missing or empty")
     return problems

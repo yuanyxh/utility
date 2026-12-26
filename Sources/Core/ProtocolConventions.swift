@@ -44,6 +44,7 @@ public enum ProtocolConventions {
             public static let internalError = "internal_error"
             public static let invalidRequest = "invalid_request"
             public static let llmUnavailable = "llm_unavailable"
+            public static let rateLimited = "rate_limited"
         }
         public enum Auth {
             public static let invalidToken = "invalid_token"
@@ -52,6 +53,7 @@ public enum ProtocolConventions {
         public enum Scope {
             public static let crossScopeDenied = "cross_scope_denied"
             public static let promotionDenied = "promotion_denied"
+            public static let scopeForbidden = "scope_forbidden"
             public static let scopeInvalid = "scope_invalid"
         }
         public enum Project {

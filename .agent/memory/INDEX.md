@@ -7,7 +7,7 @@
 | 基座按 agent-vibe 1.12.0 对齐，`seed_version: 1.12.0` | `.agent/profile.yaml` | 项目 | 2026-12-25 |
 | 配置唯一来源是 `Sources/Resources/default-config.yaml`，用户配置只做覆盖 | `Sources/Core/ConfigTypes.swift` | 配置 | 2026-11-03 |
 | RSS 解析失败统一存 `RSSItem.unknownDate`，并记录 feed 与原始串 | `Sources/RSS/RSSParser.swift` | RSS | 2026-11-03 |
-| 项目索引只有 `.agent-gateway/graph.sqlite`，`deps.sqlite` 链与 `.utility/` 目录已移除 | `.claude/docs/architecture/project-graph.md` | 项目图 | 2026-11-20 |
+| 项目索引只写租户状态目录 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite`（项目内仅保留声明配置 `.agent-gateway/config.json`）；`deps.sqlite` 链与 `.utility/` 目录已移除 | `.claude/docs/architecture/project-graph.md` | 项目图 | 2026-12-26 |
 | 定时提醒已移除，`notices.sqlite` 不再读写 | `Sources/CLI/UtilityCLI.swift` | CLI / 归档 | 2026-11-20 |
 
 ## 用户偏好

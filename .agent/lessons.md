@@ -163,3 +163,10 @@ Swift `isHealthyBody` 统一强制 `ready == true`，导致 token-proxy 的 `{"s
 事实：VM E2E 直跑 Python 且用小型隔离库；Swift 单测 stub 不校验 `principal`/`scope` 与真实 Timer；迁移只测 1-2 行，未覆盖生产约 40 万行旧数据，也未从打包产物启动真实宿主守护。
 决策：端到端必须由真实打包产物经 utility 应用启动，覆盖宿主守护、跨语言 IPC/UDS/HTTP、全部 Python 角色、wheel 安装、真实配置与数据规模、重启恢复；直跑 Python、stub、小样本库只算 L1/L2。
 适用范围：两仓集成、多租户、迁移、守护与部署验证。
+
+## 多租户加固复核需同时核对跨语言契约生成源与文档路径（2026-12-26）
+
+场景：多租户加固功能测试与多轮 Review 通过后，最终文档/契约复核仍发现项目图状态路径在 README、源码注释、契约源、utility 副本与 `.agent/memory/INDEX.md` 多处残留旧 `<project>/.agent-gateway/...` 表述，以及 `graph-protocol` 生成器仍从 `state_dir.files.project_config` 取声明配置。
+事实：契约 JSON 是生成产物，只改 JSON 会在下次导出/生成时丢失；声明配置实际位于项目根，状态文件位于租户状态目录，两者不能混在同一 files 清单。
+决策：涉及路径/字段语义迁移时，必须从 gateway 契约生成源改起，重导 `contracts/`、逐字节同步 utility `Sources/Gateway/`、更新 utility 生成器与断言，再用两仓 grep（排除“旧项目不迁移”历史说明）与生成校验闭环。
+适用范围：两仓契约、路径迁移、文档同步与 Review 验收。

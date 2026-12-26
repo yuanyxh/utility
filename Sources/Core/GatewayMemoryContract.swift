@@ -3,7 +3,7 @@ import Foundation
 
 public enum GatewayMemoryContract {
     public static let contractVersion = 1
-    public static let memorySchemaVersion = 12
+    public static let memorySchemaVersion = 13
     public static let snapshotSchema = "agent-gateway/memory-snapshot/v1"
     public static let snapshotSchemaVersion = 1
     public static let snapshotDir = "snapshots/memory"

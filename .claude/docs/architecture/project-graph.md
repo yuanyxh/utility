@@ -1,7 +1,7 @@
 # 项目依赖图（graph.sqlite）
 
-`utility -a` 触发 gateway 在项目根写 `.agent-gateway/graph.sqlite`，MCP 工具 `project_lookup` / `project_impact` 读它。
-两个工具均必传项目根 `path`，图库由 `<path>/.agent-gateway/graph.sqlite` 派生；旧 `.utility/` 状态目录的兼容回退已移除。
+`utility -a` 触发 gateway 在租户状态目录写图库（`<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite`，local 租户 root 默认 `~/.config/utility/`），MCP 工具 `project_lookup` / `project_impact` 读租户项目注册表白名单内的图库。
+两个工具接受 `project_id` 或已登记项目根 `path`；旧 `.utility/` 状态目录的兼容回退已移除。
 旧 `.utility/deps.sqlite` 扫描链已于 2026-11-02 移除，图库是唯一的项目索引。
 
 ## 组件
@@ -25,15 +25,15 @@
 
 ## 查询触发刷新（2026-11-04）
 
-索引器启动时把 PID、进程启动时间和项目根写入 `<root>/.agent-gateway/indexer.json`；索引器正常退出时从列表移除自己，崩溃留下的条目由下一次查询用 `ps` 状态和启动时间清理。
+索引器启动时把 PID、进程启动时间和项目根写入租户状态目录 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/indexer.json`；索引器正常退出时从列表移除自己，崩溃留下的条目由下一次查询用 `ps` 状态和启动时间清理。
 
-`project_lookup` / `project_impact` 先读登记表。有活索引器直接返回当前结果；没有则安排一个 30 秒后执行的后台任务。任务再查一次登记表，拿不到 `<root>/.agent-gateway/refresh.lock` 就说明另一个 gateway 进程正在刷新，直接结束；拿到锁后调用 `project_scan.sync()`。`sync` 自己判断图库版本、根目录、文件增删和 `size + mtime`，没有变化时立即返回。
+`project_lookup` / `project_impact` 先读登记表。有活索引器直接返回当前结果；没有则安排一个 30 秒后执行的后台任务。任务再查一次登记表，拿不到租户状态目录下的 `refresh.lock` 就说明另一个 gateway 进程正在刷新，直接结束；拿到锁后调用 `project_scan.sync()`。`sync` 自己判断图库版本、根目录、文件增删和 `size + mtime`，没有变化时立即返回。
 
 查询不等待扫描：第一次仍是旧结果，下一次查询才是新结果。刷新与索引器启动的短窗口不加跨进程图库写锁，依靠 SQLite 写事务串行和下一次扫描纠正。
 
 ## 日志（2026-11-18）
 
-索引日志写 `<root>/.agent-gateway/graph.log`，与图库同目录，随项目走。路径决定的唯一入口是 gateway `services/graph/logging_setup.py` 的 `graph_logger()`；`analysis.py` 与 `indexer.py` 都从它取 logger，禁止各自 `setup_logging("graph")`——两处同时建 handler 时，先 import 的把路径定死，后者被 `if root.handlers: return root` 静默吞掉。
+索引日志写租户状态目录下的 `graph.log`，与图库同目录。路径决定的唯一入口是 gateway `services/graph/logging_setup.py` 的 `graph_logger()`；`analysis.py` 与 `indexer.py` 都从它取 logger，禁止各自 `setup_logging("graph")`——两处同时建 handler 时，先 import 的把路径定死，后者被 `if root.handlers: return root` 静默吞掉。
 
 | 项 | 说明 |
 |---|---|
@@ -68,7 +68,7 @@
 - **扩展名唯一源**：python `services/graph/constants.py` 是扩展名/语言族唯一表；Swift 侧对应 `GraphProtocol.languagesByExtension`，只用于 watcher 事件过滤，并由契约脚本断言一致。
 - **Watcher 入图白名单**：`FileWatcher.processChanges` 只把 `ScannerConfig.shouldInclude` 通过且是普通文件的路径发给 indexer；目录与无 parser 扩展名在客户端截断，不再依赖 indexer 报错。
 - **解析器独立降级**：`parsers/__init__.py` 逐语言 try-import，缺一个 grammar 只禁用该语言，ping 仍可用。
-- **项目白名单（阶段 3）**：`project_lookup`/`project_impact` 与建图只接受租户注册表 `<tenant_root>/projects.json`（或租户配置 `projects`）中的 `project_id` 或登记路径；未登记、相对路径、`..` 与符号链接越界返回 `project_path_denied` 且不读文件、不建图；注册表损坏移入废纸篓并拒绝请求。utility 在启动、首次加载及工作区增删时自动把 local 工作区登记到该文件（`WorkspaceProjectRegistry`），手工登记条目保持不变。
+- **项目白名单（阶段 3）**：`project_lookup`/`project_impact` 与建图只接受租户注册表 `<tenant_root>/projects.json`（或租户配置 `projects`）中的 `project_id` 或登记路径；未登记、相对路径、`..` 与符号链接越界返回 `project_path_denied` 且不读文件、不建图；注册表损坏移入废纸篓并拒绝请求。utility 在启动、首次加载及工作区增删时自动把 local 工作区登记到该文件（`WorkspaceProjectRegistry`），手工登记条目保持不变；登记项不含 `scope_id`。项目声明配置固定 `<project_root>/.agent-gateway/config.json`，项目状态位于租户 root 下 `projects/<sha256(realpath(root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅相对路径，绝对或逃逸拒绝），命名租户必须 `ownership.tenant` 匹配，旧项目内 `.agent-gateway/graph.sqlite` 不迁移按租户路径重建。
 - **常驻进程单线程**：stdin 请求串行处理；DB 写与解析在同一线程。
 - **日志单一入口**：graph logger 只能由 `services/graph/logging_setup.py` 创建，模块级 `setup_logging("graph")` 会让先 import 者决定路径。
 - **退出**：`Darwin.exit` 跳过 defer，`AgentRunner` 必须显式 `watcher.stop()` → `graph.stop()`；PID 由 `onProcessChange` 回填供信号处理使用。索引器 `main()` 的 `finally` 把自己从 `indexer.json` 移除。

@@ -104,6 +104,8 @@ enum PythonScriptRunner {
     /// `environment(overrides:)`.
     static func baseEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
+        // The desktop host is a single-tenant local process; never inherit a tenant table.
+        env.removeValue(forKey: "GATEWAY_TENANTS")
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         let general = ConfigManager.shared.config.general
@@ -251,8 +253,8 @@ enum PythonScriptRunner {
     }
 
     /// Build a shell command string: `KEY=VALUE ... pythonVenv script args`.
-    /// TaskScheduler's .sh runs through `/bin/bash -c`; the child process inherits the app's restricted PATH and
-    /// TaskExecConfig.toProcess() does not set environment variables, so the environment must be inlined as `KEY=VALUE` prefixes.
+    /// TaskScheduler's .sh runs through `/bin/bash -c`; TaskExecConfig.toProcess() inherits the app environment
+    /// (with tenant tables stripped), so only the script-specific variables are inlined as `KEY=VALUE` prefixes.
     ///
     /// Note: only inline the variables the caller explicitly provides (environmentOverrides); do not stuff in
     /// baseEnvironment() -- it starts from ProcessInfo.processInfo.environment and would bring in every inherited

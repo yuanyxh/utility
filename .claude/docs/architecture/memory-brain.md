@@ -9,7 +9,7 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v12 schema，`PRAGMA user_version=12`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列）。
+- 图存储：`memory_graph.sqlite`（v13 schema，`PRAGMA user_version=13`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列、`entities`/`anchors`/`entity_aliases` 的 `owner_user_id`；个人旧 self ID 不变，共享 scope self 按用户隔离，共享旧 self 按 evidence 重建或降级 `legacy_self`，升级前生成 `pre-v13` 备份，迁移幂等可续跑）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
   `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`、`scopes`/`networks`（作用域与分层神经网容器）。
@@ -220,4 +220,4 @@
   默认即生产推荐值，改用户 `config.yaml` 的 `mcp.brain` 后重启生效。
 - 默认模板 `default-config.yaml` 中 `brain` 必须与 `neuron` 平级（`mcp.brain`），
   不能嵌在 `mcp.neuron` 下——宿主 `Codable` 只解码 `MCPConfig.brain`。
-- 多租户（阶段 3）：记忆 schema v12 的 `scopes`/`networks` 与 scope 字段按租户身份隔离，项目通过租户 `projects.json` 白名单绑定（`project_id`/`root`/`scope_id`/`tenant_id`）；项目配置 `memory.scope`/`retrievalMode` 只影响作用域选择，跨 scope 提升走显式 promotion 与审计，宿主不直接编辑作用域数据。
+- 多租户（阶段 3）：记忆 schema v13 的 `scopes`/`networks`/scope 字段与 `owner_user_id` 按租户/用户身份隔离（无用户身份写入共享 self 返回 `scope_forbidden`），项目通过租户 `projects.json` 白名单绑定（`project_id`/`root`/`tenant_id`，不含 `scope_id`）；项目配置 `memory.scope`/`retrievalMode` 只影响作用域选择，跨 scope 提升走显式 promotion 与审计，宿主不直接编辑作用域数据。

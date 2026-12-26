@@ -12,7 +12,7 @@
 - Carbon EventHotKey 全局快捷键
 - GRDB 本地 SQLite 存储；Vision OCR 屏幕区域识别
 - MCP 记忆服务：Mem0 + Qdrant 冷热双层，Python 侧在 `agent-gateway` 仓
-- 项目索引：`GraphScanner` 写入 `.agent-gateway/graph.sqlite`，索引日志 `graph.log` 同目录
+- 项目索引：`GraphScanner` 写入租户状态目录 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite`，索引日志 `graph.log` 同目录
 
 ## 开始任何任务前
 
@@ -42,7 +42,7 @@
 - **完成汇报**：禁止空泛「遗留项与风险」清单；只写事实结果与真实未解决问题，需要用户操作的单独列「待你确认」，规则见 `.claude/rules/completion-report.md`。
 - **类型化边界**：生产与测试代码的未知键树、跨语言 JSON/YAML 读写统一用 `ConfigValue`/`Codable` DTO，禁止新增 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`；验证跑 `python3 scripts/check-dynamic-access.py`
 - **配置同步**：新增或修改配置键必须同步可视化设置（`SettingsCatalog` + 对应视图 + i18n）与文档契约（默认模板、`README` 双语、`.claude/CLAUDE.md`、`AGENTS.md`、`config.md`），并跑 `scripts/run-tests.sh` 与 `scripts/e2e-settings.sh`。
-- **多租户项目配置**：`<stateDir>/config.json`（`GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway`）读取归属/内存/LLM 字段并展示脱敏项目摘要；租户项目白名单、LLM profile 路由与路径拒绝由 gateway 执行，宿主不绕过；local 工作区由宿主在启动与增删时自动登记到 `projects.json`（保留手工条目）；契约变更后同步 `Sources/Gateway/` 与生成文件并跑两仓契约检查。
+- **多租户项目配置**：项目声明配置固定 `<project_root>/.agent-gateway/config.json`，读取归属/内存/LLM 字段并展示脱敏项目摘要；gateway 项目状态位于租户 root 下 `projects/<sha256(realpath(root))[:16]>/`，`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅相对路径；租户项目白名单、LLM profile 路由、命名租户 `ownership.tenant` 校验与路径拒绝由 gateway 执行，宿主不绕过；local 工作区由宿主在启动与增删时自动登记到 `projects.json`（保留手工条目，不写 `scope_id`）。桌面宿主固定为本地单租户（不注入 `GATEWAY_TENANTS`），多租户 JWT/成员/supervisor 仅独立 gateway 部署；契约变更后同步 `Sources/Gateway/` 与生成文件并跑两仓契约检查。
 
 ## 加载策略
 

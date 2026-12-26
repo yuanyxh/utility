@@ -104,13 +104,14 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - `neurons.centroid` 必须与 `EMBEDDER_MODEL` 同源同维；换模型先跑 `memory_centroids.py`（`VACUUM INTO` 备份）再 `--sparse --force`，否则图按维度分裂
 - 建边写入权重用原始余弦、门槛由 `retrieval.network.minSynapseWeight` 配置；高置信自动接受是已回滚的临时策略，禁止恢复默认；桥接边 `kind='bridge'` 绕过门槛、归档后可复活；`llm_skipped` 时必须告警
 - naive 时间戳代表本地时间，读取统一经 `forgetting.as_utc` 转 UTC；新写入必须带时区；冷层摘要 `importance` 取源记忆最高值（无源回退 5）
-- 锚点与摘要：schema 演进 v7→v12（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引、v12 `scopes`/`networks` 表与各表 `scope_id` 列及旧数据默认个人 scope 回填，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
+- 锚点与摘要：schema 演进 v7→v13（v7 `memory_edges(type='fact')` 锚点列与部分索引、v8 `anchors.role`/`entity_aliases.role/source`、v9 `fact_embeddings`、v10 `anchor_summaries`、v11 `idx_nodes_episode` 表达式索引、v12 `scopes`/`networks` 表与各表 `scope_id` 列及旧数据默认个人 scope 回填、v13 `entities`/`anchors`/`entity_aliases` 的 `owner_user_id` 与共享 scope self 按用户隔离/旧共享 self 重建或降级 `legacy_self`，每版启动前 `pre-vN` 备份）、单一隐式自我锚点 `role='self'`/`self_ref`、跨语种第一人称归一、事实抽取只用原始 content、单值 slot 按 `functional` 关闭旧边、`anchor_worthy` 三态（NULL fail-closed + 小时 tick 自动重判）、本地相关性（字面/画像先验/向量粗筛 + CrossEncoder 重排 + 降级）、`related_profiles` 最多三跳、摘要 delta 缓存/显式运行时/只读状态接口、摘要不注入 recall；完整不变量与字段见 `memory-brain.md`
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
 ### 多租户与项目配置（阶段 3）
-- 项目统一配置 `<stateDir>/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据；`stateDir` 按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway` 解析，`projectSummary` 只展示脱敏归属与 profile 名。
-- 项目必须在 gateway 租户 `projects.json` 或租户配置 `projects` 登记；local 工作区由 `WorkspaceProjectRegistry` 在应用启动、首次加载及工作区增删时自动登记（保留手工条目）；`project_lookup`/`project_impact` 只接受 `project_id` 或登记路径，越界返回 `project_path_denied`。
-- gateway 契约 `config.json`/`tools.json`/`observability.json` 变更后需逐字节同步 `Sources/Gateway/` 并运行 `gen-config-schema.py`/`gen-contracts.py`。
+- 项目声明配置固定 `<project_root>/.agent-gateway/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据；gateway 项目状态默认位于 `<tenant_root>/projects/<sha256(realpath(root))[:16]>/`，`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径；命名租户必须匹配 `ownership.tenant`；`projectSummary` 只展示脱敏归属与 profile 名。
+- 项目必须在 gateway 租户 `projects.json`（`project_id`/`root`/`tenant_id`，不含 `scope_id`）或租户配置 `projects` 登记；local 工作区由 `WorkspaceProjectRegistry` 在应用启动、首次加载及工作区增删时自动登记（保留手工条目，旧文件中的 `scope_id` 忽略且不再写回）；`project_lookup`/`project_impact` 只接受 `project_id` 或登记路径，越界返回 `project_path_denied`。
+- 桌面宿主边界：utility app 始终是本地单租户 `local`（`tenantEnvironment()` 只注入 `GATEWAY_TENANT_ID=local`/root/user，不注入 `GATEWAY_TENANTS`），多租户 JWT/成员/supervisor 部署仅由独立 `agent-gateway` 网关承担，宿主不提供多租户入口。
+- gateway 契约 `contracts/*.json` 变更后需逐字节同步 `Sources/Gateway/` 并运行 `gen-contracts.py` / `gen-contracts.py --check`、`check-contracts.py`。
 - `ProviderConfig.profile` 对应 gateway proxy provider `profile` 字段，用于按 profile 选择上游。
 
 ## 设计原则

@@ -17,13 +17,11 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
     private struct StoredEntry: Codable, Equatable {
         let projectID: String
         let root: String
-        let scopeID: String
         let tenantID: String
 
         enum CodingKeys: String, CodingKey {
             case projectID = "project_id"
             case root
-            case scopeID = "scope_id"
             case tenantID = "tenant_id"
         }
     }
@@ -50,10 +48,9 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
         return String(cString: resolved)
     }
 
-    private func registry(in dir: URL, userID: String = "alice") -> WorkspaceProjectRegistry {
+    private func registry(in dir: URL) -> WorkspaceProjectRegistry {
         WorkspaceProjectRegistry(
-            fileURL: dir.appendingPathComponent("projects.json"),
-            userID: userID,
+            fileURL: dir.appendingPathComponent("projects.json")
         )
     }
 
@@ -76,7 +73,7 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
         try data.write(to: dir.appendingPathComponent("projects.json"), options: .atomic)
     }
 
-    func testSyncRegistersCanonicalRootAndPersonalScope() throws {
+    func testSyncRegistersCanonicalRoot() throws {
         let dir = makeTempDir()
         let project = try makeProject(in: dir, name: "project")
         let link = dir.appendingPathComponent("link")
@@ -93,7 +90,6 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
                 StoredEntry(
                     projectID: "ws-alpha",
                     root: canonical(project),
-                    scopeID: "personal:alice",
                     tenantID: "local",
                 )
             ],
@@ -109,7 +105,6 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
         let manual = StoredEntry(
             projectID: "manual",
             root: canonical(first),
-            scopeID: "personal:alice",
             tenantID: "local",
         )
         try writeEntries([manual], in: dir)
@@ -135,7 +130,6 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
                 StoredEntry(
                     projectID: "ws-managed",
                     root: "/stale/root",
-                    scopeID: "personal:other",
                     tenantID: "local",
                 )
             ],
@@ -153,7 +147,6 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
                 StoredEntry(
                     projectID: "ws-managed",
                     root: canonical(project),
-                    scopeID: "personal:alice",
                     tenantID: "local",
                 )
             ],
@@ -186,7 +179,7 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
         let mapPayload: ConfigValue = .object([
             "manual": .object([
                 "root": .string(otherRoot),
-                "scope_id": .string("personal:alice"),
+                "scope_id": .string("legacy-ignored"),
                 "tenant_id": .string("local"),
             ]),
             "legacy": .object([
@@ -201,8 +194,10 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
             workspaces: [Workspace(id: "ws-map", name: "m", path: project.path)])
         XCTAssertEqual(
             Set(try readEntries(in: dir).projects.map(\.projectID)),
-            ["manual", "ws-map"],
+            ["manual", "legacy", "ws-map"],
         )
+        let written = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertFalse(written.contains("scope_id"))
 
         let arrayPayload: ConfigValue = .array([
             .object(["id": .string("legacy-item"), "path": .string(otherRoot)]),
@@ -219,7 +214,6 @@ final class WorkspaceProjectRegistryTests: XCTestCase {
         let ineffective = StoredEntry(
             projectID: "manual-link",
             root: nonCanonicalRoot,
-            scopeID: "personal:alice",
             tenantID: "local",
         )
         try writeEntries([ineffective], in: dir)

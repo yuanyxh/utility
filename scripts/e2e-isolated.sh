@@ -41,8 +41,9 @@ TMP_BASE="${TMP_BASE%/}"
 WORK="$(mktemp -d "$TMP_BASE/utility-e2e.XXXXXX")"
 HOME_DIR="$WORK/home"
 PROJECT="$WORK/project"
-DB="$PROJECT/.agent-gateway/graph.sqlite"
-MARKER="$PROJECT/.agent-gateway/indexer.json"
+STATE_DIR=""
+DB=""
+MARKER=""
 LOG="$WORK/agent.log"
 RUNNER=""
 
@@ -81,6 +82,15 @@ wait_for_count() {
 
 echo "=== 1/4 Isolated setup ==="
 mkdir -p "$HOME_DIR/.config/utility" "$PROJECT"
+STATE_DIR="$("$PYTHON" - "$HOME_DIR/.config/utility" "$PROJECT" <<'PATH'
+import hashlib, os, sys
+tenant_root, project = sys.argv[1], sys.argv[2]
+digest = hashlib.sha256(os.path.realpath(project).encode("utf-8")).hexdigest()[:16]
+print(os.path.join(os.path.realpath(tenant_root), "projects", digest))
+PATH
+)"
+DB="$STATE_DIR/graph.sqlite"
+MARKER="$STATE_DIR/indexer.json"
 ln -s "$GATEWAY_REPO/.venv" "$HOME_DIR/.config/utility/mcp-venv"
 cat > "$PROJECT/alpha.swift" <<'SWIFT'
 func beta() -> Int {
