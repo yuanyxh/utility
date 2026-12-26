@@ -90,21 +90,23 @@ modelProxy:
     #    dropLines: ["^npm warn"]
     #    keepLines: []
     rules: []
-  # Model routing table: body.model exactly matches a provider's models -> that provider
-  # (the upstream model keeps the original value); no match -> providers[0] fallback
-  # (the upstream model uses its models[0]).
+  # Model routing table: body.model matches a provider's models -> that provider
+  # (the upstream model keeps the original value); otherwise a provider alias match ->
+  # that provider (the upstream model becomes the alias target); no match ->
+  # providers[0] fallback (the upstream model uses its models[0]).
   # apiFormat: anthropic | openai; protocol conversion is applied when the client format differs.
   # apiKey: provider key substituted when forwarding; if empty, the client key is passed through.
-  # profile: optional profile name matched by X-Gateway-Profile or project llm.providerProfile.
+  # aliases: optional alias -> real model map; the real model must be listed in models.
   providers: []
   # Example:
   #   - name: example
   #     url: 'https://api.example.com/anthropic'
   #     apiFormat: anthropic
   #     apiKey: ''
-  #     profile: corp
   #     models:
   #       - your-model
+  #     aliases:
+  #       example/your-model: your-model
 
   # Client allowlist: which clients get the thinking-disabled speedup for classifier
   # (safety classification) requests. Client identity is not a protocol fact, so it is not

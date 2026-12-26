@@ -108,11 +108,11 @@ macOS 菜单栏工具（Swift + AppKit + SPM）：终端主窗口、NSStatusItem
 - recall 词面兜底与别名匹配见 `retrieval.md`（`LexicalMemoryArm` 全量扫描、`rerank_rescued`/`weak_match`、`SemanticArm` 查 `entity_aliases` 与 `entity_hit`）
 
 ### 多租户与项目配置（阶段 3）
-- 项目声明配置固定 `<project_root>/.agent-gateway/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`/`llm`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；`llm.providerProfile` 供 gateway profile 路由，宿主仅展示不保存凭据；gateway 项目状态默认位于 `<tenant_root>/projects/<sha256(realpath(root))[:16]>/`，`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径；命名租户必须匹配 `ownership.tenant`；`projectSummary` 只展示脱敏归属与 profile 名。
+- 项目声明配置固定 `<project_root>/.agent-gateway/config.json`（v1 顶层 / v2 `graph.*`，v2 新增 `ownership`/`memory`）由 `ScannerConfig` 读取；`memory.scope` 按 scope 格式校验，非法值整体回退默认；gateway 项目状态默认位于 `<tenant_root>/projects/<sha256(realpath(root))[:16]>/`，`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径；命名租户必须匹配 `ownership.tenant`；`projectSummary` 只展示脱敏归属。
 - 项目必须在 gateway 租户 `projects.json`（`project_id`/`root`/`tenant_id`，不含 `scope_id`）或租户配置 `projects` 登记；local 工作区由 `WorkspaceProjectRegistry` 在应用启动、首次加载及工作区增删时自动登记（保留手工条目，旧文件中的 `scope_id` 忽略且不再写回）；`project_lookup`/`project_impact` 只接受 `project_id` 或登记路径，越界返回 `project_path_denied`。
 - 桌面宿主边界：utility app 始终是本地单租户 `local`（`tenantEnvironment()` 只注入 `GATEWAY_TENANT_ID=local`/root/user，不注入 `GATEWAY_TENANTS`），多租户 JWT/成员/supervisor 部署仅由独立 `agent-gateway` 网关承担，宿主不提供多租户入口。
 - gateway 契约 `contracts/*.json` 变更后需逐字节同步 `Sources/Gateway/` 并运行 `gen-contracts.py` / `gen-contracts.py --check`、`check-contracts.py`。
-- `ProviderConfig.profile` 对应 gateway proxy provider `profile` 字段，用于按 profile 选择上游。
+- `ProviderConfig.aliases` 对应 gateway proxy provider `aliases`（别名 → 真实模型名）；请求命中别名时路由到该 provider 并将上游模型改写为真实模型，`route_reason=alias_match`、`api_usage.requested_model` 与 `model` 分别记录请求/真实模型。
 
 ## 设计原则
 - 最小暴露：内部实现 private/fileprivate，仅暴露必要 public/internal API；不在 AppDelegate 暴露内部属性

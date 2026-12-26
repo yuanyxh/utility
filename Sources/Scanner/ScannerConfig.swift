@@ -31,10 +31,6 @@ final class ScannerConfig {
         var retrievalMode: String?
     }
 
-    private struct LLMInfo {
-        var providerProfile: String?
-    }
-
     private struct Config {
         var version: Int?
         var graph: GraphConfig?
@@ -44,7 +40,6 @@ final class ScannerConfig {
         var project: ProjectInfo?
         var ownership: OwnershipInfo?
         var memory: MemoryInfo?
-        var llm: LLMInfo?
     }
 
     private struct FileStamp: Equatable {
@@ -84,7 +79,6 @@ final class ScannerConfig {
     private(set) var owner = ""
     private(set) var memoryScope = "personal"
     private(set) var retrievalMode = "personal"
-    private(set) var llmProviderProfile = ""
     private var includeRules: [GlobRule] = []
     private var excludeRules: [GlobRule] = []
     private let lock = NSLock()
@@ -151,7 +145,6 @@ final class ScannerConfig {
         retrievalMode =
             ["personal", "authorized", "global"].contains(configuredMode)
             ? configuredMode : "personal"
-        llmProviderProfile = Self.displayText(isV2 ? config.llm?.providerProfile : nil)
         let graph = config.graph
         let hasConfig = decoded != nil
         let configuredIncludes = graph != nil ? graph?.includes : config.includes
@@ -281,9 +274,6 @@ final class ScannerConfig {
                 retrievalMode: string(memory["retrievalMode"]),
             )
         }
-        if case .object(let llm)? = root["llm"] {
-            config.llm = LLMInfo(providerProfile: string(llm["providerProfile"]))
-        }
         if (config.version ?? 1) >= 2,
             let raw = config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
             !raw.isEmpty, !isValidScopeID(raw)
@@ -320,7 +310,7 @@ final class ScannerConfig {
         return String(trimmed.prefix(limit))
     }
 
-    /// Ownership and provider reference shown in workspace rows; never secrets.
+    /// Ownership shown in workspace rows; never secrets.
     var projectSummary: String {
         lock.lock()
         defer { lock.unlock() }
@@ -330,7 +320,6 @@ final class ScannerConfig {
         if !organization.isEmpty, organization != tenant { parts.append(organization) }
         if !department.isEmpty { parts.append(department) }
         if !owner.isEmpty { parts.append(owner) }
-        if !llmProviderProfile.isEmpty { parts.append("llm:\(llmProviderProfile)") }
         return parts.joined(separator: " · ")
     }
 

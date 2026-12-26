@@ -169,7 +169,7 @@ modelProxy:
 
 将 Agent 的 base URL 指向 `http://localhost:<端口>/open/v1`（`/v1` 为协议原生入口）。`/raw/v1` 是透明入口：保留提供方路由，但跳过规则注入、工具输出去重、输出裁剪与响应注记。
 
-路由按 `body.model` 精确匹配提供方的 `models`；命中则路由到该提供方并保留原模型名，否则回退到 `providers[0]` 并使用 `models[0]`。`apiFormat` 支持 `anthropic` 或 `openai`，客户端协议不同时双向转换。`apiKey` 为空时透传客户端密钥。
+路由按 `body.model` 先精确匹配提供方的 `models`（命中则保留原模型名），再匹配提供方 `aliases`（命中则把上游模型改写为别名目标），都未命中时回退到 `providers[0]` 并使用 `models[0]`。`apiFormat` 支持 `anthropic` 或 `openai`，客户端协议不同时双向转换。`apiKey` 为空时透传客户端密钥。
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -365,7 +365,7 @@ ai:
   model: "your-model"
 ```
 
-项目声明配置固定位于 `<project>/.agent-gateway/config.json`；gateway 项目状态默认位于租户 root 下 `projects/<sha256(realpath(project_root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径，命名租户需匹配 `ownership.tenant`，旧项目内 `graph.sqlite` 不迁移）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。utility 桌面应用仅作为本地单租户宿主，不注入 `GATEWAY_TENANTS`；多租户 JWT/成员/supervisor 部署由独立 `agent-gateway` 网关承担。
+项目声明配置固定位于 `<project>/.agent-gateway/config.json`；gateway 项目状态默认位于租户 root 下 `projects/<sha256(realpath(project_root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径，命名租户需匹配 `ownership.tenant`，旧项目内 `graph.sqlite` 不迁移）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership` 与 `memory`（`scope`/`retrievalMode`）；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。Provider 可配置 `aliases`（别名 → 真实模型名），在多个上游使用同一模型名时区分路由；命中别名会把上游模型改写为真实模型，并记录 `route_reason=alias_match`，`requested_model` 与响应模型分开保存。utility 桌面应用仅作为本地单租户宿主，不注入 `GATEWAY_TENANTS`；多租户 JWT/成员/supervisor 部署由独立 `agent-gateway` 网关承担。
 
 ## 打包
 

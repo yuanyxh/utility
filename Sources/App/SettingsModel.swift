@@ -66,9 +66,10 @@ final class SettingsModel: ObservableObject {
 
     func save() {
         var candidate = config
+        let duplicateErrors = Self.aliasDuplicateErrors(config)
         Self.clean(&candidate)
         qualityProfileOptions = SettingsOptions.qualityProfileNames
-        let errors = validate(candidate)
+        let errors = duplicateErrors + validate(candidate)
         let promptErrors = promptStore.validateAll()
         guard errors.isEmpty, promptErrors.isEmpty else {
             status = .failed((errors + promptErrors).joined(separator: "\n"))
@@ -165,7 +166,7 @@ final class SettingsModel: ObservableObject {
     }
 
     func validate(_ config: AppConfig) -> [String] {
-        var errors: [String] = []
+        var errors: [String] = Self.aliasDuplicateErrors(config)
 
         func range(_ field: String, _ value: Double, _ low: Double, _ high: Double) {
             guard value < low || value > high else { return }
@@ -387,15 +388,38 @@ final class SettingsModel: ObservableObject {
                 required(item(L10n.Settings.fieldRuleCommand), rule.command)
                 nonNegative(item(L10n.Settings.fieldRuleMaxBytes), rule.maxBytes)
             }
+            let allModels = Set(
+                proxy.providers.flatMap { $0.models.map(Self.trimmed) }.filter { !$0.isEmpty })
+            var seenAliases: Set<String> = []
             for (index, provider) in proxy.providers.enumerated() {
-                required(
-                    L10n.Settings.errorItemField(
-                        field: L10n.Settings.fieldProviderName, index: index + 1,
-                    ), provider.name)
-                required(
-                    L10n.Settings.errorItemField(
-                        field: L10n.Settings.fieldProviderURL, index: index + 1,
-                    ), provider.url)
+                let item = { (field: String) in
+                    L10n.Settings.errorItemField(field: field, index: index + 1)
+                }
+                required(item(L10n.Settings.fieldProviderName), provider.name)
+                required(item(L10n.Settings.fieldProviderURL), provider.url)
+                let models = Set(provider.models.map(Self.trimmed).filter { !$0.isEmpty })
+                let aliasField = item(L10n.Settings.fieldProviderAliases)
+                for (alias, target) in provider.aliases {
+                    let aliasName = Self.trimmed(alias)
+                    let targetName = Self.trimmed(target)
+                    if aliasName.isEmpty || targetName.isEmpty {
+                        errors.append(L10n.Settings.errorEmpty(field: aliasField))
+                        continue
+                    }
+                    if !models.contains(targetName) {
+                        errors.append(
+                            L10n.Settings.errorAliasModel(field: aliasField, value: targetName))
+                    }
+                    if allModels.contains(aliasName) {
+                        errors.append(
+                            L10n.Settings.errorAliasCollision(
+                                field: aliasField, value: aliasName))
+                    }
+                    if !seenAliases.insert(aliasName).inserted {
+                        errors.append(
+                            L10n.Settings.errorDuplicate(field: aliasField, value: aliasName))
+                    }
+                }
             }
             for (index, client) in (proxy.clientAccel?.clients ?? []).enumerated() {
                 required(
@@ -430,7 +454,17 @@ final class SettingsModel: ObservableObject {
                 proxy.outputFilter.rules[index].keepLines.removeAll(where: Self.isBlank)
             }
             for index in proxy.providers.indices {
-                proxy.providers[index].models.removeAll(where: Self.isBlank)
+                proxy.providers[index].models = proxy.providers[index].models.map(
+                    Self.trimmed
+                ).filter { !$0.isEmpty }
+                var aliases: [String: String] = [:]
+                for (alias, target) in proxy.providers[index].aliases {
+                    let aliasName = Self.trimmed(alias)
+                    let targetName = Self.trimmed(target)
+                    guard !aliasName.isEmpty, !targetName.isEmpty else { continue }
+                    aliases[aliasName] = targetName
+                }
+                proxy.providers[index].aliases = aliases
             }
             if var accel = proxy.clientAccel {
                 for index in accel.clients.indices {
@@ -449,8 +483,30 @@ final class SettingsModel: ObservableObject {
         }
     }
 
+    private static func aliasDuplicateErrors(_ config: AppConfig) -> [String] {
+        guard let proxy = config.modelProxy else { return [] }
+        var errors: [String] = []
+        for (index, provider) in proxy.providers.enumerated() {
+            let field = L10n.Settings.errorItemField(
+                field: L10n.Settings.fieldProviderAliases, index: index + 1)
+            var seen: Set<String> = []
+            for alias in provider.aliases.keys {
+                let aliasName = trimmed(alias)
+                guard !aliasName.isEmpty else { continue }
+                if !seen.insert(aliasName).inserted {
+                    errors.append(L10n.Settings.errorDuplicate(field: field, value: aliasName))
+                }
+            }
+        }
+        return errors
+    }
+
+    private static func trimmed(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private static func isBlank(_ value: String) -> Bool {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        trimmed(value).isEmpty
     }
 
     private static func number(_ value: Double) -> String {

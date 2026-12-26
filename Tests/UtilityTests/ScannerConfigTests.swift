@@ -43,15 +43,14 @@ final class ScannerConfigTests: XCTestCase {
             XCTAssertEqual(v1.shouldInclude(path), v2.shouldInclude(path), path)
         }
         XCTAssertEqual(v1.projectID, "")
-        XCTAssertEqual(v1.llmProviderProfile, "")
         XCTAssertEqual(v1.memoryScope, "personal")
         XCTAssertEqual(v1.retrievalMode, "personal")
     }
 
-    func testV2ProjectOwnershipAndProviderProfile() throws {
+    func testV2ProjectOwnership() throws {
         let root = try makeProject(
             """
-            {"version":2,"project":{"id":"p1","name":"Demo"},"ownership":{"tenant":"acme","organization":"Acme","department":"platform","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"authorized"},"llm":{"providerProfile":"corp","apiKey":"sk-secret"},"graph":{"includes":["src/**"],"languages":["Python"]}}
+            {"version":2,"project":{"id":"p1","name":"Demo"},"ownership":{"tenant":"acme","organization":"Acme","department":"platform","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"authorized"},"graph":{"includes":["src/**"],"languages":["Python"]}}
             """)
         let config = ScannerConfig(projectPath: root.path)
         XCTAssertEqual(config.projectID, "p1")
@@ -62,11 +61,9 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertEqual(config.owner, "alice")
         XCTAssertEqual(config.memoryScope, "department:platform")
         XCTAssertEqual(config.retrievalMode, "authorized")
-        XCTAssertEqual(config.llmProviderProfile, "corp")
         XCTAssertEqual(
             config.projectSummary,
-            "acme · Acme · platform · alice · llm:corp")
-        XCTAssertFalse(config.projectSummary.contains("sk-secret"))
+            "acme · Acme · platform · alice")
         XCTAssertEqual(config.resolvedLanguages, ["python"])
     }
 
@@ -84,13 +81,12 @@ final class ScannerConfigTests: XCTestCase {
     func testV1IgnoresV2SectionsAndGlobMatchesNested() throws {
         let root = try makeProject(
             """
-            {"version":1,"includes":["*.py"],"ownership":{"tenant":"acme","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"global"},"llm":{"providerProfile":"corp"}}
+            {"version":1,"includes":["*.py"],"ownership":{"tenant":"acme","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"global"}}
             """)
         let config = ScannerConfig(projectPath: root.path)
         XCTAssertEqual(config.projectSummary, "")
         XCTAssertEqual(config.memoryScope, "personal")
         XCTAssertEqual(config.retrievalMode, "personal")
-        XCTAssertEqual(config.llmProviderProfile, "")
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
 
@@ -133,7 +129,7 @@ final class ScannerConfigTests: XCTestCase {
     func testProjectSummarySanitizesSensitiveValues() throws {
         let root = try makeProject(
             """
-            {"version":2,"ownership":{"tenant":"acme","organization":"a@b.com","owner":"token-user","department":"platform"},"llm":{"providerProfile":"sk-secret"}}
+            {"version":2,"ownership":{"tenant":"acme","organization":"a@b.com","owner":"token-user","department":"platform"}}
             """)
         let config = ScannerConfig(projectPath: root.path)
         XCTAssertEqual(config.projectSummary, "acme · platform")

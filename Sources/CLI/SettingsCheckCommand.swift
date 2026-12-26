@@ -190,6 +190,9 @@ struct SettingsCheckCommand: ParsableCommand {
         }
         guard gateway["llm"]?["model"] == .string("test-model"),
             gateway["server"]?["proxy"]?["enabled"] == .bool(true),
+            gateway["server"]?["proxy"]?["providers"]?.arrayValue?.first?["aliases"]?[
+                "alias"
+            ] == .string("m2"),
             gateway["memory"]?["neuron"]?["maxDepth"] == .int(4)
         else {
             throw ValidationError("mutated values missing in \(GatewayConfigWriter.fileName)")
@@ -333,6 +336,7 @@ enum SettingsCheckSample {
         provider.apiFormat = .openai
         provider.apiKey = "provider-key"
         provider.models = ["m1", "m2", ""]
+        provider.aliases = ["alias": "m2"]
         model.proxyBinding(\.providers).wrappedValue = [provider]
         model.proxyClientAccelBinding(\.enabled).wrappedValue = false
         var client = ClientMatcherConfig()
@@ -422,6 +426,7 @@ enum SettingsCheckSample {
             config.modelProxy?.classifierModel == expected.classifierModel,
             config.modelProxy?.providers.first?.name == expected.providerName,
             config.modelProxy?.providers.first?.models == ["m1", "m2"],
+            config.modelProxy?.providers.first?.aliases == ["alias": "m2"],
             config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],
             config.modelProxy?.clientText?.injectedTags == ["<tag>"],
             config.rss.daily.quality.threshold == expected.qualityThreshold,

@@ -11,9 +11,7 @@ public enum GatewayConfigSchema {
         "language",
         "llm.apiKey",
         "llm.baseURL",
-        "llm.defaultProfile",
         "llm.model",
-        "llm.profiles",
         "llm.timeout",
         "logging.backupCount",
         "logging.maxSize",
@@ -403,7 +401,6 @@ public enum GatewayConfigSchema {
     ]
 
     static let openObjectPaths: Set<String> = [
-        "llm.profiles",
         "quality.profiles",
         "search.providers",
         "server.mcp.synonyms",

@@ -372,7 +372,12 @@ public struct ProviderConfig: Codable {
     var apiFormat: ProxyAPIFormat = .anthropic  // anthropic | openai
     var apiKey: String = ""  // Provider key substituted when forwarding; if empty, pass through the client key
     var models: [String] = []
-    var profile: String = ""  // Optional LLM profile name for X-Gateway-Profile routing
+    /// Optional `alias -> real model` mappings served by this provider.
+    var aliases: [String: String] = [:]
+
+    private enum CodingKeys: String, CodingKey {
+        case name, url, apiFormat, apiKey, models, aliases
+    }
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -382,7 +387,17 @@ public struct ProviderConfig: Codable {
         apiFormat = decodeOr(c, .apiFormat, ProxyAPIFormat.anthropic)
         apiKey = decodeOr(c, .apiKey, "")
         models = decodeOr(c, .models, [String]())
-        profile = decodeOr(c, .profile, "")
+        aliases = decodeOr(c, .aliases, [String: String]())
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(url, forKey: .url)
+        try c.encode(apiFormat, forKey: .apiFormat)
+        try c.encode(apiKey, forKey: .apiKey)
+        try c.encode(models, forKey: .models)
+        if !aliases.isEmpty { try c.encode(aliases, forKey: .aliases) }
     }
 }
 

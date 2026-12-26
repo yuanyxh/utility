@@ -20,9 +20,9 @@
 - 设置窗口左侧分类覆盖 `default-config.yaml` 全部叶子键；路径清单在 `Sources/App/SettingsCatalog.swift`，新增或修改配置键必须在同一次改动内同步默认模板、`ConfigTypes` 模型/解码、清单与表单、中英文 i18n 及文档契约，否则 `SettingsModelTests` 的覆盖断言与 `utility settings-check --coverage` 失败，规则见 `.claude/rules/config-settings-sync.md`
 - `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
 - 可选段 `mcp` / `modelProxy` 缺失或解码失败时为 `nil`：设置界面按默认值展示，绑定（`mcpBinding` / `proxyBinding`）仅在用户修改该段字段时才物化，未编辑的 `nil` 段由 `ConfigManager.apply` 的顶层未知键合并保留，避免覆盖原文件
-- `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项，再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
+- `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项（模型名与 provider `aliases` 键值去首尾空白，空别名丢弃，重复归一化别名在清理前报错），再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
 - 保存沿用 `ConfigManager.apply`：整份 YAML 编码、保留未知顶层键、`config.yaml.bak` 备份、重载并写 `agent-gateway.yaml`；`search` 段随配置模型一起编码
-- 列表/映射编辑器：`SettingsStringList`（占位符不占左列）、`SettingsAppList`（排除应用通过 `NSOpenPanel` 选择 `.app`）、`SettingsBuiltinLanguageList`（项目图内置语言固定展示、不可删除；全选对应空列表）、`SettingsToolDefaultsEditor`（工具/参数联动下拉）、`SettingsMapEditor`（`synonyms`）；对象数组（RSS 源、提供方、输出规则、客户端匹配、定时任务）为卡片编辑
+- 列表/映射编辑器：`SettingsStringList`（占位符不占左列）、`SettingsAppList`（排除应用通过 `NSOpenPanel` 选择 `.app`）、`SettingsBuiltinLanguageList`（项目图内置语言固定展示、不可删除；全选对应空列表）、`SettingsToolDefaultsEditor`（工具/参数联动下拉）、`SettingsMapEditor`（`synonyms`、provider `aliases`）；对象数组（RSS 源、提供方、输出规则、客户端匹配、定时任务）为卡片编辑
 - 提示词模板页 `SettingsPromptsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 启动时由 `LegacyPromptMigration` 迁移并移除
 - 文案只在 `Sources/Resources/<lang>.json` 的 `settings.*` 命名空间，改后 `python3 scripts/gen-l10n.py`
 - 隔离验证：`utility settings-check --coverage --roundtrip --render <dir>` 配合 `scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）；`--roundtrip` 会校验当前 HOME 与系统账户 HOME 不同，否则拒绝执行；`--render` 离屏渲染各分类 PNG
@@ -35,10 +35,10 @@
 
 ## 项目配置与多租户（阶段 3）
 
-- `<project_root>/.agent-gateway/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先；v1 忽略 v2 专属段），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）、`memory`（scope/retrievalMode）与 `llm`（providerProfile）；`ScannerConfig` 的 `projectSummary` 展示归属与 `llm:<profile>`，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
+- `<project_root>/.agent-gateway/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先；v1 忽略 v2 专属段），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）与 `memory`（scope/retrievalMode）；`ScannerConfig` 的 `projectSummary` 展示脱敏归属，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
 - `memory.scope` 按 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$` 校验，非法值使项目配置整体回退默认；`retrievalMode` 仅接受 `personal`/`authorized`/`global`，其他回退 `personal`；非字符串数组项被忽略而非使整份配置失效。
 - 项目声明配置固定 `<project_root>/.agent-gateway/config.json`；gateway 项目状态（`graph.sqlite`/锁/日志/索引标记）默认位于 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`，`GATEWAY_PROJECT_DIR`/`graph.stateDir` 仅允许相对路径并解析到租户 root 内（绝对或越界拒绝 `project_path_denied`）；命名租户需匹配 `ownership.tenant`；旧项目内 `.agent-gateway/graph.sqlite` 不迁移。
 - include/exclude 采用 gitignore 风格 glob：无 `/` 的模式匹配任意深度，尾 `/` 等价 `**`，支持 `!` 取反（后匹配者优先）、`[...]` 字符类与 `\` 转义。
-- `ProviderConfig.profile` 写入 proxy provider 的 `profile` 字段；项目 `llm.providerProfile` 只存 profile 名，凭据留用户配置/环境变量，不进入项目文件或界面回显。
+- `ProviderConfig.aliases`（别名 → 真实模型名）写入 proxy provider 的 `aliases` 字段；目标模型必须在该 provider `models` 内，别名不跨 provider 重复且不与真实模型名冲突，设置页保存前校验并清理空白项。
 - gateway 契约 `contracts/*.json` 变更后逐字节同步到 `Sources/Gateway/` 并重跑 `gen-contracts.py`、`gen-contracts.py --check`、`check-contracts.py`；JWT `writable_scope_ids`/错误码 `scope_forbidden`/`rate_limited`/JWKS 配置键/`schema v13` 均已进入契约。
 - 桌面宿主固定本地单租户 `local`（`tenantEnvironment()` 只注入 `GATEWAY_TENANT_ID=local`/root/user，不注入 `GATEWAY_TENANTS`；任务子进程启动环境同样剥离 `GATEWAY_TENANTS`）；多租户成员、JWT、supervisor 与项目租户配置只部署在独立 gateway。

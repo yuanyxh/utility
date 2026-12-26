@@ -364,7 +364,8 @@ final class SettingsModelTests: XCTestCase {
         provider.name = "p"
         provider.url = "https://p"
         provider.apiFormat = .openai
-        provider.models = ["m", ""]
+        provider.models = [" m ", ""]
+        provider.aliases = [" alias ": " m ", "": "m", "blank": " "]
         proxy.providers = [provider]
         var accel = ClientAccelConfig()
         accel.enabled = true
@@ -391,6 +392,7 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(config.modelProxy?.outputFilter.rules[0].dropLines, ["^x"])
         XCTAssertEqual(config.modelProxy?.outputFilter.rules[0].keepLines, ["^y"])
         XCTAssertEqual(config.modelProxy?.providers[0].models, ["m"])
+        XCTAssertEqual(config.modelProxy?.providers[0].aliases, ["alias": "m"])
         XCTAssertEqual(config.modelProxy?.clientText?.continuationPrefixes, ["go"])
         XCTAssertEqual(config.modelProxy?.clientText?.summaryPrefixes, ["s"])
         XCTAssertEqual(config.modelProxy?.clientText?.injectedTags, ["t"])
@@ -430,6 +432,7 @@ final class SettingsModelTests: XCTestCase {
         provider.apiFormat = .openai
         provider.apiKey = "k"
         provider.models = ["m"]
+        provider.aliases = ["alias": "m"]
         proxy.providers = [provider]
         var client = ClientMatcherConfig()
         client.name = "c"
@@ -461,6 +464,51 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded.tasks.first?.exec.typeName, "js")
         XCTAssertEqual(decoded.tasks.first?.exec.commandText, "1+1")
         XCTAssertEqual(decoded.modelProxy?.clientText?.injectedTags, ["t"])
+        XCTAssertEqual(decoded.modelProxy?.providers.first?.aliases, ["alias": "m"])
+    }
+
+    func testProviderAliasValidation() {
+        var config = AppConfig()
+        var proxy = ModelProxyConfig()
+        var first = ProviderConfig()
+        first.name = "p"
+        first.url = "https://p"
+        first.models = ["m"]
+        first.aliases = ["missing": "other", "m": "m", "shared": "m"]
+        var second = ProviderConfig()
+        second.name = "q"
+        second.url = "https://q"
+        second.models = ["n"]
+        second.aliases = ["shared": "n"]
+        proxy.providers = [first, second]
+        config.modelProxy = proxy
+        let errors = SettingsModel(config: config).validate()
+        let field = L10n.Settings.errorItemField(
+            field: L10n.Settings.fieldProviderAliases, index: 1)
+        XCTAssertTrue(
+            errors.contains(L10n.Settings.errorAliasModel(field: field, value: "other")))
+        XCTAssertTrue(
+            errors.contains(L10n.Settings.errorAliasCollision(field: field, value: "m")))
+        let duplicateField = L10n.Settings.errorItemField(
+            field: L10n.Settings.fieldProviderAliases, index: 2)
+        XCTAssertTrue(
+            errors.contains(L10n.Settings.errorDuplicate(field: duplicateField, value: "shared")))
+
+        var spaced = AppConfig()
+        var spacedProxy = ModelProxyConfig()
+        var spacedProvider = ProviderConfig()
+        spacedProvider.name = "p"
+        spacedProvider.url = "https://p"
+        spacedProvider.models = ["m"]
+        spacedProvider.aliases = ["shared": "m", " shared ": "m"]
+        spacedProxy.providers = [spacedProvider]
+        spaced.modelProxy = spacedProxy
+        let spacedErrors = SettingsModel(config: spaced).validate()
+        let spacedField = L10n.Settings.errorItemField(
+            field: L10n.Settings.fieldProviderAliases, index: 1)
+        XCTAssertTrue(
+            spacedErrors.contains(
+                L10n.Settings.errorDuplicate(field: spacedField, value: "shared")))
     }
 
     func testGraphLanguageSelectionRoundTrip() {
