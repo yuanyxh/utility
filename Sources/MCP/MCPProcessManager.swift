@@ -234,7 +234,10 @@ final class MCPProcessManager {
         guard role == .gatewayEdge else { return }
         switch roleState {
         case .running:
-            PortProbe.recordState(service: PortProbe.Service.gatewayEdge, port: currentPort)
+            if PortProbe.recordedPort(service: PortProbe.Service.gatewayEdge) != currentPort {
+                PortProbe.recordState(
+                    service: PortProbe.Service.gatewayEdge, port: currentPort)
+            }
         case .crashed, .stopped:
             PortProbe.clearState(service: PortProbe.Service.gatewayEdge)
         case .starting, .restarting:

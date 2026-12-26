@@ -156,3 +156,10 @@ temperature 0.1→0.65、把提示词注入 user 消息都压不住（顽固样�
 Swift `isHealthyBody` 统一强制 `ready == true`，导致 token-proxy 的 `{"status":"ok"}` 恒判失败。
 决策：健康解析把 `ready` 当作可选字段，出现时非 `true` 才拒绝；`status` 必须为 `ok`。
 适用范围：utility PythonDaemon/TokenProxy 健康检查与各角色 `/health` 契约。
+
+## 端到端必须经 utility 应用全路径（2026-12-26）
+
+场景：多租户阶段 4 经过多轮 review 与 VM E2E 后，1.3.38 部署仍出现三处崩溃。
+事实：VM E2E 直跑 Python 且用小型隔离库；Swift 单测 stub 不校验 `principal`/`scope` 与真实 Timer；迁移只测 1-2 行，未覆盖生产约 40 万行旧数据，也未从打包产物启动真实宿主守护。
+决策：端到端必须由真实打包产物经 utility 应用启动，覆盖宿主守护、跨语言 IPC/UDS/HTTP、全部 Python 角色、wheel 安装、真实配置与数据规模、重启恢复；直跑 Python、stub、小样本库只算 L1/L2。
+适用范围：两仓集成、多租户、迁移、守护与部署验证。

@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 
@@ -24,8 +25,10 @@ struct HTTPPythonHealthProbe: PythonHealthProbe {
 
     func checkAsync(service: String?) async -> Bool {
         guard let url = HTTP.localURL(port: port(), path: path) else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2.0
         do {
-            let (data, _) = try await URLSessionManager.shared.directSession.data(from: url)
+            let (data, _) = try await URLSessionManager.shared.directSession.data(for: request)
             return isHealthyBody(data, service: service)
         } catch {
             return false
@@ -126,6 +129,58 @@ enum UnixSocketIPC {
                 root: root
             )
         }
+
+        var personalScopeID: String {
+            Self.personalScopeID(tenantID: tenantID, userID: userID)
+        }
+
+        var readableScopeIDs: [String] {
+            var scopes = [Self.tenantScopeID(tenantID)]
+            if tenantID != "local" { scopes.append(Self.publicScopeID(tenantID)) }
+            let personal = personalScopeID
+            if !scopes.contains(personal) { scopes.append(personal) }
+            return scopes
+        }
+
+        private static func slug(_ raw: String) -> String {
+            let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(
+                    of: "[^A-Za-z0-9._-]+", with: "_", options: .regularExpression
+                )
+                .trimmingCharacters(in: CharacterSet(charactersIn: "._-"))
+            return String(cleaned.prefix(64))
+        }
+
+        private static func hex(_ digest: Insecure.SHA1.Digest) -> String {
+            digest.map { String(format: "%02x", $0) }.joined()
+        }
+
+        private static func tenantToken(_ tenantID: String) -> String {
+            tenantID
+        }
+
+        static func tenantScopeID(_ tenantID: String) -> String {
+            "tenant:\(tenantToken(tenantID))"
+        }
+
+        static func publicScopeID(_ tenantID: String) -> String {
+            "tenant_public:\(tenantToken(tenantID))"
+        }
+
+        static func personalScopeID(tenantID: String, userID: String) -> String {
+            let raw = userID.trimmingCharacters(in: .whitespacesAndNewlines)
+            let slug = slug(raw)
+            if slug.isEmpty {
+                let digest = hex(
+                    Insecure.SHA1.hash(data: Data("\(tenantID)\0\(raw)".utf8)))
+                return "personal:anon-\(digest.prefix(12))"
+            }
+            if slug == raw {
+                return tenantID == "local" ? "personal:\(slug)" : "personal:\(tenantID):\(slug)"
+            }
+            let digest = hex(Insecure.SHA1.hash(data: Data(raw.utf8)))
+            return "personal:\(tenantToken(tenantID)):\(slug)-\(digest.prefix(8))"
+        }
     }
 
     static let maxFrameBytes = 8 * 1024 * 1024
@@ -143,6 +198,8 @@ enum UnixSocketIPC {
         applyTimeout(fd: fd, seconds: timeout)
         guard connect(fd: fd, path: socketPath) else { return nil }
         let requestID = UUID().uuidString
+        let scopes = tenant.readableScopeIDs
+        let activeScope = tenant.personalScopeID
         let frame: ConfigValue = .object([
             "type": .string("request"),
             "request_id": .string(requestID),
@@ -151,6 +208,24 @@ enum UnixSocketIPC {
                 "tenant_id": .string(tenant.tenantID),
                 "user_id": .string(tenant.userID),
                 "root": .string(tenant.root),
+                "principal": .object([
+                    "tenant_id": .string(tenant.tenantID),
+                    "user_id": .string(tenant.userID),
+                    "agent_id": .string(""),
+                    "actor_id": .string(""),
+                    "run_id": .string(""),
+                    "roles": .array([]),
+                    "readable_scope_ids": .array(scopes.map { .string($0) }),
+                    "active_scope_id": .string(activeScope),
+                    "issuer": .string(""),
+                    "token_id": .string(""),
+                    "mode": .string("local"),
+                ]),
+                "scope": .object([
+                    "tenant_id": .string(tenant.tenantID),
+                    "scope_id": .string(activeScope),
+                    "user_id": .string(tenant.userID),
+                ]),
             ]),
             "method": .string(method),
             "params": .object(params),

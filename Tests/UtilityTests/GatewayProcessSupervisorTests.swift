@@ -259,6 +259,101 @@ final class GatewayProcessSupervisorTests: XCTestCase {
         XCTAssertFalse(probe.checkSync(service: "scheduler-worker"))
         XCTAssertEqual(server.lastMethod, "health")
         XCTAssertEqual(server.lastTenantID, GatewayRuntimeContract.defaultTenantID)
+        XCTAssertEqual(server.lastPrincipalTenantID, GatewayRuntimeContract.defaultTenantID)
+        XCTAssertEqual(server.lastPrincipalUserID, NSUserName())
+        XCTAssertEqual(server.lastActiveScopeID, server.lastScopeID)
+        XCTAssertEqual(server.lastScopeUserID, NSUserName())
+        XCTAssertTrue(server.lastReadableScopes.contains(server.lastActiveScopeID))
+        XCTAssertTrue(
+            server.lastReadableScopes.contains(
+                UnixSocketIPC.Tenant.tenantScopeID(GatewayRuntimeContract.defaultTenantID)
+            )
+        )
+    }
+
+    func testScheduleRestartStopsAfterMaxRestarts() {
+        let config = PythonDaemon.Config(
+            entry: "test",
+            arguments: { [] },
+            endpoint: .injectable(StubHealthProbe(healthy: false)),
+            service: nil,
+            maxRestarts: 1,
+            environment: { [:] },
+            logTag: "TestDaemon"
+        )
+        let daemon = PythonDaemon(config: config)
+        let reached = expectation(description: "max restarts reported")
+        let lock = NSLock()
+        var reports = 0
+        daemon.onMaxRestarts = { _ in
+            lock.lock()
+            reports += 1
+            lock.unlock()
+            reached.fulfill()
+        }
+        daemon.scheduleRestart()
+        wait(for: [reached], timeout: 1.0)
+        daemon.scheduleRestart()
+        daemon.scheduleRestart()
+        let settle = expectation(description: "settled")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { settle.fulfill() }
+        wait(for: [settle], timeout: 1.0)
+        lock.lock()
+        let count = reports
+        lock.unlock()
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(daemon.state, .crashed)
+    }
+
+    func testUnixSocketTenantScopeDerivationMatchesGatewayRules() {
+        let local = UnixSocketIPC.Tenant(tenantID: "local", userID: "alice", root: "/tmp")
+        XCTAssertEqual(local.personalScopeID, "personal:alice")
+        XCTAssertEqual(local.readableScopeIDs, ["tenant:local", "personal:alice"])
+
+        let tenant = UnixSocketIPC.Tenant(tenantID: "acme", userID: "alice", root: "/tmp")
+        XCTAssertEqual(tenant.personalScopeID, "personal:acme:alice")
+        XCTAssertEqual(
+            tenant.readableScopeIDs,
+            ["tenant:acme", "tenant_public:acme", "personal:acme:alice"]
+        )
+
+        let unsafe = UnixSocketIPC.Tenant(tenantID: "acme", userID: "a b", root: "/tmp")
+        XCTAssertEqual(unsafe.personalScopeID, "personal:acme:a_b-7dbde935")
+    }
+
+    func testReadySignalKeepsDrainingStderrAfterReady() throws {
+        let marker = URL(fileURLWithPath: "/tmp/edge-drain-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.trashItem(at: marker, resultingItemURL: nil) }
+        let script = """
+            printf 'READY\\n' >&2
+            dd if=/dev/zero bs=1024 count=512 2>/dev/null | tr '\\0' 'x' >&2
+            touch '\(marker.path)'
+            sleep 5
+            """
+        let config = PythonDaemon.Config(
+            entry: "test",
+            executablePath: "/bin/sh",
+            arguments: { ["-c", script] },
+            endpoint: .injectable(StubHealthProbe(healthy: true)),
+            service: nil,
+            readySignals: ["READY"],
+            environment: { [:] },
+            logTag: "DrainDaemon"
+        )
+        let daemon = PythonDaemon(config: config)
+        defer { daemon.stopAndWait(timeout: 2.0) }
+        let running = expectation(description: "daemon running")
+        daemon.onStateChange = { state in
+            if state == .running { running.fulfill() }
+        }
+        daemon.start(reuseIfHealthy: false)
+        wait(for: [running], timeout: 4.0)
+        XCTAssertEqual(daemon.state, .running)
+        let deadline = Date().addingTimeInterval(3.0)
+        while !FileManager.default.fileExists(atPath: marker.path), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
     }
 }
 
@@ -269,6 +364,7 @@ private final class UDSStubServer {
     private let lock = NSLock()
     private var method = ""
     private var tenantID = ""
+    private var payload: ConfigValue?
     private let service: String
 
     init(socketPath: String, service: String) throws {
@@ -308,6 +404,43 @@ private final class UDSStubServer {
         return tenantID
     }
 
+    var lastPrincipalTenantID: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["principal"]?["tenant_id"]?.stringValue ?? ""
+    }
+
+    var lastPrincipalUserID: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["principal"]?["user_id"]?.stringValue ?? ""
+    }
+
+    var lastActiveScopeID: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["principal"]?["active_scope_id"]?.stringValue ?? ""
+    }
+
+    var lastReadableScopes: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["principal"]?["readable_scope_ids"]?.arrayValue?
+            .compactMap(\.stringValue) ?? []
+    }
+
+    var lastScopeID: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["scope"]?["scope_id"]?.stringValue ?? ""
+    }
+
+    var lastScopeUserID: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return payload?["scope"]?["user_id"]?.stringValue ?? ""
+    }
+
     func close() {
         shutdown(fd, SHUT_RDWR)
         Darwin.close(fd)
@@ -336,6 +469,7 @@ private final class UDSStubServer {
         lock.lock()
         method = request["method"]?.stringValue ?? ""
         tenantID = request["tenant"]?["tenant_id"]?.stringValue ?? ""
+        payload = request["tenant"]
         lock.unlock()
         let ok = method == "health"
         let result: ConfigValue =
@@ -378,4 +512,11 @@ private final class UDSStubServer {
             offset += n
         }
     }
+}
+
+private struct StubHealthProbe: PythonHealthProbe {
+    let healthy: Bool
+
+    func checkSync(service: String?) -> Bool { healthy }
+    func checkAsync(service: String?) async -> Bool { healthy }
 }

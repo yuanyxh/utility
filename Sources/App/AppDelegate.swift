@@ -39,6 +39,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
                     title: L10n.Notify.configLoadFailed, body: error.localizedDescription,
                 ))
         }
+        if let document = try? WorkspaceStore().load() {
+            do {
+                try WorkspaceProjectRegistry().sync(workspaces: document.workspaces)
+            } catch {
+                debugLog("[Workspace] project registry sync failed: \(error.localizedDescription)")
+            }
+        }
         applyActivationPolicy()
         MainActor.assumeIsolated { AppMainMenu.install() }
         do { try AppDatabase.shared.setup() } catch {

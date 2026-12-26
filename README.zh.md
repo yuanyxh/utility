@@ -365,7 +365,7 @@ ai:
   model: "your-model"
 ```
 
-项目级配置统一位于 `<stateDir>/config.json`（默认 `.agent-gateway`，按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` 解析）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记，路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。
+项目级配置统一位于 `<stateDir>/config.json`（默认 `.agent-gateway`，按 `GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` 解析）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership`、`memory`（`scope`/`retrievalMode`）与 `llm.providerProfile`；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。LLM profile 在 gateway `agent-gateway.yaml` 的 `llm.profiles`/`llm.defaultProfile` 配置，项目配置与 `X-Gateway-Profile` 只引用 profile 名，密钥由用户配置或 `apiKeyEnv` 提供。
 
 ## 打包
 

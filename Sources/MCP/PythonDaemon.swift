@@ -108,6 +108,7 @@ protocol PythonDaemonControlling: AnyObject {
 final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
     struct Config {
         var entry: String
+        var executablePath = PythonScriptRunner.pythonVenvPath
         var arguments: () -> [String]
         var endpoint: PythonEndpoint
         var service: String?
@@ -187,6 +188,9 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
     private var adoptedPID: Int32?
     private var healthCheckTimer: Timer?
     private var readyTimer: Timer?
+    private var healthCheckRunning = false
+    private var healthFailureHandled = false
+    private var healthCheckGeneration = 0
     private var readyPipe: FileHandle?
     private var launchGeneration = 0
     private var restartScheduled = false
@@ -468,7 +472,7 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
         let generation = launchGeneration
         cleanupHealthTracking()
         let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: PythonScriptRunner.pythonVenvPath)
+        proc.executableURL = URL(fileURLWithPath: config.executablePath)
         proc.arguments = config.arguments()
         proc.environment = config.environment()
 
@@ -514,8 +518,9 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
         }
     }
 
-    private func scheduleRestart() {
+    func scheduleRestart() {
         guard !isStopping, !restartScheduled else { return }
+        restartScheduled = true
         if let proc = process, proc.isRunning {
             proc.terminate()
         }
@@ -529,7 +534,6 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
             }
             return
         }
-        restartScheduled = true
         state = .restarting
         DispatchQueue.main.asyncAfter(deadline: .now() + config.restartDelaySec) { [weak self] in
             self?.lifecycleQueue.async {
@@ -592,6 +596,7 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
             let data = handle.availableData
             guard !data.isEmpty else {
                 handle.readabilityHandler = nil
+                if self.readyPipe === handle { self.readyPipe = nil }
                 return
             }
             guard !readyFlag.get() else { return }
@@ -602,7 +607,6 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
             guard let output = String(data: buffer, encoding: .utf8) else { return }
             guard config.readySignals.contains(where: { output.contains($0) }) else { return }
             readyFlag.set()
-            handle.readabilityHandler = nil
             DispatchQueue.main.async { [weak self] in
                 self?.readyTimer?.invalidate()
                 self?.readyTimer = nil
@@ -611,7 +615,6 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
                 guard let self, generation == self.launchGeneration, !self.isStopping else {
                     return
                 }
-                if self.readyPipe === handle { self.readyPipe = nil }
                 DispatchQueue.main.async { [weak self] in
                     self?.startHealthCheck()
                 }
@@ -621,6 +624,11 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
 
     private func startHealthCheck(steady: Bool = false) {
         healthCheckTimer?.invalidate()
+        healthCheckTimer = nil
+        healthCheckGeneration &+= 1
+        let generation = healthCheckGeneration
+        healthCheckRunning = false
+        healthFailureHandled = false
         guard config.endpoint.isAvailable else { return }
         let watch = HealthWatch(
             steady: steady,
@@ -640,7 +648,13 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
             }
             Task { @MainActor [weak self] in
                 guard let self, !Task.isCancelled else { return }
+                guard generation == self.healthCheckGeneration else { return }
+                if self.healthCheckRunning || self.healthFailureHandled { return }
+                self.healthCheckRunning = true
                 let healthy = await checkHealth()
+                guard generation == self.healthCheckGeneration else { return }
+                self.healthCheckRunning = false
+                guard !self.healthFailureHandled else { return }
                 if healthy {
                     self.lifecycleQueue.async { [weak self] in
                         guard let self, !self.isStopping else { return }
@@ -651,19 +665,22 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
                         }
                     }
                     if watch.markHealthy() {
+                        self.healthFailureHandled = true
                         timer.invalidate()
-                        self.lifecycleQueue.async { [weak self] in
+                        if self.healthCheckTimer === timer { self.healthCheckTimer = nil }
+                        DispatchQueue.main.async { [weak self] in
                             guard let self, !self.isStopping else { return }
-                            DispatchQueue.main.async {
-                                self.healthCheckTimer = nil
-                                self.startHealthCheck(steady: true)
-                            }
+                            self.startHealthCheck(steady: true)
                         }
                     }
                 } else if watch.recordFailure() {
+                    self.healthFailureHandled = true
                     timer.invalidate()
+                    if self.healthCheckTimer === timer { self.healthCheckTimer = nil }
                     self.lifecycleQueue.async { [weak self] in
-                        guard let self, !self.isStopping else { return }
+                        guard let self, !self.isStopping, !self.restartScheduled else {
+                            return
+                        }
                         debugLog("[\(self.config.logTag)] Health watchdog declared process unhealthy")
                         self.handleHealthFailure()
                     }
@@ -673,6 +690,7 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
     }
 
     private func handleHealthFailure() {
+        guard !isStopping, !restartScheduled else { return }
         if let proc = process, proc.isRunning {
             scheduleRestart()
             proc.terminate()

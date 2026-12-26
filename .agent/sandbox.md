@@ -410,3 +410,21 @@
 - gateway：隔离环境定向 unittest 454 tests OK（备份、快照、图解析器、配置默认值、契约、MCP schema、LLM 稳定性等），补跑实体/MCP/LLM 相关 130 tests OK；`--check-config-schema`、`--check-contracts` 通过；`scripts/check_overfitting.py` 0 findings。
 - T10 补验：gateway 在临时 `HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`/`QDRANT_PATH` 下全量 unittest `1567 tests OK (skipped=1)`；utility 契约检查与 `run-tests.sh` 全通过。
 - 清理：临时目录移入 `~/.Trash`；无残留子进程。
+
+## 2026-12-26 工作区自动登记项目注册表隔离验证
+
+- Level: process。临时 `HOME`/`CFFIXED_USER_HOME`（含独立 `config.yaml`、`workspaces.json`、合成项目目录与占位 venv，使 GatewayInstaller 无副作用跳过）；不注入生产配置/凭据，不触碰生产 `projects.json`、SQLite 或端口。
+- 被测：utility 当前 debug 构建产物（`.build/.../utility`）及 agent-gateway 当前工作树源码解析器/CLI。
+- 启动验证：合成 `workspaces.json` 含符号链接别名工作区、普通工作区与不存在路径，并预置缺省字段的手工登记条目；启动二进制后 `projects.json` 自动生成 3 条（手工条目保留、别名按 `realpath` 登记、缺失路径跳过）；gateway `list_projects`/`resolve_project_path` 与 `agent_gateway.cli.minod projects list --json` 均识别同一 3 条，退出码 0。
+- 行为测试：`swift test --filter "WorkspaceProjectRegistryTests|WorkspaceCoordinatorTests"` 13 tests 通过；`bash scripts/run-tests.sh` 348 tests 通过且全部门禁通过；`xcrun swift-format lint` 退出码 0。
+- 清理：临时目录整体移入宿主 `~/.Trash`；无遗留进程或临时目录；生产 `projects.json` 未生成/未修改。
+- 限制：未打包安装 release `.app`，未做 GUI 点击驱动的工作区新增/删除；增删路径由协调器单元测试覆盖，应用启动为构建产物进程隔离实跑。
+## 2026-12-26 VM 端到端：真实打包 app 本地全路径 + JWT 多租户隔离
+
+- Level: 本地路径 L3（真实打包 Utility.app 经 GUI 会话启动、隔离 HOME/CFFIXED_USER_HOME/TMPDIR）；多租户路径为 app 安装的 wheel + 直启三角色 L2（桌面宿主不注入 GATEWAY_TENANTS）。不注入生产凭据，不触碰生产配置、SQLite、Qdrant 与端口。
+- 环境：VM `utility-env`，隔离根 `/tmp/e2e-mt`；合成配置端口 19001、独立 `qdrantPath`/`fastembedCacheDir`/workspaces/notes/项目；VM 系统代理不可用，运行加 `no_proxy=*`/`NO_PROXY=*` 并清空代理变量。
+- 本地 L3：`Utility.app` 首启经 `GatewayInstaller` 安装 wheel（真实 constraints，253 包）；`MemoryWorker`/`SchedulerWorker`/`GatewayEdge` 就绪，`/health` ok；MCP `remember`/`recall`/`memory_get`、`project_lookup`（`project_id` 与登记路径）、`project_impact`、未登记路径 `project_path_denied`、agent 模式建图与 watcher 增量通过；任务输出 `e2e-task` 文件、RSS 日报 Markdown、`summarize_last_run` 与 `task_state` 落盘，重启后保持且任务不重复触发；优雅退出后子进程全部退出。最终 wheel 重装后重跑 `LOCAL_E2E_OK`（`BM25 encoder loaded (cache=/tmp/e2e-mt/home/.cache/utility/fastembed)`，无健康看门狗重启）。
+- 多租户 L2：两租户各两用户，JWT/JWKS（personal + tenant_public scope）、公开 `/health` 探针与 401 边界、MCP SSE；个人/租户公开/跨用户/跨租户记忆隔离（默认 personal，项目 `memory.retrievalMode` 的 authorized/global 只扩展可读 scope）、`memory_get` 不泄漏、SQLite/Qdrant/projects.json 按租户隔离、项目白名单跨租户拒绝、LLM 默认与 profile 按租户密钥/端点/模型路由、scheduler 每租户 socket `jobs.list`/`trigger`/`schedule.status` 与 `scheduler_state.sqlite`/日志 tenant_id 隔离；`MT_E2E_OK`。
+- VM 实测发现并修复（gateway）：① `HotMemoryArm` 在 authorized/global 下传空实体过滤被 mem0 拒绝，改传通配 `user_id="*"` 并由 `metadata_visible` 后过滤（新增回归测试）；② mem0 `Qdrant/bm25` 稀疏编码器未使用配置缓存目录（本地 app 未注入 `FASTEMBED_CACHE_PATH` 时在线下载到临时目录、离线阻塞并触发健康看门狗），改为按布局 `fastembed_cache_dir` 传入（新增测试）；离线测试环境将 Qdrant/bm25 模型缓存预置到配置缓存目录。
+- 清理：VM 测试 app/临时目录移入 VM `~/.Trash`，移除注入的临时 SSH 公钥；宿主临时脚本/缓存移入宿主 `~/.Trash`；无测试进程残留。
+- 限制：离线 VM 无 `en_core_web_sm` 与 reranker 模型（按设计降级，不影响隔离结论）；多租户未覆盖桌面 app 守护路径（宿主无 GATEWAY_TENANTS 注入）；测试 app 副本替换 wheel 后做了 ad-hoc 重签（二进制未变）。

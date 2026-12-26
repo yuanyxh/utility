@@ -60,6 +60,8 @@ final class WorkspaceCoordinator {
     private let meshRuntimeAdapter: WorkspaceMeshRuntimeAdapter?
     private let configProvider: () -> TerminalConfig
     private let workspaceConfigProvider: () -> WorkspaceConfig
+    private let projectRegistry: WorkspaceProjectRegistry
+    private var didSyncProjectRegistry = false
 
     init(
         documentController: WorkspaceDocumentController? = nil,
@@ -75,6 +77,7 @@ final class WorkspaceCoordinator {
         meshRuntime: WorkspaceMeshRuntime? = nil,
         startMeshTimers: Bool = true,
         subscribeEvents: Bool = true,
+        projectRegistry: WorkspaceProjectRegistry = WorkspaceProjectRegistry(),
     ) {
         let documentController = documentController ?? WorkspaceDocumentController()
         let notificationPresenter = notificationPresenter ?? WorkspaceNotificationPresenter()
@@ -84,6 +87,7 @@ final class WorkspaceCoordinator {
         self.windowRouter = windowRouter
         self.configProvider = configProvider
         self.workspaceConfigProvider = workspaceConfigProvider
+        self.projectRegistry = projectRegistry
         self.sessionRuntime =
             sessionRuntime
             ?? WorkspaceSessionRuntime(
@@ -187,6 +191,7 @@ final class WorkspaceCoordinator {
             return nil
         }
         persist()
+        registerProject(for: workspace)
         sessionRuntime.mountSelectedWorkspace()
         meshService.refreshMesh()
         return workspace
@@ -212,6 +217,8 @@ final class WorkspaceCoordinator {
         }
         documentController.removeWorkspace(id: id)
         persist()
+        unregisterProject(id: workspace.id)
+        syncProjectRegistry()
         sessionRuntime.mountSelectedWorkspace()
         meshService.refreshMesh()
     }
@@ -434,10 +441,41 @@ final class WorkspaceCoordinator {
     private func ensureLoaded() {
         documentController.loadIfNeeded()
         sessionRuntime.startPathPolling()
+        guard !didSyncProjectRegistry else { return }
+        if syncProjectRegistry() {
+            didSyncProjectRegistry = true
+        }
     }
 
     private func persist() {
         documentController.persist(mountedSessions: sessionRuntime.mountedSessions)
+    }
+
+    @discardableResult
+    private func syncProjectRegistry() -> Bool {
+        do {
+            try projectRegistry.sync(workspaces: documentController.workspaces)
+            return true
+        } catch {
+            debugLog("[Workspace] project registry sync failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func registerProject(for workspace: Workspace) {
+        do {
+            try projectRegistry.sync(workspaces: [workspace])
+        } catch {
+            debugLog("[Workspace] project register failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func unregisterProject(id: String) {
+        do {
+            try projectRegistry.unregister(workspaceID: id)
+        } catch {
+            debugLog("[Workspace] project unregister failed: \(error.localizedDescription)")
+        }
     }
 
     private func summary(

@@ -56,6 +56,7 @@
 - 旧文档中的 `ui`、`lastOpenedRelativePath`、`fileListWidth`、`subTerminalHeight`、`subListWidth` 已无对应字段，解码时作为未知键忽略，下次写盘自然消失。
 - 首次把 v1 文档写成 v2 前复制 `workspaces.json.bak`。
 - App 与 CLI 是两个写者：写盘经 `WorkspaceStore` 对 `workspaces.json.lock` 加 `flock`，锁内重读磁盘。字段所有权：App 拥有除 `protocol` 外的全部字段，`save` 合并磁盘最新 `protocolConfig`（磁盘损坏先隔离再抛错，不覆盖）；CLI `workspace enable/disable` 走 `updateProtocol(matching:mutate:)` 只改 `protocol`，不改 App 字段；`WorkspaceProtocolWatcher` 经 `WorkspaceDocumentController.reloadProtocols()` 每 2 s 合并磁盘 `protocol`。锁文件是运行时产物，不进归档。
+- 项目注册表：`WorkspaceProjectRegistry` 在应用启动、首次加载与工作区增删时把现有且存在的工作区路径镜像到 `~/.config/utility/projects.json`（`projects.lock` 独占 `flock`，原子写，`root` 为 `realpath`，`scope_id` 为当前 local 用户个人 scope，`project_id` 为工作区 id）；保留手工登记条目，同路径已有条目时不重复添加，删除工作区只移除同 id 的自动条目，损坏注册表拒绝覆盖。
 - 会话元数据：`~/.config/utility/terminal-sessions.json` 继续写，`StoredTerminalSession` 带可选 `workspaceID` / `role`，`backend` 必须继续写（见 `terminal.md`）。
 
 ## 会话与恢复

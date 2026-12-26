@@ -2,6 +2,8 @@
 
 ## 当前目标
 
+2026-12-26 多租户阶段收尾与 VM 端到端验证：`WorkspaceProjectRegistry` local 工作区自动登记（保留手工条目、flock/原子写、realpath）；gateway scope 回填/折叠/投影修复与 projects CLI；修复 VM 实测暴露的两处 gateway 缺陷——`HotMemoryArm` 在 `authorized`/`global` 模式因 mem0 强制实体键报错（改通配 `user_id="*"` 后由 `metadata_visible` 按可读 scope 过滤）与 mem0 BM25 稀疏编码器未使用配置 `memory.embedder.cacheDir`（改为传入配置缓存目录）。真实打包 Utility.app 隔离 HOME 首启 wheel 安装、三角色守护、个人记忆/项目工具/任务与定时任务输出（e2e-task、rss-daily、mcp-summary）、agent 模式建图与 watcher 增量、重启恢复与优雅退出；JWT 双租户各两用户多租户 E2E（记忆/存储/项目白名单/LLM profile/scheduler IPC 与状态日志隔离）通过，`LOCAL_E2E_OK` 与 `MT_E2E_OK`（多租户角色直启，未经过桌面 app 的 GATEWAY_TENANTS 守护路径，宿主当前无该入口）。gateway 2033 tests OK（skipped=1）、ruff format/check、mypy 254 source files、contracts/config schema/overfitting 0；utility 348 tests 0 failures 9/9、swift-format lint rc0、contracts 17 项与 8 生成器通过。未触碰生产配置/数据/进程。
+
 2026-12-25 gateway 多租户/多 agent 阶段 0-4 全部完成并提交推送：阶段 3 项目白名单与 LLM profile 路由（gateway `3d6d52d` / utility `d2917ca`），阶段 4 越权矩阵、JWT 双租户两用户隔离 E2E、soak 故障注入与 WAL 并发初始化修复；gateway 2013 tests OK（skipped=1）、utility 328 tests 0 failures、`e2e-settings.sh` 与契约检查通过、VM 22 tests OK、隔离 E2E `E2E_MULTITENANT_OK`；阶段 3/4 各 8 份证据落盘 `reviews/stage-{3,4}/`，检查点 A-E 全勾；未触碰生产配置/数据。
 
 2026-12-25 gateway 多租户/多用户/分层记忆总纲阶段 0（T0-T5/G0）完成并待提交：新增 `core/principal.py`（Principal/ScopeRef/ScopeFilter 租户归属与 scope 上限 192）、`core/auth.py`（命名租户显式 local|jwt、JWT/JWKS 缓存与观测、local 仅回环、失败 401 invalid_token/unauthorized）、`core/project_config.py`（v1/v2 兼容、敏感键拒绝、嵌套未知字段保留、stat 指纹热重载）、schema v12（scopes/networks/复合约束重建、pre-v12/pre-scope 备份、迁移 CLI 与事件/指标）、租户启动安全（gatewayId/bind/port 一致、uvicorn proxy_headers=False、mesh 错误 token 不回退 loopback）；观测事件/指标与 `/health`、`/api/runtime/status?scope_id` 更新；`server.auth.*` 归 gateway-owned；utility ScannerConfig 热重载与 graph 优先对齐，契约 17 项重新导出同步。验证：gateway 1885 tests OK（skipped=1）、ruff format/check、mypy 0、overfitting 635 files 0、`--check-contracts`/`--check-config-schema`；utility `swift build`、`run-tests.sh` 326 tests 0 failures 9/9、overfitting 604 files 0；VM `utility-env` 隔离测试 78 tests OK 并清理停止；两租户 JWT/local/迁移 CLI 实跑与观测端点实跑通过，日志无 token；两次独立 Review 阻断/应修项全部关闭并落盘 `reviews/stage-0/` 8 份证据；未触碰生产配置与数据。
@@ -61,6 +63,10 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-26 | VM 真实 Utility.app 本地端到端（隔离 HOME，wheel 真装） | `LOCAL_E2E_OK`：GatewayInstaller 安装 wheel 后 MCP 启动，memory/scheduler/edge 就绪；个人 remember/recall/memory_get、project_lookup/impact（project_id/path）、unregistered denied、agent 模式 watcher 增量；e2e-task/rss-daily/mcp-summary 输出落盘；重启恢复与优雅退出清子进程（L3） |
+| 2026-12-26 | VM 多租户/多用户 JWT E2E（双租户×双用户，app 安装 venv wheel） | `MT_E2E_OK`：personal/tenant_public/authorized/global 隔离与跨租户拒绝、SQLite/Qdrant/projects 隔离、项目白名单、LLM profile 路由、scheduler 每租户 IPC/状态/日志输出隔离；角色直启（L2，宿主无 GATEWAY_TENANTS 守护入口） |
+| 2026-12-26 | gateway 全量门禁 | `Ran 2033 tests ... OK (skipped=1)`；ruff format 565 / ruff check、mypy 254 source files、`--check-contracts`、`--check-config-schema`、overfitting 661 files 0、`git diff --check` 均退出 0（L1/L2） |
+| 2026-12-26 | utility `bash scripts/run-tests.sh` + `xcrun swift-format lint` | 348 tests 0 failures、9/9 checks、overfitting 639 files 0、contracts 17 项/8 生成器通过；`swift-format lint` 退出 0（L1/L2） |
 | 2026-12-25 | 基座升级 1.10.0 → 1.12.0 后 `verify-instantiation.sh` | 0 errors / 0 warnings |
 | 2026-12-23 | Utility 1.3.26 部署核验 | 二进制 15:13:38；utility 27303（15:14:15）、MCP 27341 / proxy 27340（15:14:18）；9001 `/health` ok、8613 HTTP 200；生产 venv 25 个修改/新增 gateway 模块与源码一致、48 提示词一致、16 份 bundle 契约一致；wheel 含新模块；`server.log`/`debug.log` 无 ERROR/Traceback（L2） |
 | 2026-12-23 | `swift build` / `bash scripts/run-tests.sh` / `bash scripts/e2e-settings.sh` / 契约与 i18n 检查（相关性本地化） | 通过：263 tests 0 failures、9/9 checks、overfitting 538 files 0 findings、dynamic access 2 hits 白名单；coverage 125/125、roundtrip ok、生产配置哈希未变；contracts 16 项、7 生成器、l10n 726 keys、prompts 24/5 groups（L1/L2） |

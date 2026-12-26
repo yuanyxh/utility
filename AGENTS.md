@@ -42,7 +42,7 @@
 - **完成汇报**：禁止空泛「遗留项与风险」清单；只写事实结果与真实未解决问题，需要用户操作的单独列「待你确认」，规则见 `.claude/rules/completion-report.md`。
 - **类型化边界**：生产与测试代码的未知键树、跨语言 JSON/YAML 读写统一用 `ConfigValue`/`Codable` DTO，禁止新增 `[String: Any]`、`as? [String: Any]` 与 `JSONSerialization`；验证跑 `python3 scripts/check-dynamic-access.py`
 - **配置同步**：新增或修改配置键必须同步可视化设置（`SettingsCatalog` + 对应视图 + i18n）与文档契约（默认模板、`README` 双语、`.claude/CLAUDE.md`、`AGENTS.md`、`config.md`），并跑 `scripts/run-tests.sh` 与 `scripts/e2e-settings.sh`。
-- **多租户项目配置**：`<stateDir>/config.json`（`GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway`）读取归属/内存/LLM 字段并展示脱敏项目摘要；租户项目白名单、LLM profile 路由与路径拒绝由 gateway 执行，宿主不绕过；契约变更后同步 `Sources/Gateway/` 与生成文件并跑两仓契约检查。
+- **多租户项目配置**：`<stateDir>/config.json`（`GATEWAY_PROJECT_DIR` → gateway `graph.stateDir` → `.agent-gateway`）读取归属/内存/LLM 字段并展示脱敏项目摘要；租户项目白名单、LLM profile 路由与路径拒绝由 gateway 执行，宿主不绕过；local 工作区由宿主在启动与增删时自动登记到 `projects.json`（保留手工条目）；契约变更后同步 `Sources/Gateway/` 与生成文件并跑两仓契约检查。
 
 ## 加载策略
 
