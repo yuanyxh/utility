@@ -111,20 +111,15 @@ struct Workspace: Codable, Equatable, Identifiable, Sendable {
 }
 
 struct WorkspaceDocument: Codable, Equatable, Sendable {
-    static let currentVersion = 2
-
-    var version: Int
     var selectedWorkspaceID: String?
     var layout: WindowLayout
     var workspaces: [Workspace]
 
     init(
-        version: Int = currentVersion,
         selectedWorkspaceID: String? = nil,
         layout: WindowLayout = WindowLayout(),
         workspaces: [Workspace] = [],
     ) {
-        self.version = version
         self.selectedWorkspaceID = selectedWorkspaceID
         self.layout = layout
         self.workspaces = workspaces
@@ -132,7 +127,6 @@ struct WorkspaceDocument: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
         selectedWorkspaceID = try c.decodeIfPresent(String.self, forKey: .selectedWorkspaceID)
         layout = try c.decodeIfPresent(WindowLayout.self, forKey: .layout) ?? WindowLayout()
         workspaces = try c.decodeIfPresent([Workspace].self, forKey: .workspaces) ?? []
@@ -180,7 +174,6 @@ struct WorkspaceDocument: Codable, Equatable, Sendable {
             cleaned.contains { $0.id == selectedWorkspaceID }
             ? selectedWorkspaceID : cleaned.first?.id
         return WorkspaceDocument(
-            version: max(version, Self.currentVersion),
             selectedWorkspaceID: selected,
             layout: layout.clamped(),
             workspaces: cleaned,

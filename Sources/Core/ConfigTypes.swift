@@ -403,7 +403,6 @@ public struct ProviderConfig: Codable {
 
 public struct ModelProxyConfig: Codable {
     var enabled: Bool = false
-    var url: String = ""  // Compat: the single upstream address when providers is empty
     /// Local proxy listen port, 0 = auto-detect an available port
     var port: Int = 0
     /// providers routing table; the first is used as the fallback (when no model matches)
@@ -427,31 +426,17 @@ public struct ModelProxyConfig: Codable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enabled = decodeOr(c, .enabled, false)
-        url = decodeOr(c, .url, "")
         port = decodeOr(c, .port, 0)
         providers = decodeOr(c, .providers, [ProviderConfig]())
         maxRestarts = decodeOr(c, .maxRestarts, 3)
         restartDelayMs = decodeOr(c, .restartDelayMs, 2000)
-        toolOutputDedup =
-            decodeAny(
-                decoder, Bool.self, keys: ["toolOutputDedup", "skillDedupEnabled"],
-            ) ?? true
+        toolOutputDedup = decodeOr(c, .toolOutputDedup, true)
         responseAnnotationEnabled = decodeOr(c, .responseAnnotationEnabled, true)
         contextWarnTokens = decodeOr(c, .contextWarnTokens, 0)
-        classifierModel =
-            decodeAny(
-                decoder, String.self, keys: ["classifierModel", "classifier_model"],
-            ) ?? ""
-        outputFilter =
-            decodeAny(
-                decoder, OutputFilterConfig.self, keys: ["outputFilter", "output_filter"],
-            ) ?? OutputFilterConfig()
-        clientAccel = decodeAny(
-            decoder, ClientAccelConfig.self, keys: ["clientAccel", "client_accel"],
-        )
-        clientText = decodeAny(
-            decoder, ClientTextConfig.self, keys: ["clientText", "client_text"],
-        )
+        classifierModel = decodeOr(c, .classifierModel, "")
+        outputFilter = decodeOr(c, .outputFilter, OutputFilterConfig())
+        clientAccel = try? c.decodeIfPresent(ClientAccelConfig.self, forKey: .clientAccel)
+        clientText = try? c.decodeIfPresent(ClientTextConfig.self, forKey: .clientText)
     }
 
     /// Client allowlist for classifier acceleration (optional; defaults to built-in when absent, config is **incremental**)
@@ -476,17 +461,10 @@ public struct ClientMatcherConfig: Codable {
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        // Always go through decodeAny: when mixing with container(keyedBy:), "which line you copy" decides whether
-        // a multi-word field silently fails (a snake_case miss just falls back to the default, with no error).
-        name = decodeAny(decoder, String.self, keys: ["name"]) ?? ""
-        userAgentContains =
-            decodeAny(
-                decoder, [String].self, keys: ["userAgentContains", "user_agent_contains"],
-            ) ?? []
-        headerPresent =
-            decodeAny(
-                decoder, [String].self, keys: ["headerPresent", "header_present"],
-            ) ?? []
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = decodeOr(c, .name, "")
+        userAgentContains = decodeOr(c, .userAgentContains, [String]())
+        headerPresent = decodeOr(c, .headerPresent, [String]())
     }
 
     enum CodingKeys: String, CodingKey {
@@ -505,12 +483,10 @@ public struct ClientAccelConfig: Codable {
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
-        replaceDefaults =
-            decodeAny(
-                decoder, Bool.self, keys: ["replaceDefaults", "replace_defaults"],
-            ) ?? false
-        clients = decodeAny(decoder, [ClientMatcherConfig].self, keys: ["clients"]) ?? []
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = decodeOr(c, .enabled, true)
+        replaceDefaults = decodeOr(c, .replaceDefaults, false)
+        clients = decodeOr(c, .clients, [ClientMatcherConfig]())
     }
 
     enum CodingKeys: String, CodingKey {
@@ -530,23 +506,11 @@ public struct ClientTextConfig: Codable {
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        replaceDefaults =
-            decodeAny(
-                decoder, Bool.self, keys: ["replaceDefaults", "replace_defaults"],
-            ) ?? false
-        continuationPrefixes =
-            decodeAny(
-                decoder, [String].self,
-                keys: ["continuationPrefixes", "continuation_prefixes"],
-            ) ?? []
-        summaryPrefixes =
-            decodeAny(
-                decoder, [String].self, keys: ["summaryPrefixes", "summary_prefixes"],
-            ) ?? []
-        injectedTags =
-            decodeAny(
-                decoder, [String].self, keys: ["injectedTags", "injected_tags"],
-            ) ?? []
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        replaceDefaults = decodeOr(c, .replaceDefaults, false)
+        continuationPrefixes = decodeOr(c, .continuationPrefixes, [String]())
+        summaryPrefixes = decodeOr(c, .summaryPrefixes, [String]())
+        injectedTags = decodeOr(c, .injectedTags, [String]())
     }
 
     enum CodingKeys: String, CodingKey {
@@ -571,25 +535,14 @@ public struct OutputFilterConfig: Codable {
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        enabled = decodeAny(decoder, Bool.self, keys: ["enabled"]) ?? true
-        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 0
-        formatCompress =
-            decodeAny(
-                decoder, Bool.self, keys: ["formatCompress", "format_compress"],
-            ) ?? true
-        foldRepeatedLines =
-            decodeAny(
-                decoder, Bool.self, keys: ["foldRepeatedLines", "fold_repeated_lines"],
-            ) ?? false
-        bypassTools =
-            decodeAny(
-                decoder, [String].self, keys: ["bypassTools", "bypass_tools"],
-            ) ?? []
-        shellTools =
-            decodeAny(
-                decoder, [String].self, keys: ["shellTools", "shell_tools"],
-            ) ?? []
-        rules = decodeAny(decoder, [OutputFilterRule].self, keys: ["rules"]) ?? []
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = decodeOr(c, .enabled, true)
+        maxBytes = decodeOr(c, .maxBytes, 0)
+        formatCompress = decodeOr(c, .formatCompress, true)
+        foldRepeatedLines = decodeOr(c, .foldRepeatedLines, false)
+        bypassTools = decodeOr(c, .bypassTools, [String]())
+        shellTools = decodeOr(c, .shellTools, [String]())
+        rules = decodeOr(c, .rules, [OutputFilterRule]())
     }
 
     enum CodingKeys: String, CodingKey {
@@ -609,17 +562,12 @@ public struct OutputFilterRule: Codable {
 
     public init() {}
     public init(from decoder: Decoder) throws {
-        command = decodeAny(decoder, String.self, keys: ["command"]) ?? ""
-        subcommand = decodeAny(decoder, String.self, keys: ["subcommand"]) ?? ""
-        maxBytes = decodeAny(decoder, Int.self, keys: ["maxBytes", "max_bytes"]) ?? 0
-        dropLines =
-            decodeAny(
-                decoder, [String].self, keys: ["dropLines", "drop_lines"],
-            ) ?? []
-        keepLines =
-            decodeAny(
-                decoder, [String].self, keys: ["keepLines", "keep_lines"],
-            ) ?? []
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        command = decodeOr(c, .command, "")
+        subcommand = decodeOr(c, .subcommand, "")
+        maxBytes = decodeOr(c, .maxBytes, 0)
+        dropLines = decodeOr(c, .dropLines, [String]())
+        keepLines = decodeOr(c, .keepLines, [String]())
     }
 
     enum CodingKeys: String, CodingKey {
@@ -627,47 +575,10 @@ public struct OutputFilterRule: Codable {
     }
 }
 
-/// Fetch a value of the same type by any candidate key name — compatible with both camelCase and snake_case YAML styles.
-///
-/// **Do not probe key names with `K(stringValue:)`**: a synthesized `CodingKeys`'s
-/// `init?(stringValue:)` only recognizes case names (i.e. camelCase); passing snake_case always returns nil,
-/// so the "fall back to the other spelling" branch is forever unreachable and becomes dead code (verified).
-/// Instead, here we open another container keyed by arbitrary strings via `Decoder`, so key names are truly free.
-///
-/// Background: Yams's `YAMLDecoder` does **not** do key-name conversion (verified in source: no
-/// `keyDecodingStrategy`; `_KeyedDecodingContainer` looks up directly with `key.stringValue`
-/// in the table). Historically, keys written in snake_case in default-config thus never took effect and were silently
-/// reverted to the default. This function is the general solution to that class of silent failure.
-private struct AnyKey: CodingKey {
-    var stringValue: String
-    var intValue: Int? {
-        nil
-    }
-
-    init?(stringValue: String) {
-        self.stringValue = stringValue
-    }
-
-    init?(intValue _: Int) {
-        nil
-    }
-}
-
 private func decodeOr<T: Decodable, K: CodingKey>(
     _ container: KeyedDecodingContainer<K>, _ key: K, _ fallback: T,
 ) -> T {
     (try? container.decodeIfPresent(T.self, forKey: key)) ?? fallback
-}
-
-private func decodeAny<T: Decodable>(
-    _ decoder: Decoder, _: T.Type, keys: [String],
-) -> T? {
-    guard let c = try? decoder.container(keyedBy: AnyKey.self) else { return nil }
-    for name in keys {
-        guard let key = AnyKey(stringValue: name) else { continue }
-        if let value = try? c.decodeIfPresent(T.self, forKey: key) { return value }
-    }
-    return nil
 }
 
 // MARK: - Clipboard

@@ -123,20 +123,6 @@ enum SetupProbe {
         return exact
     }
 
-    private static func containsModelFile(_ directory: URL) -> Bool {
-        guard
-            let enumerator = FileManager.default.enumerator(
-                at: directory, includingPropertiesForKeys: [.isRegularFileKey],
-            )
-        else { return false }
-        for case let file as URL in enumerator {
-            if ["onnx", "bin", "safetensors"].contains(file.pathExtension.lowercased()) {
-                return true
-            }
-        }
-        return false
-    }
-
     private static func xcodeItem() -> SetupItem {
         if let path = EnvironmentProbe.xcodeCLTPath() {
             return SetupItem(

@@ -8,15 +8,15 @@
 |---|---|---|
 | `WorkspaceCoordinator` | `Sources/Workspace/` | 唯一装配入口（`static shared`）：协调文档、会话、窗口与 Mesh，对外提供 `showWindow()` / `toggleWindow()` / `shutdown()` / `state` / `observer` |
 | `WorkspaceState` | `Sources/Workspace/` | `WorkspaceState`、`WorkspaceSessionSummary` 与 `WorkspaceStateObserving` 契约 |
-| `WorkspaceDocumentController` | `Sources/Workspace/` | 持有 `document` / `storedByID`、`WorkspaceStore` / `TerminalSessionStore`；加载、迁移、重归因、恢复计划、CRUD、协议重载，无 UI 依赖 |
+| `WorkspaceDocumentController` | `Sources/Workspace/` | 持有 `document` / `storedByID`、`WorkspaceStore` / `TerminalSessionStore`；加载、恢复计划、CRUD、协议重载，无 UI 依赖 |
 | `WorkspaceSessionRuntime` | `Sources/Workspace/` | 持有 `mountedSessions`、tmux 后端、通知 tap、`viewSize`；挂载/分离、启动顺序、退出清理、工作目录刷新 |
 | `WorkspaceNotificationPresenter` | `Sources/Workspace/` | 通知 3 s 同 id 去重、聚焦抑制与发布 |
 | `WorkspaceWindowRouter` | `Sources/Workspace/` | 窗口控制器创建与 show/toggle 生命周期接线 |
 | `WorkspaceMeshService` | `Sources/Workspace/` | Mesh 服务卡刷新、2 s 重试/30 s 状态/协议定时器与 30 次重试上限 |
 | `WorkspaceMeshCommandRouter` | `Sources/Workspace/` | inbox 消息解析、control start、task/reply 队列、15 s token 与 agent 启动 |
 | `WorkspaceProtocolWatcher` | `Sources/Workspace/` | 2 s 轮询磁盘 `protocol` 变更并通知刷新 |
-| `WorkspaceModel` / `WorkspaceStore` | `Sources/Workspace/` | 工作区数据模型；`WorkspaceStore` 持文件锁串行读写并在保存时合并 `protocol` |
-| `WorkspaceMigration` | `Sources/Workspace/` | 旧 `terminal-sessions.json` 迁入工作区 |
+| `WorkspaceDocument` / `Workspace` / `WorkspaceStore` | `Sources/Workspace/` | 工作区数据模型；`WorkspaceStore` 持文件锁串行读写并在保存时合并 `protocol` |
+| `WorkspaceRestorePlan` | `Sources/Workspace/` | 按 live session id 计算恢复计划（主终端缺失才重建） |
 | `WorkspaceWindowController` | `Sources/Workspace/` | 窗口与三栏布局接线 |
 | `WorkspaceSidebarView` | `Sources/Workspace/` | 工作区列表：切换 / 新建 / 重命名 / 移除 |
 | `TerminalHostView` / `SubTerminalPane` | `Sources/Workspace/` | 主终端；子终端内容 + 竖向列表 + 分支状态栏 |
@@ -52,19 +52,16 @@
 
 ## 存储
 
-- 工作区状态：`~/.config/utility/workspaces.json`，`version: 2`，含 `workspaces`、`selectedWorkspaceID`、`layout`（`sidebarWidth`、`rightPaneWidth`）。
-- 旧文档中的 `ui`、`lastOpenedRelativePath`、`fileListWidth`、`subTerminalHeight`、`subListWidth` 已无对应字段，解码时作为未知键忽略，下次写盘自然消失。
-- 首次把 v1 文档写成 v2 前复制 `workspaces.json.bak`。
+- 工作区状态：`~/.config/utility/workspaces.json`，含 `workspaces`、`selectedWorkspaceID`、`layout`（`sidebarWidth`、`rightPaneWidth`）；无 v1→v2 迁移与备份逻辑。
 - App 与 CLI 是两个写者：写盘经 `WorkspaceStore` 对 `workspaces.json.lock` 加 `flock`，锁内重读磁盘。字段所有权：App 拥有除 `protocol` 外的全部字段，`save` 合并磁盘最新 `protocolConfig`（磁盘损坏先隔离再抛错，不覆盖）；CLI `workspace enable/disable` 走 `updateProtocol(matching:mutate:)` 只改 `protocol`，不改 App 字段；`WorkspaceProtocolWatcher` 经 `WorkspaceDocumentController.reloadProtocols()` 每 2 s 合并磁盘 `protocol`。锁文件是运行时产物，不进归档。
 - 项目注册表：`WorkspaceProjectRegistry` 在应用启动、首次加载与工作区增删时把现有且存在的工作区路径镜像到 `~/.config/utility/projects.json`（`projects.lock` 独占 `flock`，原子写，`root` 为 `realpath`，`project_id` 为工作区 id（不含 `scope_id`；旧文件中的 `scope_id` 加载时忽略、写回不保留））；保留手工登记条目，同路径已有条目时不重复添加，删除工作区只移除同 id 的自动条目，损坏注册表拒绝覆盖。
-- 会话元数据：`~/.config/utility/terminal-sessions.json` 继续写，`StoredTerminalSession` 带可选 `workspaceID` / `role`，`backend` 必须继续写（见 `terminal.md`）。
+- 会话元数据：`~/.config/utility/terminal-sessions.json` 只存 `id`/`title`/`cwd`/`createdAt`（见 `terminal.md`）。
 
 ## 会话与恢复
 
 - 每个工作区一个主 tmux 会话加若干子会话；后端只有 tmux，见 `terminal.md`。
 - 恢复时用 `WorkspaceRestorePlan`：按 `liveIDs` 判断会话是否存活，主终端缺失才重建，子会话按持久化顺序重新附着。
 - 后端不可用时 `restoreIfNeeded()` 保持 `didRestore=false`，后续调用会重试；恢复完成前 `persist` 保留未恢复会话元数据，恢复后按文档引用裁剪。
-- 旧会话通过 `WorkspaceReattribution` 按 id 或 cwd 归入工作区。
 - 子终端底部 22pt 状态栏显示 `git branch --show-current`，detached HEAD 回退短 hash；刷新时机为工作区切换与窗口重新成为 key。
 
 ## 窗口布局

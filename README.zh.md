@@ -271,7 +271,7 @@ claude mcp add --transport http demo-mcp http://127.0.0.1:<端口>
 
 设置 → 提示词模板 按功能分组展示全部提示词，文本域默认填充当前语言的内置正文。存在合法覆盖时显示「已自定义」徽标；存在覆盖或草稿与内置不同时显示小号有边框「恢复默认」按钮，点击后把覆盖文件移入废纸篓。保存前校验占位符与声明的 JSON 输出键，保存后写入 `<配置目录>/prompts/<feature>.md`。Swift 侧提示词下次调用即生效；gateway 侧提示词保存后调用 `POST /api/prompts/reload` 清除 gateway 进程内缓存立即生效。
 
-旧配置 `translation.prompt` 与 `prompts.templates` 会在启动时迁移为覆盖文件并从 `config.yaml` 移除（原文件保留为 `config.yaml.bak`）。
+旧配置 `translation.prompt` 与 `prompts.templates` 已移除；应用只从 `<配置目录>/prompts/<feature>.md` 读取提示词覆盖。
 
 ### 项目图与 Agent 寄生模式
 
@@ -365,7 +365,7 @@ ai:
   model: "your-model"
 ```
 
-项目声明配置固定位于 `<project>/.agent-gateway/config.json`；gateway 项目状态默认位于租户 root 下 `projects/<sha256(realpath(project_root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径，命名租户需匹配 `ownership.tenant`，旧项目内 `graph.sqlite` 不迁移）：v1 顶层 `includes`/`excludes`/`languages` 与 v2 `graph.*` 均可读取，并支持 `project`、`ownership` 与 `memory`（`scope`/`retrievalMode`）；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。Provider 可配置 `aliases`（别名 → 真实模型名），在多个上游使用同一模型名时区分路由；命中别名会把上游模型改写为真实模型，并记录 `route_reason=alias_match`，`requested_model` 与响应模型分开保存。utility 桌面应用仅作为本地单租户宿主，不注入 `GATEWAY_TENANTS`；多租户 JWT/成员/supervisor 部署由独立 `agent-gateway` 网关承担。
+项目声明配置固定位于 `<project>/.agent-gateway/config.json`；gateway 项目状态默认位于租户 root 下 `projects/<sha256(realpath(project_root))[:16]>/`（`graph.stateDir`/`GATEWAY_PROJECT_DIR` 仅允许相对路径，命名租户需匹配 `ownership.tenant`，旧项目内 `graph.sqlite` 不迁移）：只接受 v2（`version: 2` + `graph.*`），提供 `includes`/`excludes`/`languages` 以及 `project`、`ownership` 与 `memory`（`scope`/`retrievalMode`），v1 顶层键被拒绝；include/exclude 采用 gitignore 风格 glob（`!` 取反、尾 `/`、字符类），非字符串语言项忽略，工作区摘要丢弃邮箱与疑似密钥值。项目须在 gateway 租户 `projects.json` 登记（应用在启动与工作区增删时自动登记 local 工作区并保留手工条目），路径越界返回 `project_path_denied`。Provider 可配置 `aliases`（别名 → 真实模型名），在多个上游使用同一模型名时区分路由；命中别名会把上游模型改写为真实模型，并记录 `route_reason=alias_match`，`requested_model` 与响应模型分开保存。utility 桌面应用仅作为本地单租户宿主，不注入 `GATEWAY_TENANTS`；多租户 JWT/成员/supervisor 部署由独立 `agent-gateway` 网关承担。
 
 ## 打包
 

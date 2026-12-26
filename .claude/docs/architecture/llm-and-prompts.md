@@ -1,11 +1,11 @@
 # LLM 调用与提示词（llm_client / prompt_loader / tool_text）
 
-> Python 源码在独立仓 `agent-gateway`（`src/agent_gateway/`）；本仓只有 Swift 宿主与打包时的 wheel。
+> Python 源码在独立仓 `agent-gateway`（`src/agent_gateway/`）；本仓只有 Swift 宿主与打包时的 wheel。文中 `llm_client` 指 `llm/client.py`（日志 channel 名仍为 `llm_client`），`prompt_loader`/`tool_text` 指 `core/prompt_loader.py`/`core/tool_text.py`。
 
 > 从 `.claude/CLAUDE.md` 分层迁出（2026-10-18），内容逐字保留。
 > 修改对应模块前先读本文件；CLAUDE.md 只保留必须遵守的不变量。
 
-### Python LLM 调用统一入口（llm_client.py）
+### Python LLM 调用统一入口（`llm/client.py`）
 - Python 侧**唯一 LLM 出口**。此前三处各自实现「读配置 → 拼 body/头 → POST → 取 content → 异常吞掉」：`summary_llm._llm_chat`（同步 httpx）、`server._check_contradiction`（异步 httpx）、`proxy_usage.UsageFieldResolver._ask_model`（异步 aiohttp）
 - **不统一调用风格**：`chat`（同步 httpx）/ `achat`（异步，每次新建 `AsyncClient`——连接池绑定 event loop，本模块被两个进程导入，共享实例是偶发故障源）。强行同步化会卡死事件循环，强行异步化要改 summarize 全部调用链
 - **配置唯一来源 gateway `core.config`**（显式 env → `agent-gateway.yaml` → 调用方默认），本模块不持默认值；`proxy_usage` 的 `LLM_API_URL/LLM_API_KEY/LLM_MODEL` 三个别名已删除
@@ -21,7 +21,7 @@
 - ⚠️ **坑：类内同名方法会静默覆盖**——新写的 `_classify` 覆盖了已有的 `_classify(turns)`，调用方拿到的是 `TypeError: missing 3 required positional arguments`，且只在运行到该路径时才暴露。新方法命名要避开既有名（现为 `_classify_with_provider`）
 - 契约由 gateway 导出 `contracts/prompts.json`（含 `file_sha256`、loader 目录优先级、reload 端点与 `llm.system_prompt_folding` 分隔符；`llm.retry`、`llm.failure_kinds`、`llm.status_classification` 来自 `core/llm_contract.py`）；宿主 `GatewayPromptContract` 由 `scripts/gen-domain-contracts.py` 生成，提供 `systemPromptFoldFormat`、`llmMaxRetryAttempts`、`llmRetryBaseDelay`、`llmRetryableKinds`、`llmFailureKinds`、`llmHttp*` 常量，`LLMFailureKind`/`LLMRetryPolicy`/`PromptManager.composeUserPrompt` 只消费生成常量，`check_contracts.py` 校验文件哈希、生成常量与折叠格式
 
-### 提示词外置（prompt_loader.py + PromptManager.swift + prompts/）
+### 提示词外置（`core/prompt_loader.py` + `PromptManager.swift` + `prompts/`）
 - 提示词**不再写死在代码里**：Python 侧全部模板（含记忆网络的 `neuron_link`/`entity_extract`/`replay_sequence`/`consolidate`/`prune_rules`，清单以 gateway 仓 `prompts/<lang>/` 目录为准）与 Swift 侧 5 个（`translate`/`translate_auto`/`rss_digest`/`rss_summary`/`rss_titles`）都在 gateway 仓的 `prompts/<lang>/<feature>.md`，打包时拷进 `Sources/Gateway/prompts/`，随 `.copy("Gateway")` 分发（bundle 内 `Gateway/prompts/...`）。**system 与 user 各占一份文件**——`quality_judge` 的 user 前缀原先硬编码为 `f"记忆内容：\n{text}"`，英文环境下会变成「中文前缀 + 英文 system」
 - 原内联的用量字段解析与 `/api/summarize` 提示词已外置到 `other` 分组：`usage_resolver`、`summarize_text`、`summarize_default_instruction`
 - **两侧共用同一目录、同一契约**：改一句提示词、加一个语言，在 Swift 与 Python 是同一件事。Swift `PromptManager.parseTemplate` 与 `prompt_loader.parse_template` 逐条对齐（front-matter 键、name 校验、placeholders 双向自校验、渲染规则）
@@ -41,12 +41,12 @@
 
 - gateway `prompt_catalog.py` 扫描 `prompts/<lang>/<feature>.md`，要求每个文件 front-matter 声明 `group`（`translation`/`rss`/`memory_summary`/`memory_brain`/`memory_anchor`/`quality`/`other`），基线与 `en` 的 `group`/`placeholders`/`json_keys` 必须一致，`--export-contracts` 同时导出 `contracts/prompts.json`（key/group/placeholders/json_keys/languages）与 `group_metadata`（id/order/runtime，唯一来源 `PROMPT_GROUP_SPECS`）
 - 宿主 `PromptCatalog` 读取 `Gateway/prompts.json`（开发态优先同级仓 `contracts/`）并按 `GatewayPromptContract`（`overrideDirName`/`reloadEndpoint`/分隔符）校验后渲染设置页；`PromptDraftStore` 保存覆盖文件、恢复默认移入废纸篓；`scripts/check-prompts-contract.py` 双向校验契约、提示词文件、`PromptCatalog.swift` 分组与中英文文案，缺失即失败
-- 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 由 `LegacyPromptMigration` 在 `ConfigManager.load()` 前迁移并清理，原配置保留 `.bak`，非法旧正文与 `targetLang=auto` 下的旧内联提示词语义变化写 `~/.cache/utility/prompt-migration.log`
+- 覆盖层唯一位置 `~/.config/utility/prompts/<feature>.md`；旧 `translation.prompt` 与 `prompts.templates` 已移除，不提供兼容读取
 - 保存 gateway 侧提示词（runtime=gateway 分组）后宿主调用 `POST /api/prompts/reload` → `prompt_loader.clear_cache()`；Swift 侧提示词无缓存，下次调用即生效
 - 设置页文本域默认显示当前语种内置正文；存在合法覆盖文件才显示「已自定义」徽标（无「使用内置」徽标）；存在覆盖或草稿与内置不同时显示小号有边框「恢复默认」按钮。校验规则：非空、≤256 KB、占位符集合与契约一致、正文包含声明的每个 `"json_key"`；不通过显示红色 danger 文案并阻断保存
 - Swift 翻译直连请求的空白输入在校验 API key 与发请求前短路返回空字符串（回调与 async 入口一致），不产生 LLM 请求
 
-### 工具描述与参数描述（固定英文，tool_text.py）
+### 工具描述与参数描述（固定英文，`core/tool_text.py`）
 - **工具描述**：`server.TOOL_DESCRIPTIONS` 是唯一来源，固定英文、无外部覆盖渠道（`DESCRIPTIONS.md` 机制已移除）
 - **参数描述**：`tool_text.PARAM_DESCRIPTIONS` 固定英文，按语义键（`param.<name>`）定义；同一文案被多个工具复用时只写一份（`param.memory_content` ×2、`param.max_results` ×6）
 - 两者都不进 `Sources/Resources/<lang>.json`，`GATEWAY_LANG` 只影响提示词与用户界面，MCP 层不随语言切换

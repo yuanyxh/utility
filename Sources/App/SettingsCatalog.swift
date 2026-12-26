@@ -82,7 +82,6 @@ enum SettingsCatalog {
         "mcp.maxRestarts",
         "mcp.restartDelayMs",
         "modelProxy.enabled",
-        "modelProxy.url",
         "modelProxy.port",
         "modelProxy.maxRestarts",
         "modelProxy.restartDelayMs",

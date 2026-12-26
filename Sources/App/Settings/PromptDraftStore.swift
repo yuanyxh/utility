@@ -14,7 +14,6 @@ final class PromptDraftStore: ObservableObject {
 
         var id: String { entry.key }
         var isModified: Bool { draft != savedDraft || removeOnSave }
-        var isCustomized: Bool { hasOverride || draft != builtin }
         var displayIssues: [PromptValidationIssue] {
             fileInvalid ? [.invalidOverrideFile] + issues : issues
         }

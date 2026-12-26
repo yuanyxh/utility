@@ -44,31 +44,14 @@ final class WorkspaceDocumentController {
     func loadIfNeeded() {
         guard !didLoad else { return }
         didLoad = true
-        store.backupSessionsIfNeeded()
         storedByID = Dictionary(
             uniqueKeysWithValues: sessionStore.load().map { ($0.id, $0) },
         )
         do {
-            if let loaded = try store.load() {
-                document = loaded
-            } else {
-                let stored = sessionStore.load()
-                document = WorkspaceMigration.plan(sessions: stored)
-                try? store.save(document)
-                debugLog(
-                    "[Workspace] migrated sessions=\(stored.count) workspaces=\(document.workspaces.count)",
-                )
-            }
-            let reattributed = WorkspaceReattribution.apply(
-                document: document, sessions: sessionStore.load(),
-            )
-            if reattributed != document {
-                document = reattributed
-                try? store.save(document)
-            }
+            document = try store.load() ?? WorkspaceDocument()
         } catch {
             debugLog("[Workspace] load failed: \(error)")
-            document = WorkspaceMigration.plan(sessions: sessionStore.load())
+            document = WorkspaceDocument()
             try? store.save(document)
         }
     }
@@ -84,10 +67,10 @@ final class WorkspaceDocumentController {
         var entries: [StoredTerminalSession] = []
         for workspace in document.workspaces {
             if let main = workspace.mainSessionID {
-                entries.append(entry(id: main, workspace: workspace, role: .main, current))
+                entries.append(entry(id: main, workspace: workspace, current))
             }
             for sub in workspace.subSessionIDs {
-                entries.append(entry(id: sub, workspace: workspace, role: .sub, current))
+                entries.append(entry(id: sub, workspace: workspace, current))
             }
         }
         // Restore has not run: keep stored ids so a failed launch does not prune sessions.
@@ -244,13 +227,12 @@ final class WorkspaceDocumentController {
     }
 
     func entry(
-        id: String, workspace: Workspace, role: TerminalRole,
-        _ current: [String: TerminalSession],
+        id: String, workspace: Workspace, _ current: [String: TerminalSession],
     ) -> StoredTerminalSession {
         if let stored = storedByID[id] {
             return StoredTerminalSession(
-                id: id, title: stored.title, cwd: stored.cwd, backend: stored.backend,
-                createdAt: stored.createdAt, workspaceID: workspace.id, role: role,
+                id: id, title: stored.title, cwd: stored.cwd,
+                createdAt: stored.createdAt,
             )
         }
         let session = current[id]
@@ -258,10 +240,7 @@ final class WorkspaceDocumentController {
             id: id,
             title: session?.title ?? workspace.name,
             cwd: session?.cwd ?? workspace.path,
-            backend: TmuxBackend.storageName,
             createdAt: session?.createdAt ?? workspace.createdAt,
-            workspaceID: workspace.id,
-            role: role,
         )
     }
 
@@ -269,8 +248,7 @@ final class WorkspaceDocumentController {
         guard let stored = storedByID[session.id] else { return }
         storedByID[session.id] = StoredTerminalSession(
             id: stored.id, title: session.title, cwd: session.cwd,
-            backend: stored.backend, createdAt: stored.createdAt,
-            workspaceID: stored.workspaceID, role: stored.role,
+            createdAt: stored.createdAt,
         )
     }
 
@@ -285,10 +263,6 @@ final class WorkspaceDocumentController {
                     document.workspaces[index].subSessionIDs.first
             }
         }
-    }
-
-    func loadDiskDocument() throws -> WorkspaceDocument? {
-        try store.load()
     }
 
     func mergeProtocols(from disk: WorkspaceDocument) -> Bool {

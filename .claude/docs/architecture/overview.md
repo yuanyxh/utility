@@ -6,7 +6,7 @@
 ## 目录分层
 
 - `Sources/Core/` 只放 Foundation 与跨模块共享契约，禁止 `import AppKit/Cocoa/SwiftUI/WebKit`（`scripts/check-architecture.py` 静态校验）。
-- `Sources/Platform/` 放无视图的平台适配与 UI 契约：`PasteHelper`、`SelectedTextService`、`HotkeyManager`、`PasteboardImageTypes`、`PanelProtocol`、`AppWindowRegistry`、`WindowPositioning`；领域目录可依赖 Platform，不得反向依赖 `Sources/App`。
+- `Sources/Platform/` 放无视图的平台适配与 UI 契约：`PasteHelper.swift`（`schedulePaste`/`cgEventPaste`）、`SelectedTextService`、`HotkeyManager`、`PasteboardImageTypes`、`PanelProtocol`、`AppWindowRegistry`、`WindowPositioning`；领域目录可依赖 Platform，不得反向依赖 `Sources/App`。
 - `Sources/App/` 放应用装配与 UI：`AppDelegate`、设置窗口、`App/UI` 下的菜单栏/面板栈/快捷键路由。
 - 领域目录（`Workspace`、`Terminal`、`Stage`、`Clipboard` 等）各自持有领域逻辑与视图。
 
@@ -15,7 +15,7 @@
 | 组件 | 职责 |
 |------|------|
 | `AppDelegate` | 入口：注册 hotkey、初始化管理器 |
-| `EventBus` | 线程安全 pub/sub（枚举 key 对应多 handler） |
+| `EventBus` | 线程安全 pub/sub（类型化 `EventKey<Payload>` 键，handler 在发布线程同步执行） |
 | `ConfigManager` | YAML 配置加载/热重载 |
 | `MenuBarManager` | NSStatusItem + NSMenu |
 | `HotkeyManager` | Carbon RegisterEventHotKey |
@@ -28,11 +28,11 @@
 | `StageWindowController` | Stage 暂存窗口 + StageDropMonitor（自管注册） |
 | `TaskScheduler` | Timer + cron + 系统唤醒检测（含内部任务注册与 `TaskStatusSnapshot` 状态契约） |
 | `MemorySnapshotService` | Qdrant 记忆快照导出/校验/恢复、延迟恢复标记与 gateway CLI/server 回退 |
-| `TaskExecutor` | 外部脚本执行（sh/js/py） |
+| `TaskExecutor` | 外部脚本执行（sh/js/py/shortcuts） |
 | `TaskStateDB` | GRDB 任务状态持久化 |
 | `MCPProcessManager` | 多角色服务编排：经 `GatewayProcessSupervisor` 聚合 memory-worker/scheduler-worker/gateway-edge 状态并广播/预检 |
 | `GatewayProcessSupervisor` | 启动顺序、角色独立崩溃重启上限、聚合状态与 `stopAndWait()` 全量回收 |
-| `PythonHealthEndpoint` | HTTP/UDS/注入式健康探测与 Unix socket IPC 客户端 |
+| `PythonHealthProbe` | HTTP/UDS/注入式健康探测与 Unix socket IPC 客户端（`HTTPPythonHealthProbe`/`UDSPythonHealthProbe`） |
 | `PythonScriptRunner` | py 脚本统一入口：venv 路径 / env 构造（baseEnvironment+overrides）/ shell 命令 |
 | `GatewayClock` | 全局 UTC RFC3339 毫秒时间与 `rt_` trace ID 生成 |
 | `Gateway*Contract` | 由 gateway 契约生成的只读常量（memory/runtime/domain/conventions/config/schema/工具目录） |
@@ -48,8 +48,8 @@
 | `NotificationManager` | 本地通知 |
 | `Translator` | OpenAI 兼容 API 翻译 |
 | `OCRService` | Vision 帧捕获 + 文本识别 |
-| `Database` | GRDB DatabaseQueue 单例 |
-| `PasteHelper` | 粘贴到目标 app（osascript 子进程 + CGEventPost fallback） |
+| `AppDatabase` | GRDB DatabaseQueue 单例 |
+| `PasteHelper.swift` | 粘贴到目标 app（`schedulePaste`/`cgEventPaste`） |
 | `SelectedTextService` | AX Accessibility + 剪贴板兜底选中文本获取 |
 
 ## 并发约定

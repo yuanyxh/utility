@@ -100,14 +100,15 @@ enum GatewayConfigWriter {
         )
         server["mcp"] = mcpPayload
         guard let proxy = config.modelProxy else {
-            server["proxy"] = merge(existing?["proxy"], .object(["enabled": .bool(false)]))
+            server["proxy"] = strippingLegacyProxyURL(
+                merge(existing?["proxy"], .object(["enabled": .bool(false)]))
+            )
             return server
         }
-        server["proxy"] = merge(
+        let proxyPayload = merge(
             existing?["proxy"],
             .object([
                 "enabled": .bool(proxy.enabled),
-                "url": .string(proxy.url),
                 "port": .int(proxy.port),
                 "providers": encoded(proxy.providers, fallback: .array([])),
                 "clientAccel": optionalEncoded(proxy.clientAccel),
@@ -119,7 +120,14 @@ enum GatewayConfigWriter {
                 "outputFilter": encoded(proxy.outputFilter, fallback: .object([:])),
             ])
         )
+        server["proxy"] = strippingLegacyProxyURL(proxyPayload)
         return server
+    }
+
+    private static func strippingLegacyProxyURL(_ payload: ConfigValue) -> ConfigValue {
+        guard case .object(var map) = payload else { return payload }
+        map.removeValue(forKey: "url")
+        return .object(map)
     }
 
     static func mergeMemory(
@@ -199,8 +207,12 @@ enum GatewayConfigWriter {
     ) -> ConfigValue {
         var payload = existing ?? .object([:])
         payload["languages"] = .array(graph.languages.map { .string($0) })
-        if payload["stateDir"] == nil {
-            payload["stateDir"] = .string(GatewayGraphProtocol.stateDir)
+        if case .object(var map) = payload,
+            case .string(let value)? = map["stateDir"],
+            value == GatewayGraphProtocol.stateDir
+        {
+            map.removeValue(forKey: "stateDir")
+            payload = .object(map)
         }
         return payload
     }

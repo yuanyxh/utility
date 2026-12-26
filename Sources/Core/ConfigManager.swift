@@ -34,7 +34,6 @@ public final class ConfigManager {
         if !fileManager.fileExists(atPath: configFile.path) {
             try writeDefault()
         }
-        LegacyPromptMigration.migrateIfNeeded(configFile: configFile)
         let data = try Data(contentsOf: configFile)
         let decoder = YAMLDecoder()
         config = try decoder.decode(AppConfig.self, from: data)

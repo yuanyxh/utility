@@ -11,12 +11,6 @@ struct ProxySettingsView: View {
                     title: L10n.Settings.fieldModelProxyEnabled,
                     isOn: model.proxyBinding(\.enabled),
                 )
-                SettingsTextField(
-                    title: L10n.Settings.fieldModelProxyURL,
-                    text: model.proxyBinding(\.url),
-                    prompt: "https://api.example.com/anthropic",
-                    help: L10n.Settings.helpProxyUpstreamURL,
-                )
                 SettingsIntField(
                     title: L10n.Settings.fieldModelProxyPort,
                     value: model.proxyBinding(\.port),

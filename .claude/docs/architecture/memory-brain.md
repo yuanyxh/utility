@@ -9,7 +9,7 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v13 schema，`PRAGMA user_version=13`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列、`entities`/`anchors`/`entity_aliases` 的 `owner_user_id`；个人旧 self ID 不变，共享 scope self 按用户隔离，共享旧 self 按 evidence 重建或降级 `legacy_self`，升级前生成 `pre-v13` 备份，迁移幂等可续跑）。
+- 图存储：`memory_graph.sqlite`（v13 schema，`PRAGMA user_version=13`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列、`entities`/`anchors`/`entity_aliases` 的 `owner_user_id`；个人旧 self 实体/锚点/别名归并到 scope canonical self（已 v13 库连接时幂等修复，写入不静默吞唯一冲突），共享 scope self 按用户隔离，共享旧 self 按 evidence 重建或降级 `legacy_self`，升级前生成 `pre-v13` 备份，迁移幂等可续跑）。
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
   `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`、`scopes`/`networks`（作用域与分层神经网容器）。
@@ -115,7 +115,7 @@
   增量要点至少引用一个 delta id，解析/校验失败整次不写库并保留旧摘要；`facts_hash`/模型/提示词哈希
   任一不匹配即 stale；刷新为触发式：事实写入/重判/晋升/实体合并钩子经 contextvar 获取当前运行时通知
   （`trigger=write`，无运行时 no-op），`anchor_get`/`anchor_list` 对缺失或 stale 入队兜底（`trigger=access`，
-  退避期或 LLM 未配置不入队并计入 `queue.skipped`）；`memory-worker` 按租户创建并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
+  退避期或 LLM 未配置不入队并计入 `queue.skipped`；定时 `maintenance_anchor_refresh` 仅入队有事实且摘要缺失/过期（含事实清空待清理）的 active 锚点）；`memory-worker` 按租户创建并显式启停运行时，队列 64、并发 2、daemon 线程执行、按 `(db_path, anchor_id, lang)` 去重、队满丢弃计数
   不阻塞、失败写 `attempts`/`next_retry_at` 指数退避 3600→86400s，`stop()` 取消 worker 并忽略迟到结果；
   `anchor_get(refresh=true)` 仅异步入队不等待 LLM。**摘要不注入 recall**。
 - 跨锚点只读关联展开：`anchor_get` 附带 `related_profiles`，沿 `memory_edges(type='fact')` 做最多 3 跳

@@ -8,9 +8,8 @@
   - ⚠️ **Yams 的 `YAMLDecoder` 不做键名转换**（源码核实：无 `keyDecodingStrategy`，`_KeyedDecodingContainer` 直接用 `key.stringValue` 查表）。写成 snake_case 的 key **不会报错，只会静默回退到默认值**——历史上 `max_retries`/`retry_delay_ms`/`timeout_ms`/`default_tier` 四个键因此从未生效（默认值恰好相同所以没暴露）。新增配置项后要确认它真的进了二进制：`strings .build/debug/utility | grep <propertyName>`
   - ⚠️ **嵌套段必须用嵌套 struct 承接**：模板写 `mcp.neuron:` 而 struct 用平铺属性时，整块键静默失效；2026-11-11 实测 10 个 neuron 键从未生效，保存时嵌套块还会被丢弃。`readConfigOrDefault` 解码失败会回退到内置模板，进一步掩盖问题。新增段后补一条「值与默认值不同」的解码测试，默认值相等测不出来。
   - `modelProxy.clientAccel` / `clientText` 支持 `replaceDefaults`：为 true 时不再合并 Python 内置的客户端匹配/注入文本表，仅使用配置列表；默认 false 保持增量合并。
-- `modelProxy.clientAccel` / `clientText` 段例外：解码走 `ConfigTypes.decodeAny`（用 `Decoder.container(keyedBy: AnyKey.self)` 另开任意键名容器），每个键**同时登记 camelCase 与 snake_case 两种拼写**（修复上述历史失效且不破坏既有配置）
+- 配置键只用 camelCase；旧 snake_case 别名与 `ConfigTypes.decodeAny` 已移除，配置结构统一经 `CodingKeys` 解码，可容错字段经 `decodeOr` 回退默认值
 - `modelProxy.classifierModel` 写入 `agent-gateway.yaml` 的 `server.proxy.classifierModel`，gateway 经统一 config 入口读取（env `MODEL_PROXY_CLASSIFIER_MODEL` 仅作覆盖）；空串表示不覆盖分类器请求模型，默认值只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
-    - ⚠️ 不要用 `K(stringValue:)` 去试探键名：合成 CodingKeys 的 `init?(stringValue:)` 只认 case 名，传 snake_case 恒返回 nil，回退分支会变成死代码（实测过）
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
 - 已移除 `general.httpTimeout` 与 `general.httpRetryCount`：LLM 超时由 `ai.llmTimeout`（gateway `llm.timeout`）与 Swift `ConfigDefaults.defaultAITimeout` 承担；旧配置键按 Codable 未知键忽略，`mergeUnknownKeys` 保存时会保留
 - gateway 配置 schema 由 `contracts/config.json` 导出，宿主 `GatewayConfigSchema.swift` 与 `GatewayConfigWriter` 写前校验未知叶子路径；`runtime.selfManaged` 与 `legacySearch()` 双轨已移除，统一经 `agent-gateway.yaml` 与生成契约读写；配置文件名与环境变量名由生成常量 `GatewayConfigSchema.configFile` / `configEnv` 提供，代码统一走 `GatewayConfigWriter.fileName` / `fileURL(in:)` / `archivePath`
@@ -23,7 +22,7 @@
 - `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项（模型名与 provider `aliases` 键值去首尾空白，空别名丢弃，重复归一化别名在清理前报错），再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
 - 保存沿用 `ConfigManager.apply`：整份 YAML 编码、保留未知顶层键、`config.yaml.bak` 备份、重载并写 `agent-gateway.yaml`；`search` 段随配置模型一起编码
 - 列表/映射编辑器：`SettingsStringList`（占位符不占左列）、`SettingsAppList`（排除应用通过 `NSOpenPanel` 选择 `.app`）、`SettingsBuiltinLanguageList`（项目图内置语言固定展示、不可删除；全选对应空列表）、`SettingsToolDefaultsEditor`（工具/参数联动下拉）、`SettingsMapEditor`（`synonyms`、provider `aliases`）；对象数组（RSS 源、提供方、输出规则、客户端匹配、定时任务）为卡片编辑
-- 提示词模板页 `SettingsPromptsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 启动时由 `LegacyPromptMigration` 迁移并移除
+- 提示词模板页 `PromptsSettingsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 已移除，不提供兼容读取
 - 文案只在 `Sources/Resources/<lang>.json` 的 `settings.*` 命名空间，改后 `python3 scripts/gen-l10n.py`
 - 隔离验证：`utility settings-check --coverage --roundtrip --render <dir>` 配合 `scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）；`--roundtrip` 会校验当前 HOME 与系统账户 HOME 不同，否则拒绝执行；`--render` 离屏渲染各分类 PNG
 
@@ -35,7 +34,7 @@
 
 ## 项目配置与多租户（阶段 3）
 
-- `<project_root>/.agent-gateway/config.json` 统一承载 v1 顶层字段与 v2 `graph.*`（v2 优先；v1 忽略 v2 专属段），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）与 `memory`（scope/retrievalMode）；`ScannerConfig` 的 `projectSummary` 展示脱敏归属，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
+- `<project_root>/.agent-gateway/config.json` 只接受 v2（`version: 2` + `graph.*`），并读取 `project`（id/name）、`ownership`（tenant/organization/department/owner）与 `memory`（scope/retrievalMode）；缺少或不合法的 v2 版本按无配置回退默认；`ScannerConfig` 的 `projectSummary` 展示脱敏归属，忽略与 tenant 同名的 organization，展示字段经控制字符/空白收敛、64 字符截断并丢弃邮箱与疑似密钥值。
 - `memory.scope` 按 `^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$` 校验，非法值使项目配置整体回退默认；`retrievalMode` 仅接受 `personal`/`authorized`/`global`，其他回退 `personal`；非字符串数组项被忽略而非使整份配置失效。
 - 项目声明配置固定 `<project_root>/.agent-gateway/config.json`；gateway 项目状态（`graph.sqlite`/锁/日志/索引标记）默认位于 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`，`GATEWAY_PROJECT_DIR`/`graph.stateDir` 仅允许相对路径并解析到租户 root 内（绝对或越界拒绝 `project_path_denied`）；命名租户需匹配 `ownership.tenant`；旧项目内 `.agent-gateway/graph.sqlite` 不迁移。
 - include/exclude 采用 gitignore 风格 glob：无 `/` 的模式匹配任意深度，尾 `/` 等价 `**`，支持 `!` 取反（后匹配者优先）、`[...]` 字符类与 `\` 转义。

@@ -28,23 +28,17 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertEqual(config.resolvedLanguages, ["python"])
     }
 
-    func testV1TopLevelMatchesV2() throws {
-        let v1Root = try makeProject(
+    func testV1TopLevelIsIgnored() throws {
+        let root = try makeProject(
             """
             {"includes":["src/**"],"excludes":["**/*.gen.py"],"languages":["python"]}
             """)
-        let v2Root = try makeProject(
-            """
-            {"version":2,"graph":{"includes":["src/**"],"excludes":["**/*.gen.py"],"languages":["python"]}}
-            """)
-        let v1 = ScannerConfig(projectPath: v1Root.path)
-        let v2 = ScannerConfig(projectPath: v2Root.path)
-        for path in ["src/app.py", "src/web.ts", "src/app.gen.py", "tests/app.py"] {
-            XCTAssertEqual(v1.shouldInclude(path), v2.shouldInclude(path), path)
-        }
-        XCTAssertEqual(v1.projectID, "")
-        XCTAssertEqual(v1.memoryScope, "personal")
-        XCTAssertEqual(v1.retrievalMode, "personal")
+        let config = ScannerConfig(projectPath: root.path)
+        XCTAssertEqual(config.projectID, "")
+        XCTAssertEqual(config.memoryScope, "personal")
+        XCTAssertEqual(config.retrievalMode, "personal")
+        XCTAssertTrue(config.resolvedLanguages.isEmpty)
+        XCTAssertTrue(config.shouldInclude("tests/app.py"))
     }
 
     func testV2ProjectOwnership() throws {
@@ -78,16 +72,15 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
 
-    func testV1IgnoresV2SectionsAndGlobMatchesNested() throws {
+    func testV1IgnoresV2Sections() throws {
         let root = try makeProject(
             """
-            {"version":1,"includes":["*.py"],"ownership":{"tenant":"acme","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"global"}}
+            {"version":1,"ownership":{"tenant":"acme","owner":"alice"},"memory":{"scope":"department:platform","retrievalMode":"global"}}
             """)
         let config = ScannerConfig(projectPath: root.path)
         XCTAssertEqual(config.projectSummary, "")
         XCTAssertEqual(config.memoryScope, "personal")
         XCTAssertEqual(config.retrievalMode, "personal")
-        XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
 
     func testV2LanguageWhitespaceIsTrimmed() throws {
@@ -100,7 +93,7 @@ final class ScannerConfigTests: XCTestCase {
         XCTAssertTrue(config.shouldInclude("src/app.py"))
     }
 
-    func testProjectConfigIsFixedWhileStateDirFollowsGatewayConfigAndEnv() throws {
+    func testProjectConfigReadsOnlyFixedDeclarationDir() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("scanner-\(UUID().uuidString)", isDirectory: true)
         let fixed = root.appendingPathComponent(GatewayGraphProtocol.stateDir)
@@ -111,18 +104,9 @@ final class ScannerConfigTests: XCTestCase {
             .write(to: fixed.appendingPathComponent(GatewayGraphProtocol.projectConfigFile))
         try Data("{\"version\":2,\"project\":{\"id\":\"ignored\"}}".utf8)
             .write(to: custom.appendingPathComponent(GatewayGraphProtocol.projectConfigFile))
-        let gatewayConfig = root.appendingPathComponent("gateway.yaml")
-        try Data("graph:\n  stateDir: custom-state\n".utf8).write(to: gatewayConfig)
-        let key = GatewayConfigSchema.configEnv
-        let previous = getenv(key).map { String(cString: $0) }
-        setenv(key, gatewayConfig.path, 1)
-        addTeardownBlock {
-            if let previous { setenv(key, previous, 1) } else { unsetenv(key) }
-            try? FileManager.default.removeItem(at: root)
-        }
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let config = ScannerConfig(projectPath: root.path)
         XCTAssertEqual(config.projectID, "p1")
-        XCTAssertTrue(config.isProjectStatePath("custom-state/config.json"))
         XCTAssertFalse(config.shouldInclude("custom-state/graph.sqlite"))
     }
 

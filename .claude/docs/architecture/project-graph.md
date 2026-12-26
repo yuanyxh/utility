@@ -13,7 +13,7 @@
 | 扫描 | `services/graph/project_scan.py` | walk、include/exclude、stat/hash 对账、全量重建 |
 | 存储 | `services/graph/store.py` | 唯一 schema 所有者；原子替换、增量写、stale 回收 |
 | 刷新 | `services/graph/refresh.py` | 查询触发 30 秒后台重建；每项目一个任务 |
-| 查询 | `services/mcp/graph_tools.py` | 只读 SQLite，返回 provenance |
+| 查询 | `services/graph/tools.py` | 只读 SQLite，返回 provenance |
 
 ## 数据流
 

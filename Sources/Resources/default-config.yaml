@@ -45,8 +45,6 @@ ai:
 # ---------- Model proxy ----------
 modelProxy:
   enabled: false
-  # Compat: the single upstream address when providers is empty
-  url: ''
   # Local proxy listen port; 0 = auto-detect a free port
   port: 0
   # Max restarts after the proxy process crashes / delay in ms before restarting (same as the mcp section)

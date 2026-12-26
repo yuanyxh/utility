@@ -54,12 +54,12 @@ final class TokenProxyManager {
         return detected
     }
 
-    /// Upstream API address: modelProxy.url -> ai.baseURL
-    private var upstreamURL: String {
-        if let url = proxyConfig?.url, !url.isEmpty { return url }
-        let ai = ConfigManager.shared.config.ai
-        if !ai.baseURL.isEmpty { return ai.baseURL }
-        return ""
+    /// Proxy forwarding requires at least one provider with an upstream URL.
+    private var hasUpstreamProvider: Bool {
+        guard let proxy = proxyConfig else { return false }
+        return proxy.providers.contains {
+            !$0.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
     }
 
     /// Proxy runtime overrides; config values come from agent-gateway.yaml.
@@ -115,9 +115,9 @@ final class TokenProxyManager {
             debugLog("[TokenProxy] Refusing to \(phase): \(error)")
             return nil
         }
-        guard !upstreamURL.isEmpty else {
+        guard hasUpstreamProvider else {
             if logMissingUpstream {
-                debugLog("[TokenProxy] No upstream URL configured")
+                debugLog("[TokenProxy] No provider with an upstream URL configured")
             }
             return nil
         }

@@ -133,9 +133,6 @@ final class FileWatcher {
             if relPath.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
                 continue
             }
-            if scannerConfig.isProjectStatePath(relPath) {
-                continue
-            }
 
             relevant.insert(relPath)
         }

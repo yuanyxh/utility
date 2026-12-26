@@ -12,10 +12,7 @@ enum WorkspaceTestSupport {
     }
 
     static func store(in dir: URL) -> WorkspaceStore {
-        WorkspaceStore(
-            fileURL: dir.appendingPathComponent("workspaces.json"),
-            sessionsURL: dir.appendingPathComponent("terminal-sessions.json"),
-        )
+        WorkspaceStore(fileURL: dir.appendingPathComponent("workspaces.json"))
     }
 
     static func sessionStore(in dir: URL) -> TerminalSessionStore {

@@ -11,7 +11,7 @@
 - `memory-worker` 持有每租户 `MemoryRuntime`/`MemoryService` 与单 active 锁（`<tenant_root>/run/memory-worker.lock`），socket `<tenant_root>/run/memory-worker.sock`；`scheduler-worker` 持有租约调度与 `schedule_status`
 - 以下 server.py 内容描述记忆与工具协议语义，实现已迁至 edge/worker；旧单进程 `services/mcp/server.py` 已移除
 
-### server.py（MCP Python 服务）
+### MCP Python 服务（gateway-edge / worker）
 - mem0 热层（`Memory.from_config`）使用 Qdrant 本地存储 + fastembed 嵌入
 - Qdrant 冷层独立集合 `knowledge_base`
 - **embedder 维度由 fastembed 元数据解析**（`server_embed.resolve_embedder_dims()` 读 `TextEmbedding.list_supported_models()` 条目的 `dim` 字段；不同模型维度不同），查不到/字段不可用才回退 `384` + warning。**Swift 不参与注入维度**：维度是模型固有属性，另建一份「模型名 → 维度」映射必然与真实值漂移。元数据字段名（`model`/`dim`）提为常量——那是**外部库的字段名**，库改名时要一处红，而不是各处静默取不到、全体回退兜底
@@ -43,7 +43,7 @@
 - **检索同义词表 = 仅用户配置**：`config.yaml` 的 `mcp.synonyms` 由宿主写入 `agent-gateway.yaml` 的 `server.mcp.synonyms`（env `MCP_SYNONYMS` 仅作覆盖）；`core/synonyms.py` 无内置词表，`load_synonyms()` 解析并缓存用户对象。词面检索臂调用 `split_expanded_terms()` 追加同义词，覆盖率与救援仍用原始 `split_terms()`，扩展不稀释原始命中。**该 env 由 `config.json` 声明并映射 `server.mcp.synonyms`**，脚本交叉断言两侧常量同值（`find_synonym_env_violations`）
 - **工具参数默认值 = 内置默认 + 用户增量**（2026-10-10）：`tool_defaults.py` 的 `TOOL_ARG_DEFAULTS` 是内置，`config.yaml` 的 `mcp.toolDefaults` 是用户增量（**同名覆盖**，键结构 **tool name → args name → 值**）。宿主写入 `agent-gateway.yaml` 的 `server.mcp.toolDefaults`（env `MCP_TOOL_DEFAULTS` 仅作覆盖），Python `load_defaults()` 合并缓存。**该 env 由 `config.json` 声明并映射 `server.mcp.toolDefaults`**，脚本交叉断言两侧常量同值（`find_tool_defaults_env_violations`）。默认值直接决定每次调用的**返回量即 token 消耗**，故做成配置面；宿主默认模板不再重复内置值（单一来源为 `TOOL_ARG_DEFAULTS`），只在用户需要覆盖时写 `mcp.toolDefaults`
   - **schema 的 `default` 与 handler 兜底必须同源**：`DEFAULT_RECALL_LIMIT` / `LOOKUP_DEFAULT_LIMIT` / `IMPACT_DEFAULT_LIMIT` / `IMPACT_DEFAULT_DEPTH` 全部取自 `arg_default()`，两处各写一份字面量会漂移成「schema 声明 6、实际取 8」（recall 上次 10→8 踩过这个坑）
-  - **项目图工具取代 `project_search`**：`project_lookup` / `project_impact` 必传项目根 `path`，读租户状态目录下按 `sha256(realpath(project_root))[:16]` 派生的 `graph.sqlite`（只接受登记表白名单内的 `project_id` 或项目根）；`project_search` 的 MCP/REST 入口、retrieval arm 与底层实现已于 2026-11-02 全部移除
+  - **项目图工具取代 `project_search`**：`project_lookup` / `project_impact` 接受 `project_id` 或已登记项目根 `path`，读租户状态目录下按 `sha256(realpath(project_root))[:16]` 派生的 `graph.sqlite`；`project_search` 的 MCP/REST 入口、retrieval arm 与底层实现已于 2026-11-02 全部移除
   - `project_lookup` 已接入通用检索层：`Pipeline("project_lookup")` 单臂 + 位次分 + `PassThroughGate`，详见 `project-graph.md`
   - **整数参数一律经 `_int_arg`**：客户端显式传 `null` 时 `arguments.get` 返回 None，直接切片 `all_found[:None]` 是**不截断**——静默把 token 治理关掉
 - **检索调参集中在 `retrieval.*`（2026-12-18）**：`services/retrieval/tuning.py` 读取 `agent-gateway.yaml` 的 `retrieval.*`，覆盖管线限额、词面打分、召回扩展、关联扩散、吸引子与建边、搜索排序；每个信号有独立开关，缺省值保持基线。地板仍按嵌入模型自动标定并写入数据目录；禁止固化无评测来源的阈值
@@ -85,7 +85,7 @@
 
 ## 摘要流水线（Python 侧）
 
-- summarize.py 作为内部任务注册到 TaskScheduler，以 `.sh(cmd)` 方式执行，所有 env 通过内联命令传入
+- summarize 经 `GatewayEntry.summarize` 模块入口，作为内部任务注册到 TaskScheduler，由 `PythonScriptRunner.shellCommand(entry:)` 生成 `.sh` 命令执行，所有 env 通过内联命令传入
 - summarize.py 防重复触发：单实例文件锁 + 距上次完整总结 < 6h 跳过；mcp-summary 注册时 enabled 直接 register（不先 unregister，避免清 last_fire 后 handleMissed 每天重复补触发）
 - summarize.py 输入侧质量门（方案 E v5，细节见 notes 分类文章/工具使用/总结流水线审计与质量门方案.md §五）：规则层零 LLM 过滤低质记忆（截断占位/半词/过短等）+ LLM 3 票复核（3 全 drop 才 drop + fail-open），丢弃不标记 processed 保留下轮重评估
 - summarize.py 输出侧主题归属过滤（2026-08-18，根治「正文偶然命中导致错位归并」）：`_file_topic_feature`（文件主题特征=相对路径+所有 H1 标题+首段）+ `_hit_topic_relevant`（组关键词 ≥1 命中主题特征才算相关，正文命中不算）→ `_decide_merge` 前过滤 hits，无主题相关候选判定新建；fallback_merge 用过滤后 hits；检索加权 `title_matched`（路径+首段命中优先）+ `_gen_new` 复用目录优先 + `_sanitize_new_dir` 共享主题词回退

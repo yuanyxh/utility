@@ -309,7 +309,6 @@ enum SettingsCheckSample {
         model.mcpBinding(\.restartDelayMs).wrappedValue = 1000
 
         model.proxyBinding(\.enabled).wrappedValue = true
-        model.proxyBinding(\.url).wrappedValue = "https://proxy.invalid"
         model.proxyBinding(\.port).wrappedValue = 8614
         model.proxyBinding(\.maxRestarts).wrappedValue = 2
         model.proxyBinding(\.restartDelayMs).wrappedValue = 1500

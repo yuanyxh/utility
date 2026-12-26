@@ -25,17 +25,14 @@ enum WorkspaceStoreError: LocalizedError {
 /// lock and re-reads the disk copy first so neither side clobbers the other's fields.
 final class WorkspaceStore {
     private let fileURL: URL
-    private let sessionsURL: URL
     private let lockURL: URL
     private let fileManager = FileManager.default
 
     init(
         fileURL: URL = AppPaths.configDir.appendingPathComponent("workspaces.json"),
-        sessionsURL: URL = AppPaths.configDir.appendingPathComponent("terminal-sessions.json"),
         lockURL: URL? = nil,
     ) {
         self.fileURL = fileURL
-        self.sessionsURL = sessionsURL
         self.lockURL =
             lockURL ?? fileURL.deletingLastPathComponent().appendingPathComponent("workspaces.json.lock")
     }
@@ -113,7 +110,6 @@ final class WorkspaceStore {
     }
 
     private func write(_ document: WorkspaceDocument) throws {
-        backUpLegacyVersionIfNeeded()
         let data = try WorkspaceJSON.encode(document.normalized())
         try data.write(to: fileURL, options: .atomic)
     }
@@ -131,35 +127,6 @@ final class WorkspaceStore {
         }
         defer { flock(fd, LOCK_UN) }
         return try body()
-    }
-
-    private var didCheckLegacyBackup = false
-
-    /// Keeps the pre-v2 file once per launch, so a downgrade can still read the old layout.
-    private func backUpLegacyVersionIfNeeded() {
-        guard !didCheckLegacyBackup else { return }
-        didCheckLegacyBackup = true
-        guard let existing = try? Data(contentsOf: fileURL),
-            let version = try? WorkspaceJSON.decode(existing).version,
-            version < WorkspaceDocument.currentVersion
-        else { return }
-        let backup = fileURL.appendingPathExtension("bak")
-        guard !fileManager.fileExists(atPath: backup.path) else { return }
-        do {
-            try fileManager.copyItem(at: fileURL, to: backup)
-        } catch {
-            debugLog("[Workspace] legacy backup failed: \(error)")
-        }
-    }
-
-    /// Copies the legacy session file once, before the first workspace document exists.
-    func backupSessionsIfNeeded() {
-        guard !fileManager.fileExists(atPath: fileURL.path) else { return }
-        let backup = sessionsURL.appendingPathExtension("bak")
-        guard fileManager.fileExists(atPath: sessionsURL.path),
-            !fileManager.fileExists(atPath: backup.path)
-        else { return }
-        try? fileManager.copyItem(at: sessionsURL, to: backup)
     }
 
     private func quarantineURL() -> URL {

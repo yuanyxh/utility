@@ -188,10 +188,7 @@ final class WorkspaceProtocolTests: XCTestCase {
             group.enter()
             queue.async {
                 defer { group.leave() }
-                let appStore = WorkspaceStore(
-                    fileURL: fileURL,
-                    sessionsURL: dir.appendingPathComponent("terminal-sessions.json"),
-                )
+                let appStore = WorkspaceStore(fileURL: fileURL)
                 try? appStore.save(
                     WorkspaceDocument(
                         selectedWorkspaceID: "ws-1",
@@ -203,10 +200,7 @@ final class WorkspaceProtocolTests: XCTestCase {
             group.enter()
             queue.async {
                 defer { group.leave() }
-                let cliStore = WorkspaceStore(
-                    fileURL: fileURL,
-                    sessionsURL: dir.appendingPathComponent("terminal-sessions.json"),
-                )
+                let cliStore = WorkspaceStore(fileURL: fileURL)
                 try? cliStore.updateProtocol(
                     matching: { $0.id == "ws-1" },
                     mutate: { $0.startCommand = "codex" },
@@ -214,10 +208,7 @@ final class WorkspaceProtocolTests: XCTestCase {
             }
         }
         group.wait()
-        let loaded = try WorkspaceStore(
-            fileURL: fileURL,
-            sessionsURL: dir.appendingPathComponent("terminal-sessions.json"),
-        ).load()
+        let loaded = try WorkspaceStore(fileURL: fileURL).load()
         XCTAssertEqual(loaded?.selectedWorkspaceID, "ws-1")
         XCTAssertEqual(loaded?.workspaces.first?.name, "renamed")
         XCTAssertEqual(loaded?.workspaces.first?.protocolConfig?.startCommand, "codex")

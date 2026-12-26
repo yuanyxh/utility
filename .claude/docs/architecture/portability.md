@@ -15,7 +15,7 @@ ZIP 根目录固定四类内容：
 | 路径 | 内容 |
 |---|---|
 | `manifest.json` | 格式版本、应用版本、范围、文件哈希、外部目录记录 |
-| `config/` | `config.yaml`、`agent-gateway.yaml`、`prompts/`、`retrieval_thresholds.json` |
+| `config/` | `config.yaml`、`agent-gateway.yaml`、`projects.json`、`prompts/`、`retrieval_thresholds.json` |
 | `data/` | 记忆、剪贴板、提醒、工作区、终端会话等 SQLite/JSON；勾选 memory 时含 `data/snapshots/memory/`（Qdrant 快照） |
 | `external/<role>/` | 笔记目录、RSS 产出（`notes` / `rss`） |
 
@@ -129,7 +129,7 @@ SwiftPM 依赖编译进 app，不需要用户单独安装。
 
 ### 用户数据与运行缓存
 
-- 数据：`~/.config/utility` 下的 `config.yaml`、`agent-gateway.yaml`、`data.sqlite`、`memory_graph.sqlite`、`token_usage.sqlite`、`tool_output.sqlite`、`workspaces.json`、`terminal-sessions.json`、`retrieval_thresholds.json`
+- 数据：`~/.config/utility` 下的 `config.yaml`、`agent-gateway.yaml`、`data.sqlite`、`memory_graph.sqlite`、`token_usage.sqlite`、`tool_output.sqlite`、`workspaces.json`、`projects.json`、`terminal-sessions.json`、`retrieval_thresholds.json`
 - 向量库：`mcp.qdrantPath` 指向的 Qdrant 本地目录
 - 项目图：租户状态目录 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite`
 - 日志与调试：`~/.cache/utility/*.log`、`agent_debug/`、`clip/`、`stage/`
@@ -150,7 +150,7 @@ SwiftPM 依赖编译进 app，不需要用户单独安装。
 
 - 配置与数据库：`ditto ~/.config/utility.backup-<时间戳>/ ~/.config/utility/` 后重启。
 - 外部目录：从 `<backup>/external-<role>/` 覆盖回目标目录。
-- 旧 venv：`python-venv` 重建前移入废纸篓，可从废纸篓恢复。
+- 旧 venv：`mcp-venv` 重建前移入废纸篓，可从废纸篓恢复。
 
 ## 验证
 

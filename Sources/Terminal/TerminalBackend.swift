@@ -101,8 +101,6 @@ protocol TerminalBackendProtocol {
 
 /// tmux on a private socket; survives app quits and offers truecolor + mouse.
 final class TmuxBackend: TerminalBackendProtocol, Sendable {
-    /// Written into `terminal-sessions.json`; old builds require the key.
-    static let storageName = "tmux"
     private let socket = "utility"
 
     static func isAvailable() -> Bool {

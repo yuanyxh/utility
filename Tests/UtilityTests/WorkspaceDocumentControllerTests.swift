@@ -10,71 +10,28 @@ final class WorkspaceDocumentControllerTests: XCTestCase {
         return dir
     }
 
-    func testLoadIfNeededMigratesLegacySessions() throws {
+    func testLoadWithoutDocumentStartsEmpty() throws {
         let dir = makeDir()
         let sessions = [
             StoredTerminalSession(
-                id: "s1", title: "one", cwd: "/tmp/project-a", backend: "tmux",
+                id: "s1", title: "one", cwd: "/tmp/project-a",
                 createdAt: Date(timeIntervalSince1970: 100),
-            ),
-            StoredTerminalSession(
-                id: "s2", title: "two", cwd: "/tmp/project-a", backend: "tmux",
-                createdAt: Date(timeIntervalSince1970: 200),
-            ),
+            )
         ]
         let controller = try WorkspaceTestSupport.controller(in: dir, sessions: sessions)
         XCTAssertTrue(controller.didLoad)
-        let workspace = try XCTUnwrap(controller.workspaces.first)
-        XCTAssertEqual(controller.workspaces.count, 1)
-        XCTAssertEqual(workspace.path, "/tmp/project-a")
-        XCTAssertEqual(workspace.mainSessionID, "s1")
-        XCTAssertEqual(workspace.subSessionIDs, ["s2"])
-        XCTAssertEqual(try WorkspaceTestSupport.store(in: dir).load()?.workspaces.count, 1)
+        XCTAssertTrue(controller.workspaces.isEmpty)
     }
 
-    func testLoadReattributesLegacySessionIntoWorkspace() throws {
-        let dir = makeDir()
-        let document = WorkspaceDocument(
-            selectedWorkspaceID: "ws-1",
-            workspaces: [
-                Workspace(
-                    id: "ws-1", name: "a", path: "/tmp/project-a", mainSessionID: "s0",
-                    subSessionIDs: [],
-                )
-            ],
-        )
-        let sessions = [
-            StoredTerminalSession(
-                id: "s9", title: "legacy", cwd: "/tmp/project-a", backend: "tmux",
-                createdAt: Date(timeIntervalSince1970: 300), workspaceID: "ws-1", role: .sub,
-            )
-        ]
-        let controller = try WorkspaceTestSupport.controller(
-            in: dir, document: document, sessions: sessions,
-        )
-        XCTAssertEqual(controller.workspaces.first?.subSessionIDs, ["s9"])
-        XCTAssertEqual(controller.workspaces.first?.selectedSubSessionID, "s9")
-        XCTAssertEqual(
-            try WorkspaceTestSupport.store(in: dir).load()?.workspaces.first?.subSessionIDs,
-            ["s9"],
-        )
-    }
-
-    func testLoadQuarantinesCorruptDocumentAndMigrates() throws {
+    func testLoadQuarantinesCorruptDocument() throws {
         let dir = makeDir()
         let fileURL = dir.appendingPathComponent("workspaces.json")
         try Data("not json".utf8).write(to: fileURL)
-        let sessions = [
-            StoredTerminalSession(
-                id: "s1", title: "one", cwd: "/tmp/project-a", backend: "tmux",
-                createdAt: Date(timeIntervalSince1970: 100),
-            )
-        ]
-        let controller = try WorkspaceTestSupport.controller(in: dir, sessions: sessions)
+        let controller = try WorkspaceTestSupport.controller(in: dir)
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         XCTAssertEqual(files.filter { $0.hasPrefix("workspaces.json.corrupt-") }.count, 1)
-        XCTAssertEqual(controller.workspaces.first?.path, "/tmp/project-a")
-        XCTAssertEqual(try WorkspaceTestSupport.store(in: dir).load()?.workspaces.count, 1)
+        XCTAssertTrue(controller.workspaces.isEmpty)
+        XCTAssertEqual(try WorkspaceTestSupport.store(in: dir).load()?.workspaces.count, 0)
     }
 
     func testApplyRestorePlanRebuildsMainAndFiltersSubs() throws {
@@ -108,7 +65,7 @@ final class WorkspaceDocumentControllerTests: XCTestCase {
         )
         let sessions = [
             StoredTerminalSession(
-                id: "s1", title: "one", cwd: "/tmp/project-a", backend: "tmux",
+                id: "s1", title: "one", cwd: "/tmp/project-a",
                 createdAt: Date(timeIntervalSince1970: 100),
             )
         ]
@@ -142,9 +99,6 @@ final class WorkspaceDocumentControllerTests: XCTestCase {
         XCTAssertEqual(saved.id, "new1")
         XCTAssertEqual(saved.title, "New Title")
         XCTAssertEqual(saved.cwd, "/tmp/new")
-        XCTAssertEqual(saved.backend, "tmux")
-        XCTAssertEqual(saved.workspaceID, "ws-1")
-        XCTAssertEqual(saved.role, .main)
         XCTAssertEqual(saved.createdAt, Date(timeIntervalSince1970: 500))
     }
 
@@ -188,7 +142,7 @@ final class WorkspaceDocumentControllerTests: XCTestCase {
         )
         let sessions = [
             StoredTerminalSession(
-                id: "s1", title: "Saved", cwd: "/tmp/saved", backend: "tmux",
+                id: "s1", title: "Saved", cwd: "/tmp/saved",
                 createdAt: Date(timeIntervalSince1970: 100),
             )
         ]

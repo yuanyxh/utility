@@ -34,9 +34,6 @@ final class ScannerConfig {
     private struct Config {
         var version: Int?
         var graph: GraphConfig?
-        var includes: [String]?
-        var excludes: [String]?
-        var languages: [String]?
         var project: ProjectInfo?
         var ownership: OwnershipInfo?
         var memory: MemoryInfo?
@@ -62,10 +59,7 @@ final class ScannerConfig {
         ".m": "objc", ".h": "objc",
     ]
 
-    private let projectPath: String
     private let configPath: String
-    private let stateDir: String
-    private let relativeStatePrefix: String?
     private var stamp: FileStamp?
     private var config = Config()
     private(set) var resolvedIncludes: [String] = ScannerConfig.defaultIncludes
@@ -84,31 +78,11 @@ final class ScannerConfig {
     private let lock = NSLock()
 
     init(projectPath: String) {
-        self.projectPath = projectPath
-        let resolved = Self.resolveStateDir()
-        stateDir = resolved
-        let expanded = (resolved as NSString).expandingTildeInPath
-        let statePath: String
-        if (expanded as NSString).isAbsolutePath {
-            statePath = expanded
-        } else {
-            statePath = (projectPath as NSString).appendingPathComponent(expanded)
-        }
-        let fixedConfigDir = (projectPath as NSString)
-            .appendingPathComponent(GatewayGraphProtocol.stateDir)
-        configPath = (fixedConfigDir as NSString)
+        configPath =
+            ((projectPath as NSString)
+            .appendingPathComponent(GatewayGraphProtocol.stateDir) as NSString)
             .appendingPathComponent(GatewayGraphProtocol.projectConfigFile)
-        let rootPrefix = (projectPath as NSString).standardizingPath
-        let normalizedState = (statePath as NSString).standardizingPath
-        if normalizedState.hasPrefix(rootPrefix + "/") {
-            relativeStatePrefix = String(normalizedState.dropFirst(rootPrefix.count + 1))
-        } else if (expanded as NSString).isAbsolutePath {
-            relativeStatePrefix = nil
-        } else {
-            relativeStatePrefix = expanded.trimmingCharacters(
-                in: CharacterSet(charactersIn: "/"))
-        }
-        resolvedExcludes = Self.defaultExcludes(stateDir: resolved)
+        resolvedExcludes = Self.defaultExcludes()
         reload(force: true)
     }
 
@@ -123,42 +97,35 @@ final class ScannerConfig {
         stamp = current
         let decoded = Self.readConfig(configPath)
         config = decoded ?? Config()
-        let isV2 = (config.version ?? 1) >= 2
-        let project = isV2 ? config.project : nil
+        let project = config.project
         projectID = Self.displayText(project?.id)
         projectName = Self.displayText(project?.name)
-        let ownership = isV2 ? config.ownership : nil
+        let ownership = config.ownership
         tenant = Self.displayText(ownership?.tenant)
         organization = Self.displayText(ownership?.organization)
         department = Self.displayText(ownership?.department)
         owner = Self.displayText(ownership?.owner)
         let configuredScope =
-            isV2
-            ? config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            : ""
+            config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         memoryScope = configuredScope.isEmpty ? "personal" : configuredScope
         let configuredMode =
-            isV2
-            ? config.memory?.retrievalMode?.trimmingCharacters(in: .whitespacesAndNewlines)
-                ?? ""
-            : ""
+            config.memory?.retrievalMode?.trimmingCharacters(in: .whitespacesAndNewlines)
+            ?? ""
         retrievalMode =
             ["personal", "authorized", "global"].contains(configuredMode)
             ? configuredMode : "personal"
         let graph = config.graph
         let hasConfig = decoded != nil
-        let configuredIncludes = graph != nil ? graph?.includes : config.includes
+        let configuredIncludes = graph?.includes
         resolvedIncludes =
             configuredIncludes?.isEmpty == false
             ? configuredIncludes! : Self.defaultIncludes
-        let configuredExcludes = graph != nil ? graph?.excludes : config.excludes
-        if let configuredExcludes {
+        if let configuredExcludes = graph?.excludes {
             resolvedExcludes = configuredExcludes
         } else {
-            resolvedExcludes = hasConfig ? [] : Self.defaultExcludes(stateDir: stateDir)
+            resolvedExcludes = hasConfig ? [] : Self.defaultExcludes()
         }
-        let configuredLanguages =
-            graph != nil ? (graph?.languages ?? []) : (config.languages ?? [])
+        let configuredLanguages = graph?.languages ?? []
         resolvedLanguages = Set(
             configuredLanguages.map {
                 $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -167,43 +134,12 @@ final class ScannerConfig {
         excludeRules = Self.compileRules(resolvedExcludes)
     }
 
-    private static func defaultExcludes(stateDir: String) -> [String] {
-        var rules = [
+    private static func defaultExcludes() -> [String] {
+        [
             ".build/**", "build/**", "dist/**", "DerivedData/**",
             "node_modules/**", "coverage/**", "__pycache__/**",
-            "**/*.app/**", ".git/**",
+            "**/*.app/**", ".git/**", "Pods/**", ".venv/**",
         ]
-        if !(stateDir as NSString).isAbsolutePath {
-            let normalized = stateDir.trimmingCharacters(
-                in: CharacterSet(charactersIn: "/"))
-            if !normalized.isEmpty { rules.append("\(normalized)/**") }
-        }
-        rules.append(contentsOf: ["Pods/**", ".venv/**"])
-        return rules
-    }
-
-    private static func resolveStateDir() -> String {
-        let env = (ProcessInfo.processInfo.environment["GATEWAY_PROJECT_DIR"] ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if !env.isEmpty { return env }
-        return gatewayConfigStateDir() ?? GatewayGraphProtocol.stateDir
-    }
-
-    private static func gatewayConfigStateDir() -> String? {
-        let env = (ProcessInfo.processInfo.environment[GatewayConfigSchema.configEnv] ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let url =
-            env.isEmpty
-            ? GatewayConfigWriter.fileURL
-            : URL(fileURLWithPath: (env as NSString).expandingTildeInPath)
-        guard let text = try? String(contentsOf: url, encoding: .utf8),
-            let root = try? ConfigValue.loadJSONOrYAML(text),
-            case .object(let map) = root,
-            case .object(let graph)? = map["graph"],
-            case .string(let raw)? = graph["stateDir"]
-        else { return nil }
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     private static func fileStamp(_ path: String) -> FileStamp? {
@@ -246,6 +182,7 @@ final class ScannerConfig {
         else { return nil }
         var config = Config()
         config.version = integer(root["version"])
+        guard config.version == 2 else { return nil }
         if case .object(let graph)? = root["graph"] {
             config.graph = GraphConfig(
                 includes: strings(graph["includes"]),
@@ -253,9 +190,6 @@ final class ScannerConfig {
                 languages: strings(graph["languages"]),
             )
         }
-        config.includes = strings(root["includes"])
-        config.excludes = strings(root["excludes"])
-        config.languages = strings(root["languages"])
         if case .object(let project)? = root["project"] {
             config.project = ProjectInfo(
                 id: string(project["id"]), name: string(project["name"]))
@@ -274,8 +208,7 @@ final class ScannerConfig {
                 retrievalMode: string(memory["retrievalMode"]),
             )
         }
-        if (config.version ?? 1) >= 2,
-            let raw = config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
+        if let raw = config.memory?.scope?.trimmingCharacters(in: .whitespacesAndNewlines),
             !raw.isEmpty, !isValidScopeID(raw)
         {
             return nil
@@ -321,12 +254,6 @@ final class ScannerConfig {
         if !department.isEmpty { parts.append(department) }
         if !owner.isEmpty { parts.append(owner) }
         return parts.joined(separator: " · ")
-    }
-
-    /// True when a relative path falls inside this project's gateway state dir.
-    func isProjectStatePath(_ path: String) -> Bool {
-        guard let prefix = relativeStatePrefix, !prefix.isEmpty else { return false }
-        return path == prefix || path.hasPrefix(prefix + "/")
     }
 
     /// Directory names pruned before traversal. Only VCS metadata is pruned;

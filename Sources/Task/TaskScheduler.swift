@@ -145,24 +145,6 @@ public final class TaskScheduler {
 
     // MARK: - Execute
 
-    public func statusSnapshot() -> [String: TaskStatusSnapshot] {
-        let tasks = allTasks()
-        snapshotLock.lock()
-        defer { snapshotLock.unlock() }
-        var result: [String: TaskStatusSnapshot] = [:]
-        for task in tasks where !task.name.isEmpty {
-            var snapshot =
-                snapshots[task.name]
-                ?? TaskStatusSnapshot.initial(task: task.name, enabled: task.enabled)
-            snapshot.enabled = task.enabled
-            if !task.enabled {
-                snapshot.status = ProtocolConventions.DomainStatus.ScheduleRunStatus.disabled
-            }
-            result[task.name] = snapshot
-        }
-        return result
-    }
-
     private func updateSnapshot(_ name: String, _ mutate: (inout TaskStatusSnapshot) -> Void) {
         snapshotLock.lock()
         defer { snapshotLock.unlock() }

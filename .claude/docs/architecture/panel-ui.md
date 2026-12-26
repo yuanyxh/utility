@@ -17,15 +17,15 @@
 
 ### 应用形态与主窗口
 - 默认 regular（Dock 图标 + 主菜单）；`app.hideDockIcon: true` 时终端窗口关闭后切 `.accessory`（移除 Dock 图标与应用菜单栏），窗口打开或最小化时切回 regular，保证菜单栏与 Cmd+Tab 可用
-- `AppActivation` 是激活策略唯一入口：`mainWindowActive` 由 `TerminalManager.showWindow` 置 true、热键隐藏与 `windowShouldClose` 置 false；改策略一律走 `AppActivation.apply()`
+- `AppActivation` 是激活策略唯一入口：`mainWindowActive` 由 `WorkspaceWindowRouter`/`WorkspaceWindowController` 置 true、热键隐藏与 `windowShouldClose` 置 false；改策略一律走 `AppActivation.apply()`
 - 主菜单由 `AppMainMenu.install()` 构建，语言切换时 `rebuild()`；`Cmd+,` 与菜单栏「设置…」都打开 `SettingsWindowController.shared`
 - 启动按 `app.showTerminalOnLaunch && terminal.enabled` 展示终端窗口；点 Dock 图标走 `applicationShouldHandleReopen` 恢复终端或前置已有窗口
-- regular 下 `TerminalWindowController` 不再在失焦后自动恢复窗口，否则 `Cmd+H` 会被 1 s 后弹回；终端窗口 styleMask 含 `.miniaturizable`
+- regular 下 `WorkspaceWindowController` 不再在失焦后自动恢复窗口，否则 `Cmd+H` 会被 1 s 后弹回；终端窗口 styleMask 含 `.miniaturizable`
 - 设置窗口是常驻窗口，必须注册 `AppWindowRegistry`，否则最后一个面板关闭时会被 `hideIfEmpty` 连带隐藏
-- 设置保存走 `ConfigManager.apply(_:)`：重编码整份 YAML、写 `config.yaml.bak`、超过 1 MB 或会丢未知顶层键时拒绝写入；YAML 注释会丢失
+- 设置保存走 `ConfigManager.apply(_:)`：重编码整份 YAML、写 `config.yaml.bak`、超过 1 MB 时拒绝写入（未知顶层键保留）；YAML 注释会丢失
 
 ### EventBus
-- 线程安全 pub/sub，枚举 key 对应多 handler
+- 线程安全 pub/sub，类型化 `EventKey<Payload>` 键，handler 在发布线程同步执行
 - 跨模块通信走 EventBus，禁止直接持有对方引用
 
 ### Request 封装
@@ -53,7 +53,7 @@
 - 无文案提示
 - 暗灰 0.5pt 边框
 - 选区内半透明高亮 + 尺寸标注
-- LSUIElement 下用 CGEventTap 拦截 ESC（passRetained + perform:afterDelay:）
+- accessory（无 Dock 图标）模式下用 CGEventTap 拦截 ESC（passRetained + perform:afterDelay:）
 - CGDisplayCreateImage 放后台线程
 - 遮罩用 .nonactivatingPanel 不抢前台焦点
 
@@ -74,7 +74,7 @@
 
 ### i18n 补充
 - 本仓 JSON 只保留 Swift 用到的键；`mcp` / `proxy` 已随 RSS 上移全部迁到 gateway
-- 语言无关的路径/默认值常量（季度目录名、Clash 节点名）两语言取同值，避免切换语言后路径漂移
+- 语言无关的路径/默认值常量（如季度目录名）两语言取同值，避免切换语言后路径漂移
 
 ### 工作区项目摘要（阶段 3）
 - `WorkspaceSidebarView` 展示项目路径与 `ScannerConfig.projectSummary`（租户 · 组织 · 部门 · 负责人），摘要来自项目 `<project_root>/.agent-gateway/config.json`；仅展示非敏感归属，字段经控制字符/空白收敛与截断，含邮箱或疑似密钥值被丢弃，不读取或回显密钥。

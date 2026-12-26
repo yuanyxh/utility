@@ -81,4 +81,35 @@ final class GatewayEnvironmentTests: XCTestCase {
         XCTAssertFalse(GatewayConfigSchema.covers("search.typo.deep"))
         XCTAssertFalse(GatewayConfigSchema.covers("retrieval.typo"))
     }
+
+    func testConfigWriterDropsLegacyProxyURLAndDefaultStateDir() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("config-writer-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.trashItem(at: directory, resultingItemURL: nil) }
+        let file = GatewayConfigWriter.fileURL(in: directory)
+
+        try Data(
+            #"{"server":{"proxy":{"url":"http://legacy.invalid","unknown":"keep"}},"graph":{"stateDir":".agent-gateway"}}"#
+                .utf8
+        ).write(to: file)
+        var config = AppConfig()
+        config.modelProxy = nil
+        try GatewayConfigWriter.write(config, to: file)
+        var object = try ConfigValue.loadJSON(Data(contentsOf: file))
+        XCTAssertNil(object["server"]?["proxy"]?["url"])
+        XCTAssertEqual(object["server"]?["proxy"]?["unknown"], .string("keep"))
+        XCTAssertNil(object["graph"]?["stateDir"])
+
+        var proxy = ModelProxyConfig()
+        proxy.enabled = true
+        config.modelProxy = proxy
+        try Data(
+            #"{"server":{"proxy":{"url":"http://legacy.invalid"}},"graph":{"stateDir":"custom-state"}}"#.utf8
+        ).write(to: file)
+        try GatewayConfigWriter.write(config, to: file)
+        object = try ConfigValue.loadJSON(Data(contentsOf: file))
+        XCTAssertNil(object["server"]?["proxy"]?["url"])
+        XCTAssertEqual(object["graph"]?["stateDir"], .string("custom-state"))
+    }
 }
