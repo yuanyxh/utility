@@ -22,7 +22,7 @@
 | `utility settings-check --render <dir>` | 0 | `render: 14 categories`，生成 14 个 PNG（general/mcp/proxy/rss/tasks/prompts/...） |
 | `utility setup-check` | 0 | `python: ok version=3.12.16`；`gateway: ok version=agent_gateway-0.1.0-py3-none-any.whl`；本次 VM 迁移后 tmux 仍 missing |
 | `utility workspace-check --state/--roundtrip <file>` | 0 | `roundtrip: ok`、`workspaces: 1`、`sessions: 0`、`selected: ws-e2e` |
-| `utility workspace-check --sessions legacy-sessions.json --dry-run` | 0 | `workspaces: 1`、`sessions: 1`、`main: sess-legacy-1` |
+| `utility workspace-check --sessions <临时合成 legacy-sessions.json> --dry-run` | 0 | `workspaces: 1`、`sessions: 1`、`main: sess-legacy-1` |
 | `utility workspace-check --sessions ... --reattach <document>` | 0 | `reattach: ok`、`workspace: ws-e2e ... main: sess-legacy-1` |
 | `utility workspace-check --restore <document> --live ...` | 0 | `rebuild-main: true` 计划输出 |
 | `utility archive-check --root ... --scopes` | 0 | `available: config,memory,local,terminal,notes`；`default: ...` |
@@ -42,7 +42,7 @@
 
 ## 3. MCP 全工具与网关 REST API（L3）
 
-脚本 `verify_all.py`（由 VM 内应用 venv Python 运行）结果 `SUMMARY 56/56`、`VERIFY_ALL_OK`，明细见 `verify-all.out` / `verify-all.json`：
+脚本 `verify_all.py`（由 VM 内应用 venv Python 运行）结果 `SUMMARY 56/56`、`VERIFY_ALL_OK`（原始输出位于 VM 临时目录，不入库）：
 
 - MCP 协议：`initialize`；`tools/list` 25 个工具（24 个内置 + 动态 skill 工具 `synthetic_skill`，需 skill 位于 notes/MCP/Skills 且服务启动时注册）。
 - 记忆工具：`remember`、`remember_batch`（2/2 成功）、`recall`（关键词+语义层+无记忆命中时 notes 回退命中知识库笔记）、`memory_get`、`memory_expand`、`memory_graph`、`anchor_get("self")`、`anchor_list`、`catch_up`、`set_memory_processed`、`forget` 均返回预期结构；`memory_graph`/`anchor` 数据来自隔离库。
@@ -69,7 +69,7 @@
 
 ## 5. 任务与内置任务（L3）
 
-- 用户任务 `sh` / `js` / `py` 三类 cron 每分钟任务在重启后按分钟各执行一次，输出 `task-sh-ok` / `task-js-ok` / `task-py-ok`（`task-*.out`）；`task_state` 表持久化 `mcp-summary`、`e2e-sh`、`e2e-py`、`e2e-js` 的 `last_fire`，重启不重复触发同一分钟。
+- 用户任务 `sh` / `js` / `py` 三类 cron 每分钟任务在重启后按分钟各执行一次，输出 `task-sh-ok` / `task-js-ok` / `task-py-ok`（VM 临时输出 `task-*.out`，不入库）；`task_state` 表持久化 `mcp-summary`、`e2e-sh`、`e2e-py`、`e2e-js` 的 `last_fire`，重启不重复触发同一分钟。
 - `py` 任务在 VM 首次（系统 `python3` 为 Xcode CLT 占位）失败并写入错误日志；第二次启动注入 venv `PATH` 后成功（验证任务环境/回归）。
 - 内置任务注册：日志 `[MCP] Summary task registered (cron: 0 18 * * *)`、`[RSS] Daily task registered (manual)`。
 - 摘要任务 L3：删除 `mcp-summary` 的 `task_state` 后重启，应用在 gateway edge 就绪前即补触发（冷启动竞态，详见“观察与限制”）；服务就绪后以同一摘要入口与环境（`GATEWAY_HOME/GATEWAY_CACHE/GATEWAY_CONFIG/MEMORY_SERVER_URL=http://127.0.0.1:19301/GATEWAY_TENANT_ID=local`）实际执行：处理 1 条未处理记忆，`Files written: 1` → `notes/Extracts/tech/synthetic_cache_retry_note.md`，`summarize_last_run` 更新；再次触发被 6 小时冷却拦截（`duplicate-trigger guard`，设计行为）。
@@ -78,7 +78,7 @@
 ## 6. 多租户加固回归（L3，部署包 wheel）
 
 - 用部署 app 安装到隔离 HOME 的 wheel 复跑 `mt_e2e.py`（VM 端口 19101/19102/19200/19201）：
-  `MT_E2E_OK {"proxy_auth": "ok", "personal_isolation": "ok", "project_scope": "ok", "self_isolation": "ok", "promotion": "ok", "metrics_trace": "ok", "worker_isolation": "ok", "jwks_rotation": "ok", "ipc_pool_concurrency": "ok"}`（`mt-e2e-rerun.out`）。
+  `MT_E2E_OK {"proxy_auth": "ok", "personal_isolation": "ok", "project_scope": "ok", "self_isolation": "ok", "promotion": "ok", "metrics_trace": "ok", "worker_isolation": "ok", "jwks_rotation": "ok", "ipc_pool_concurrency": "ok"}`（VM 临时复跑输出，不入库）。
 
 ## 7. 观察与限制
 

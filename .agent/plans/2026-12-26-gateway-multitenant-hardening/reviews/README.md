@@ -18,7 +18,7 @@
 
 - gateway：`.venv/bin/python -m unittest discover -s tests -q` → `Ran 2129 tests ... OK (skipped=1)`；`ruff format --check`/`ruff check src tests`/`mypy src`/`--check-contracts`/`--check-config-schema`/`check_overfitting.py` 退出 0。
 - utility：`bash scripts/run-tests.sh` → 350 tests 0 failures，9/9 门禁通过；`bash scripts/e2e-settings.sh` 退出 0；`python3 scripts/gen-contracts.py --check`、`scripts/check-contracts.py`、`scripts/check-data-contract.py` 退出 0；`python3 scripts/check-overfitting.py` 0 findings。
-- VM L3 / 多租户：证据与完整输出见 `../evidence/`（`work/mt_e2e.out` = `MT_E2E_OK`；`evidence/final-gates.md` 记录本地 smoke 与命令）。
+- VM L3 / 多租户：证据与完整输出见 `../evidence/`（`evidence/final-gates.md` 记录本地 smoke、命令与 `MT_E2E_OK` 摘要；原始日志/输出在 VM 临时目录，未入库）。
 
 ## 未决/边界
 

@@ -433,7 +433,7 @@
 
 - Level: virtual-machine（L3 隔离实跑）。VM `utility-env`（Lume 0.7.0），真实打包 `Utility-1.3.43.app`（宿主/VM 二进制 SHA-256 `372e4a35…` 一致），VM 经 GUI 会话启动隔离 HOME（`/tmp/e2e-mt/home`，合成 `config.yaml`，不复制生产配置/数据/凭据；仅 dummy LLM key）。
 - 被测：utility `run-tests.sh`/`e2e-settings.sh`/`e2e-isolated.sh`；VM 内真实打包 app 首启 wheel 安装、三角色 ready、MCP remember/recall/memory_get、项目自动登记与 agent 建图/watcher、任务 e2e-task/task_state、重启与优雅退出；同一安装包 venv wheel 直启 supervisor+edge+token-proxy 两租户两用户 JWT E2E（proxy 鉴权、个人/共享 scope 读写、self 隔离、项目/ownership、promotion、metrics/trace、worker 故障隔离、JWKS 轮换、并发 IPC）；VM 内安装包轮子运行 `test_schema_v13_migration.py` 6 tests OK。
-- 结果：`MT_E2E_OK`（9 项），local `LOCAL_MCP_OK`；v13 6/6；证据已复制 `.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/`（`final-gates.md`、`work/mt_e2e.out`、`work/mt_e2e.py`、本地/多租户日志）。
+- 结果：`MT_E2E_OK`（9 项），local `LOCAL_MCP_OK`；v13 6/6；证据已复制 `.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/`（`final-gates.md`、`work/mt_e2e.py`；原始输出与本地/多租户日志在 VM 临时目录，未入库）。
 - 隔离与合成数据：`tenant-a`/`tenant-b`、`user-a`/`user-b`、`admin-a`、`dept-x`、项目 `pa`/`pb`、mock 上游/页面 127.0.0.1:19200/19201、端口 19101/19102；不接触生产配置、SQLite、Qdrant、端口与进程；VM 内已存在的旧 `~/.config/utility` 配置未读取。
 - 环境说明：首次隔离 HOME 缺少 `Qdrant/bm25` 模型缓存导致 recall 阻塞触发应用健康看门狗重启；从宿主预取同源缓存到隔离 fastembed 目录后重启通过，未改业务代码。
 - 清理：VM 测试进程 0、四端口无监听；`/tmp/e2e-mt*` 移入 VM `~/.Trash`；VM 临时自动登录配置与 `/etc/kcpassword` 已撤销；`lume stop utility-env`；宿主 `/tmp` 临时产物 `trash` 清理。
@@ -443,6 +443,6 @@
 
 - Level: virtual-machine（L3 隔离实跑）。VM `utility-env` 复制部署版 `/Applications/Utility.app`（二进制 SHA-256 `fb52cd14…` 与宿主一致），隔离 HOME `/tmp/e2e-all/home`、合成配置/数据/项目/笔记、dummy key、mock 上游与 RSS/页面 127.0.0.1:19310/19311；不触碰生产配置/数据/进程。
 - 结果：`VERIFY_ALL_OK`（56/56：MCP 全工具 + 动态 skill、项目工具、read_url/tool_resource、mesh service 工具、网关全部 `/api/*` 含 snapshot export/restore、quality、consolidation dry-run、retrieval、token-proxy 直通/双向协议转换/流式/分类器/改写/注记/路径/鉴权/usage）；`proxy-extra`（`/raw` 透明、`/open` 改写、注记剥离）通过；CLI 自检（config/settings/setup/workspace/archive/render/graph/rss/workspace 协议）、`-a` agent 建图与 watcher、三类任务 sh/js/py 与 `task_state`、摘要入口写入 `Extracts` 与 `summarize_last_run`、RSS fetch/mark-read/digest、部署包 wheel 复跑 `MT_E2E_OK` 9 项全部通过。
-- 证据：`.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/all-features-20261226/`（`README.md`、`verify-all.{out,json}`、脚本、输出与生成笔记）。
+- 证据：`.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/all-features-20261226/`（`README.md`、验证脚本与 `synthetic_cache_retry_note.md`；原始输出/日志未入库）。
 - 限制：VM 无 tmux、无 shortcuts 配置、直连 Google 不可达（CLI `websearch` 合规返回 `network_error`；网关 `websearch_engine` 返回真实结果）；真实 LLM 用 mock 上游替代；冷启动时内置 `mcp-summary` 补触发早于 gateway edge ready 的竞态已记录，正常整点未等待验证。
 - 清理：优雅退出应用、终止 mock、8 个测试端口无监听、VM `/tmp/e2e-all*`/`/tmp/e2e-mt*` 移入 VM `~/.Trash`、临时 SSH 公钥行移除、VM 自动登录配置与 `/etc/kcpassword` 撤销；`lume stop utility-env`；宿主临时目录已 trash。

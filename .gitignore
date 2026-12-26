@@ -15,3 +15,7 @@ node_modules
 Sources/Gateway/*.whl
 Sources/Gateway/prompts/
 Sources/Gateway/constraints.txt
+.agent/plans/**/evidence/**/.cache/
+.agent/plans/**/evidence/**/.config/
+.agent/plans/**/evidence/**/*.log
+.agent/plans/**/evidence/**/*.out
