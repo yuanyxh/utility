@@ -47,7 +47,7 @@ utility workspace inbox --service <服务 id> --limit 20
 | `reply` | 注入目标主会话，不附带回执指令（避免回执乒乓） |
 | `control` | 仅用于启动请求（由 `service_start` 写入） |
 
-消息投递不保证送达也不重试；失败会立即返回错误码（如 `target_offline`），由调用方决定是否重发或先 `service_start`。
+消息投递不保证送达也不重试；失败会立即返回错误，由调用方决定是否重发或先 `service_start`。
 
 ## 远程拉起
 

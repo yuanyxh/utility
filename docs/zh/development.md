@@ -97,7 +97,7 @@ python3 scripts/check-docs.py
 python3 scripts/check-doc-contracts.py
 ```
 
-`check-docs.py` 校验相对链接可达、双语镜像完整、单个一级标题与代码块语言标注；`check-doc-contracts.py` 校验受管文档中的契约计数（提示词、分组、契约、生成器、schema 版本、渠道数）。
+`check-docs.py` 校验相对链接可达、双语镜像完整、单个一级标题、代码块语言标注，并禁止面向人的文档出现未列入公开白名单的下划线内部字段；`check-doc-contracts.py` 校验受管文档中的契约计数（提示词、分组、契约、生成器、schema 版本、渠道数）。
 
 ## 打包与发布
 

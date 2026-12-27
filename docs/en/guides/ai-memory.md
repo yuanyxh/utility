@@ -24,7 +24,7 @@ Replace `9001` with `port` from the runtime file if different. After changing `m
 | Layer | Storage | Content |
 | --- | --- | --- |
 | Hot | mem0 + local Qdrant | Raw memory items: retrievable, supersedable, archivable |
-| Cold | Qdrant collection `knowledge_base` | Consolidated summaries |
+| Cold | Qdrant consolidated collection | Consolidated summaries |
 | Notes | Markdown and text files in the notes directory | Distilled articles, rules, and skills |
 
 - Superseding a memory writes the new one first and then soft-marks the old one as `superseded`; history is not deleted
@@ -71,7 +71,7 @@ Replace `9001` with `port` from the runtime file if different. After changing `m
 }
 ```
 
-`recall` separates confirmed `results`, `candidates`, and anchor information; the status is one of `ok`, `weak_match`, `candidates_only`, or `empty`. `websearch_engine` and `read_url` responses include a correlatable `trace_id`.
+`recall` separates confirmed results, candidates, and anchor information, and reports when nothing was found or evidence is weak. `websearch_engine` and `read_url` results carry a correlatable request identifier for log lookup.
 
 ### Memory network and retrieval
 
@@ -102,7 +102,7 @@ With `mcp.enabled` and `mcp.summaryEnabled` both true, the built-in `mcp-summary
 1. Clusters recent memories
 2. Filters low-quality content and distills Markdown articles into the notes directory
 3. Extracts lasting rules into `MCP/Rules/`
-4. Records the last run (`summarize_last_run`); logs go to `~/.cache/utility/summarize.log`
+4. Records the last run time and status; logs go to `~/.cache/utility/summarize.log`
 
 Memories carrying tags in `mcp.excludeTags` (default `consolidated`) are not sedimented again, avoiding summary-of-summary loops. Repeated triggers on the same day respect a 6-hour gap. Manual trigger: menu bar → Tasks → `mcp-summary`.
 

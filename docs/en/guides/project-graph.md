@@ -42,7 +42,7 @@ utility graph --sync --root ~/projects/demo
 }
 ```
 
-Unregistered paths, relative paths, `..`, or symlink escapes return `project_path_denied`.
+Unregistered paths, relative paths, `..`, or symlink escapes are rejected.
 
 ## Project declaration config
 
@@ -117,7 +117,7 @@ Finds a symbol or file and returns its definition with one-hop caller context.
 
 - Provide either `project_id` or `path` (a registered project root)
 - Omitting `query` while passing `file_path` lists files; omitting both returns a graph overview
-- Results include `name`, `kind`, `file`, `startLine`, `endLine`, `callerCount`, `topCallers`
+- Results return definition locations and call relationships for symbols or files, with callers expandable on demand
 
 ### `project_impact`
 
@@ -150,7 +150,7 @@ Queries trigger background refresh: if no live indexer exists, the first query r
 
 | Symptom | Fix |
 | --- | --- |
-| Tool returns `project_path_denied` | Ensure the project is registered as a workspace or manually in `projects.json`; the path must be canonical and absolute |
+| Tool reports the project path is rejected | Ensure the project is registered as a workspace or manually in `projects.json`; the path must be canonical and absolute |
 | Query results look stale | Confirm agent mode or `utility graph --sync` has run; check `graph.log` in the project state directory |
 | A language is not indexed | Check `graph.languages` and the project config, and confirm the extensions are supported |
 | Graph is skipped | Ensure the gateway is available and `graph.enabled: true`; without the gateway the agent still starts but no graph is built |

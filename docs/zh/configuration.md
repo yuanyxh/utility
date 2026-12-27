@@ -90,7 +90,7 @@ ai:
 | `modelProxy.outputFilter.formatCompress` | `true` | 对 JSON 输出做无损压缩 |
 | `modelProxy.outputFilter.foldRepeatedLines` | `false` | 折叠连续重复行（会改变行数，默认关闭） |
 | `modelProxy.outputFilter.bypassTools` | `[]` | 不参与输出裁剪的工具名 |
-| `modelProxy.outputFilter.shellTools` | `[]` | 额外声明的 shell 类工具名（如 `run_shell_command`） |
+| `modelProxy.outputFilter.shellTools` | `[]` | 额外声明的 shell 类工具名 |
 | `modelProxy.outputFilter.rules` | `[]` | 按命令定制的裁剪规则 |
 
 `modelProxy.providers` 是上游提供方列表，每项字段：

@@ -47,7 +47,7 @@ utility workspace inbox --service <service id> --limit 20
 | `reply` | Injects into the target main session without a reply instruction (avoids reply loops) |
 | `control` | Start request only (written by `service_start`) |
 
-Delivery is best-effort with no retries; failures return an error code immediately (e.g. `target_offline`), and the caller decides whether to resend or call `service_start` first.
+Delivery is best-effort with no retries; failures return an error immediately, and the caller decides whether to resend or call `service_start` first.
 
 ## Remote start
 

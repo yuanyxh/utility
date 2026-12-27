@@ -97,7 +97,7 @@ python3 scripts/check-docs.py
 python3 scripts/check-doc-contracts.py
 ```
 
-`check-docs.py` validates relative links, bilingual mirror completeness, a single H1 per file, and fenced code languages; `check-doc-contracts.py` validates contract counts in managed docs (prompts, groups, contracts, generators, schema version, channels).
+`check-docs.py` validates relative links, bilingual mirror completeness, a single H1 per file, fenced code languages, and rejects non-allowlisted underscore identifiers in human docs; `check-doc-contracts.py` validates contract counts in managed docs (prompts, groups, contracts, generators, schema version, channels).
 
 ## Packaging and release
 

@@ -101,7 +101,7 @@ Some clients (Claude Code by default) send safety-classification requests that a
 
 - When a request matches the client allowlist, all content rewrites are skipped (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
 - The model is overridden to `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
-- Thinking is disabled and `max_tokens` below 256 is raised to 256
+- Thinking is disabled and an output-token limit below 256 is raised to 256
 - Empty, tagless, or malformed responses trigger one upstream retry; a verdict with a single explicit `<severity>N</severity>` is normalized to strict format, and unrepairable responses pass through unchanged
 
 Add more client fingerprints with `modelProxy.clientAccel.clients` (any `userAgentContains` and all `headerPresent`); `replaceDefaults: true` disables built-in fingerprints.

@@ -42,7 +42,7 @@ utility graph --sync --root ~/projects/demo
 }
 ```
 
-未登记、相对路径、包含 `..` 或符号链接越界的请求会返回 `project_path_denied`。
+未登记、相对路径、包含 `..` 或符号链接越界的请求会被拒绝。
 
 ## 项目声明配置
 
@@ -117,7 +117,7 @@ utility graph --sync --root ~/projects/demo
 
 - `project_id` 或 `path`（已登记项目根目录）二选一
 - `query` 省略且提供 `file_path` 时列出文件；两者都省略返回图概览
-- 结果包含 `name`、`kind`、`file`、`startLine`、`endLine`、`callerCount`、`topCallers` 等信息
+- 结果给出符号或文件的定义位置与调用关系，可按需展开调用方
 
 ### `project_impact`
 
@@ -150,7 +150,7 @@ utility graph --sync --root ~/projects/demo
 
 | 现象 | 处理 |
 | --- | --- |
-| 工具返回 `project_path_denied` | 确认项目已作为工作区登记，或手工加入 `projects.json`；路径需为规范绝对路径 |
+| 工具提示项目路径被拒绝 | 确认项目已作为工作区登记，或手工加入 `projects.json`；路径需为规范绝对路径 |
 | 查询结果很旧 | 确认 Agent 模式或 `utility graph --sync` 已运行；查看项目状态目录下的 `graph.log` |
 | 语言未被索引 | 检查 `graph.languages` 与项目配置 `graph.languages` 是否包含该语言，且文件扩展名受支持 |
 | 图库被跳过 | 确认 gateway 可用且 `graph.enabled: true`；gateway 不可用时 Agent 仍会启动，但不会建图 |

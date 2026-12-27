@@ -24,7 +24,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 | 层 | 存储 | 内容 |
 | --- | --- | --- |
 | 热层（hot） | mem0 + 本地 Qdrant | 原始记忆条目，可检索、可覆盖、可归档 |
-| 冷层（cold） | Qdrant 集合 `knowledge_base` | 聚合摘要 |
+| 冷层（cold） | Qdrant 聚合集合 | 聚合摘要 |
 | 笔记（notes） | 笔记目录下的 Markdown 与文本 | 沉淀的知识文章、规则与技能 |
 
 - 覆盖旧记忆时先把新记忆写入，再软标记旧条目（`superseded`），不会直接删除历史
@@ -71,7 +71,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 }
 ```
 
-`recall` 的响应区分已证实结果 `results`、候选 `candidates` 与锚点信息，状态可能是 `ok`、`weak_match`、`candidates_only` 或 `empty`。`websearch_engine` 与 `read_url` 的响应包含可关联的 `trace_id`。
+`recall` 会区分已证实结果、候选与锚点信息，并提示未找到或证据不足；`websearch_engine` 与 `read_url` 的结果带有可关联的请求标识，便于在日志中追查。
 
 ### 记忆神经网与检索
 
@@ -102,7 +102,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 1. 聚类近期记忆
 2. 过滤低质量内容，提炼为笔记目录下的 Markdown 文章
 3. 抽取持久规则写入 `MCP/Rules/`
-4. 记录最近一次运行状态（`summarize_last_run`），日志在 `~/.cache/utility/summarize.log`
+4. 记录最近一次运行时间与状态，日志在 `~/.cache/utility/summarize.log`
 
 带有 `mcp.excludeTags`（默认 `consolidated`）标签的记忆不会再次沉淀，避免对总结做总结。同一天重复触发有 6 小时间隔限制。手动触发方式：菜单栏 → 任务 → `mcp-summary`。
 

@@ -36,4 +36,8 @@
 
 ## DOC-09 自动化检查
 
-Markdown 链接、双语镜像、一级标题与代码块语言由 `python3 scripts/check-docs.py` 检查，已接入 `scripts/run-tests.sh`；受管文档中的契约计数由 `scripts/check-doc-contracts.py` 检查。
+Markdown 链接、双语镜像、一级标题、代码块语言与内部字段泄露由 `python3 scripts/check-docs.py` 检查，已接入 `scripts/run-tests.sh`；受管文档中的契约计数由 `scripts/check-doc-contracts.py` 检查。
+
+## DOC-10 面向人的文档不写内部字段
+
+面向人的文档（README、`docs/zh/`、`docs/en/`）按使用者视角写可观察行为、操作步骤、命令、配置键与公开入口；禁止罗列数据库表名/列名、内部数据结构字段、内部响应/统计 JSON 键、内部状态/错误码/事件/指标/日志字段、迁移内部步骤等实现细节。这些内容写在 Agent 架构文档或公开 API 参考中；`check-docs.py` 会拒绝未在公开白名单中的下划线标识符。

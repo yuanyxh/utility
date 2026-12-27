@@ -90,7 +90,7 @@ ai:
 | `modelProxy.outputFilter.formatCompress` | `true` | Losslessly compress JSON output |
 | `modelProxy.outputFilter.foldRepeatedLines` | `false` | Fold consecutive repeated lines (changes line count; off by default) |
 | `modelProxy.outputFilter.bypassTools` | `[]` | Tool names excluded from output trimming |
-| `modelProxy.outputFilter.shellTools` | `[]` | Additional shell-like tool names (e.g. `run_shell_command`) |
+| `modelProxy.outputFilter.shellTools` | `[]` | Additional shell-like tool names |
 | `modelProxy.outputFilter.rules` | `[]` | Per-command trimming rules |
 
 Each entry in `modelProxy.providers` has these fields:

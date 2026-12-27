@@ -101,7 +101,7 @@ modelProxy:
 
 - 命中客户端白名单后跳过全部内容改写（规则注入、工具输出瘦身、去重、注记剥离与响应注记），只保留协议转换与记录
 - 把模型覆盖为 `modelProxy.classifierModel`（启用代理时必填，留空拒绝启动）
-- 关闭思考，并把小于 256 的 `max_tokens` 提升到 256
+- 关闭思考，并把过小的输出 token 上限提升到 256
 - 响应为空、无标签或结构异常时重新请求上游一次；携带唯一明确 `<severity>N</severity>` 的裁决会被归一化为严格格式，无法修复时原样透传
 
 `modelProxy.clientAccel.clients` 可以追加其他客户端指纹（`userAgentContains` 任意命中且 `headerPresent` 全部存在）；`replaceDefaults: true` 时不加载内置指纹。
