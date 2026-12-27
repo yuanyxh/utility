@@ -16,6 +16,7 @@
 | no-personal-path-fallbacks.md | script:scripts/run-tests.sh | verify:test | 2026-12-25 |
 | internal-task-registration.md | script:scripts/run-tests.sh | verify:test | 2026-12-25 |
 | config-settings-sync.md | script:scripts/run-tests.sh | verify:test | 2026-12-25 |
+| documentation.md#DOC-09 | script:scripts/run-tests.sh | verify:test | 2026-12-27 |
 
 ## 纯文本例外
 

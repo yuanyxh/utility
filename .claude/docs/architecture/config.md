@@ -16,7 +16,7 @@
 
 ## 设置窗口（Settings）
 
-- 设置窗口左侧分类覆盖 `default-config.yaml` 全部叶子键；路径清单在 `Sources/App/SettingsCatalog.swift`，新增或修改配置键必须在同一次改动内同步默认模板、`ConfigTypes` 模型/解码、清单与表单、中英文 i18n 及文档契约，否则 `SettingsModelTests` 的覆盖断言与 `utility settings-check --coverage` 失败，规则见 `.claude/rules/config-settings-sync.md`
+- 设置窗口左侧分类覆盖 `default-config.yaml` 全部叶子键；路径清单在 `Sources/App/SettingsCatalog.swift`，新增或修改配置键必须在同一次改动内同步默认模板、`ConfigTypes` 模型/解码、清单与表单、中英文 i18n 及文档契约（面向人的配置参考在 `docs/zh/configuration.md` 与 `docs/en/configuration.md`），否则 `SettingsModelTests` 的覆盖断言与 `utility settings-check --coverage` 失败，规则见 `.claude/rules/config-settings-sync.md`
 - `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
 - 可选段 `mcp` / `modelProxy` 缺失或解码失败时为 `nil`：设置界面按默认值展示，绑定（`mcpBinding` / `proxyBinding`）仅在用户修改该段字段时才物化，未编辑的 `nil` 段由 `ConfigManager.apply` 的顶层未知键合并保留，避免覆盖原文件
 - `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项（模型名与 provider `aliases` 键值去首尾空白，空别名丢弃，重复归一化别名在清理前报错），再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘

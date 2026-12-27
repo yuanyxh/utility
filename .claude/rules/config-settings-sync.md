@@ -5,6 +5,8 @@ paths:
   - "Sources/App/SettingsCatalog.swift"
   - "Sources/App/Settings/**"
   - "Sources/Resources/*.json"
+  - "docs/zh/configuration.md"
+  - "docs/en/configuration.md"
   - "README*.md"
   - ".claude/CLAUDE.md"
   - "AGENTS.md"

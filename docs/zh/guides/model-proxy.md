@@ -1,0 +1,129 @@
+# 模型代理
+
+模型代理（Token Proxy）是一个本地反向代理，位于 Agent 客户端与上游模型服务之间。它负责模型路由、协议转换、用量记录与 token 治理，并可在转发时对请求与响应做可控改写。
+
+## 启用与接入
+
+1. 在设置 → 模型代理（或 `config.yaml`）中开启代理、填写上游提供方与 `classifierModel`：
+
+```yaml
+modelProxy:
+  enabled: true
+  port: 0                          # 0 = 自动选择空闲端口
+  classifierModel: 'your-classifier-model'
+  providers:
+    - name: example
+      url: 'https://api.example.com/anthropic'
+      apiFormat: anthropic
+      apiKey: 'sk-provider-key'
+      models:
+        - your-model
+      aliases:
+        example/your-model: your-model
+```
+
+2. 保存后从菜单栏「模型代理」确认状态为「运行中」。端口为 `0` 时，实际端口记录在 `~/.config/utility/runtime/proxy.json`：
+
+```bash
+cat ~/.config/utility/runtime/proxy.json
+```
+
+3. 将客户端的 base URL 指向代理。以 Anthropic 协议客户端为例：
+
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8613/open/v1
+```
+
+`/v1` 是协议原生入口；`/open` 是兼容别名；`/raw` 是透明入口（见下文）。
+
+4. 验证存活与用量：
+
+```bash
+curl http://127.0.0.1:8613/health
+curl 'http://127.0.0.1:8613/usage/summary?days=7'
+```
+
+`/health` 返回 `{"status":"ok"}`；`/usage/summary` 返回 token 与请求统计。菜单栏「模型代理」也会显示今日输入/输出 token 与请求数。
+
+## 模型路由
+
+请求按 `body.model` 决定去往哪个提供方：
+
+1. 精确匹配某个提供方的 `models` → 使用该提供方，上游模型名保持原值
+2. 未匹配但命中某个提供方的 `aliases`（别名 → 真实模型名）→ 使用该提供方，并把上游模型改写为真实模型
+3. 都未匹配 → 回退到 `providers[0]`，上游模型使用其 `models[0]`
+
+`apiKey` 为空时透传客户端自带的密钥；否则按提供方协议替换（Anthropic 用 `x-api-key`，OpenAI 用 `Authorization: Bearer`）。
+
+菜单栏「模型代理」子菜单可以点击某个提供方将其切换为默认（移到 `providers[0]`），代理会自动重启。
+
+## 协议转换与入口
+
+- 客户端协议与提供方 `apiFormat` 不一致时自动双向转换请求与响应（含 SSE 流）
+- 请求路径按提供方协议映射：`v1/messages` ↔ `v1/chat/completions`，`v1/completions` → `v1/messages`；`v1/messages/count_tokens` 无 OpenAI 等价路径，原样转发
+- 协议判据优先取入口路径（`/v1/messages*` 为 Anthropic，`/v1/chat/completions`、`/v1/completions` 为 OpenAI），路径不表明协议时再根据请求体判断
+- `/v1/*`、`/open/*`、`/raw/*` 共用同一处理器。`/raw` 只跳过内容改写，路由、协议转换、记录与 profile 照常
+- `GET /v1/models`（或 `/open/v1/models`）返回提供方配置的全部模型；响应格式按请求头协议选择（Anthropic 或 OpenAI）
+
+## 内容治理
+
+下列能力按配置开启，均可从设置 → 模型代理调整：
+
+| 能力 | 配置键 | 默认 | 行为 |
+| --- | --- | --- | --- |
+| 规则注入 | 备注目录 `MCP/System_Prompts.md` | 文件存在即生效 | 把规则文本注入每一条真实用户消息 |
+| 重复工具结果去重 | `modelProxy.toolOutputDedup` | 开启 | 同一会话中内容逐字节相同的工具结果，第二份起替换为短提示，保留第一份 |
+| Shell 输出瘦身 | `modelProxy.outputFilter.enabled` | 开启 | 仅对 shell 类工具（`input` 含字符串 `command`）生效：超长输出保留头尾并插入截断标记，JSON 无损压缩；`maxBytes`、`bypassTools`、`shellTools`、`rules` 可细调 |
+| 响应注记 | `modelProxy.responseAnnotationEnabled` | 开启 | 在最终文本回复末尾追加一行改写摘要与模型名，例如 `your-model \| 上下文 120K \| 已执行: shell 过滤 / 短提示`；无改写时显示「无改写」 |
+| 上下文提示 | `modelProxy.contextWarnTokens` | 关闭 | 注记行同时显示从上游 usage 读取的上下文 token 数，超过该值时追加「建议新开会话」 |
+
+内容改写的约束：
+
+- 响应注记只追加在**最终文本回复**，工具调用轮、错误响应、`/raw` 与分类器请求不追加；回复本身是单个 JSON 对象时也不追加，避免破坏结构化输出
+- 注记行会在后续请求中从 assistant 消息剥离，避免模型复述导致重复
+- Shell 输出瘦身的命令规则默认空，按需在 `modelProxy.outputFilter.rules` 中声明：
+
+```yaml
+modelProxy:
+  outputFilter:
+    rules:
+      - command: npm
+        subcommand: install
+        maxBytes: 2000
+        dropLines:
+          - '^npm warn'
+        keepLines: []
+```
+
+## 安全分类器请求
+
+部分客户端（默认包含 Claude Code）会发送不要求流式、不带工具、最多两条消息的安全分类请求。代理对这类请求做专门处理：
+
+- 命中客户端白名单后跳过全部内容改写（规则注入、工具输出瘦身、去重、注记剥离与响应注记），只保留协议转换与记录
+- 把模型覆盖为 `modelProxy.classifierModel`（启用代理时必填，留空拒绝启动）
+- 关闭思考，并把小于 256 的 `max_tokens` 提升到 256
+- 响应为空、无标签或结构异常时重新请求上游一次；携带唯一明确 `<severity>N</severity>` 的裁决会被归一化为严格格式，无法修复时原样透传
+
+`modelProxy.clientAccel.clients` 可以追加其他客户端指纹（`userAgentContains` 任意命中且 `headerPresent` 全部存在）；`replaceDefaults: true` 时不加载内置指纹。
+
+## 用量与日志
+
+- 用量记录在 `~/.config/utility/token_usage.sqlite`，按请求记录模型、路由原因、输入/输出 token、工具名、输出预览与错误
+- 代理日志位于 `~/.cache/utility/token_proxy-token-proxy-local.log`，服务日志位于 `~/.cache/utility/server-token-proxy-local.log`
+- `GET /usage/summary?days=7` 与 `GET /usage/tools?days=7` 提供只读统计
+
+## 已知限制
+
+- Claude Code 会对 `/v1/models` 的发现结果按 `claude` / `anthropic` 前缀过滤，第三方模型可能不在 `/model` 选择器中列出；切换第三方模型时直接输入 `/model <模型名>`
+- 行内费用估算已移除；`/usage` 只统计 token 与请求
+- 修改 `modelProxy.*` 后需要从菜单栏重启模型代理
+
+## 排查
+
+| 现象 | 原因与处理 |
+| --- | --- |
+| 菜单显示「未启用」 | 确认 `modelProxy.enabled: true` 与 `providers` 非空 |
+| 客户端连接被拒（`ECONNREFUSED`） | 确认代理运行中，且客户端 base URL 使用了正确端口（`runtime/proxy.json`） |
+| 启动失败提示缺少分类器模型 | 填写 `modelProxy.classifierModel` 后保存 |
+| 分类器请求被拦截 | 确认 `classifierModel` 是能遵守结构化裁决输出的模型 |
+| 响应结尾没有注记 | `/raw`、分类器请求、工具调用轮与单个 JSON 对象回复不会追加注记 |

@@ -1,0 +1,129 @@
+# Model proxy
+
+The model proxy (Token Proxy) is a local reverse proxy between an agent client and upstream model services. It handles model routing, protocol conversion, usage recording, token governance, and controlled request/response rewrites.
+
+## Enable and connect
+
+1. In Settings → Model Proxy (or `config.yaml`), enable the proxy, add providers, and set `classifierModel`:
+
+```yaml
+modelProxy:
+  enabled: true
+  port: 0                          # 0 = pick a free port
+  classifierModel: 'your-classifier-model'
+  providers:
+    - name: example
+      url: 'https://api.example.com/anthropic'
+      apiFormat: anthropic
+      apiKey: 'sk-provider-key'
+      models:
+        - your-model
+      aliases:
+        example/your-model: your-model
+```
+
+2. Save and confirm Running in the menu bar → Model Proxy. When `port` is `0`, the actual port is recorded in `~/.config/utility/runtime/proxy.json`:
+
+```bash
+cat ~/.config/utility/runtime/proxy.json
+```
+
+3. Point your client's base URL at the proxy. For an Anthropic-protocol client:
+
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8613/open/v1
+```
+
+`/v1` is the native protocol entry; `/open` is a compatibility alias; `/raw` is a transparent entry (see below).
+
+4. Verify health and usage:
+
+```bash
+curl http://127.0.0.1:8613/health
+curl 'http://127.0.0.1:8613/usage/summary?days=7'
+```
+
+`/health` returns `{"status":"ok"}`; `/usage/summary` returns token and request statistics. The Model Proxy menu also shows today's input/output tokens and request counts.
+
+## Model routing
+
+Routing uses `body.model`:
+
+1. Exact match against a provider's `models` → that provider, upstream model unchanged
+2. Otherwise match a provider's `aliases` (alias → real model) → that provider, upstream model rewritten to the real model
+3. Otherwise fall back to `providers[0]` with its `models[0]`
+
+An empty `apiKey` passes through the client key; otherwise the key is substituted per protocol (Anthropic uses `x-api-key`, OpenAI uses `Authorization: Bearer`).
+
+In the menu bar → Model Proxy submenu, click a provider to make it the default (moves it to `providers[0]`); the proxy restarts automatically.
+
+## Protocol conversion and entry points
+
+- When the client protocol differs from the provider's `apiFormat`, requests and responses (including SSE streams) are converted in both directions
+- Request paths map by provider protocol: `v1/messages` ↔ `v1/chat/completions`, `v1/completions` → `v1/messages`; `v1/messages/count_tokens` has no OpenAI equivalent and is forwarded unchanged
+- Protocol detection prefers the entry path (`/v1/messages*` is Anthropic; `/v1/chat/completions` and `/v1/completions` are OpenAI) and falls back to body heuristics when the path is ambiguous
+- `/v1/*`, `/open/*`, and `/raw/*` share one handler. `/raw` skips content rewrites only; routing, protocol conversion, recording, and profiles still apply
+- `GET /v1/models` (or `/open/v1/models`) returns all configured provider models; the response schema follows the request protocol headers (Anthropic or OpenAI)
+
+## Content governance
+
+All capabilities are toggleable in Settings → Model Proxy:
+
+| Capability | Key | Default | Behavior |
+| --- | --- | --- | --- |
+| Rule injection | Notes file `MCP/System_Prompts.md` | Active when the file exists | Injects the rule text into every real user message |
+| Duplicate tool output dedup | `modelProxy.toolOutputDedup` | On | Byte-identical tool results in a session are replaced from the second copy onward with a short notice; the first is kept |
+| Shell output slimming | `modelProxy.outputFilter.enabled` | On | Applies only to shell-like tools (`input` has a string `command`): trims long output head/tail with a marker and losslessly compresses JSON; tune with `maxBytes`, `bypassTools`, `shellTools`, `rules` |
+| Response annotation | `modelProxy.responseAnnotationEnabled` | On | Appends one line with rewrite summary and model name to final text replies, e.g. `your-model \| context 120K \| applied: shell filter / short notice`; shows "no rewrites" when nothing changed |
+| Context warning | `modelProxy.contextWarnTokens` | Off | The annotation includes upstream usage context tokens; past this value it appends a suggestion to start a new session |
+
+Rewrite constraints:
+
+- Annotations are appended only to **final text replies**; tool-call turns, errors, `/raw`, and classifier requests skip them; replies that are a single JSON object skip them too so structured output stays valid
+- Annotation lines are stripped from assistant messages in later requests so the model does not echo them
+- Shell filter command rules are empty by default; declare them under `modelProxy.outputFilter.rules`:
+
+```yaml
+modelProxy:
+  outputFilter:
+    rules:
+      - command: npm
+        subcommand: install
+        maxBytes: 2000
+        dropLines:
+          - '^npm warn'
+        keepLines: []
+```
+
+## Safety classifier requests
+
+Some clients (Claude Code by default) send safety-classification requests that are non-streaming, have no tools, and at most two messages. The proxy handles them specially:
+
+- When a request matches the client allowlist, all content rewrites are skipped (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
+- The model is overridden to `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
+- Thinking is disabled and `max_tokens` below 256 is raised to 256
+- Empty, tagless, or malformed responses trigger one upstream retry; a verdict with a single explicit `<severity>N</severity>` is normalized to strict format, and unrepairable responses pass through unchanged
+
+Add more client fingerprints with `modelProxy.clientAccel.clients` (any `userAgentContains` and all `headerPresent`); `replaceDefaults: true` disables built-in fingerprints.
+
+## Usage and logs
+
+- Usage is stored in `~/.config/utility/token_usage.sqlite`, recording model, route reason, input/output tokens, tool name, output preview, and errors
+- Proxy logs: `~/.cache/utility/token_proxy-token-proxy-local.log`; service logs: `~/.cache/utility/server-token-proxy-local.log`
+- `GET /usage/summary?days=7` and `GET /usage/tools?days=7` provide read-only stats
+
+## Known limitations
+
+- Claude Code filters `/v1/models` discovery results by `claude` / `anthropic` prefixes, so third-party models may not appear in the `/model` picker; switch by typing `/model <name>` directly
+- Inline cost estimation was removed; `/usage` reports tokens and requests only
+- Changing `modelProxy.*` requires restarting the model proxy from the menu bar
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Menu shows Disabled | Ensure `modelProxy.enabled: true` and `providers` is not empty |
+| Client gets `ECONNREFUSED` | Confirm the proxy is running and the client base URL uses the right port (`runtime/proxy.json`) |
+| Startup fails due to missing classifier model | Set `modelProxy.classifierModel` and save |
+| Classifier requests are blocked | Use a `classifierModel` that reliably follows structured verdict output |
+| No annotation at the end of a reply | `/raw`, classifier requests, tool-call turns, and single JSON object replies do not get one |
