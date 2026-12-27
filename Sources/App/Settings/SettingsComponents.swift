@@ -581,36 +581,41 @@ struct SettingsMapEditor: View {
                     .foregroundStyle(.tertiary)
             }
             ForEach(map.keys.sorted(), id: \.self) { key in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Text(key)
-                            .font(.system(.body, design: .monospaced))
-                        Spacer()
-                        Button(role: .destructive) {
-                            map.removeValue(forKey: key)
-                        } label: {
-                            Image(systemName: "minus.circle")
+                if multiline {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text(key)
+                                .font(.system(.body, design: .monospaced))
+                            Spacer()
+                            removeButton(for: key)
                         }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
-                        .help(L10n.Settings.remove)
-                        .accessibilityLabel(L10n.Settings.remove)
-                    }
-                    if multiline {
                         SettingsTextEditorBox(
                             text: valueBinding(for: key), minHeight: 70, maxHeight: 140,
                         )
-                    } else {
+                    }
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.secondary.opacity(0.06))
+                    )
+                } else {
+                    HStack(spacing: 10) {
+                        Text(key)
+                            .font(.system(.body, design: .monospaced))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(width: 160, alignment: .leading)
                         TextField("", text: valueBinding(for: key))
                             .textFieldStyle(.roundedBorder)
                             .labelsHidden()
+                        removeButton(for: key)
                     }
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.secondary.opacity(0.06))
+                    )
                 }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.secondary.opacity(0.06))
-                )
             }
             HStack(spacing: 8) {
                 TextField("", text: $newKey, prompt: Text(L10n.Settings.key))
@@ -629,6 +634,18 @@ struct SettingsMapEditor: View {
             }
         }
         .settingsRow()
+    }
+
+    private func removeButton(for key: String) -> some View {
+        Button(role: .destructive) {
+            map.removeValue(forKey: key)
+        } label: {
+            Image(systemName: "minus.circle")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help(L10n.Settings.remove)
+        .accessibilityLabel(L10n.Settings.remove)
     }
 
     private func valueBinding(for key: String) -> Binding<String> {

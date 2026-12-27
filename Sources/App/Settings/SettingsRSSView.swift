@@ -5,11 +5,6 @@ struct RSSSettingsView: View {
 
     var body: some View {
         Form {
-            Section(L10n.Settings.groupRssFeeds) {
-                SettingsHint(L10n.Settings.hintRssFeeds)
-                FeedsEditor(feeds: $model.config.rss.feeds)
-            }
-
             Section(L10n.Settings.groupRssDaily) {
                 SettingsHint(L10n.Settings.hintRssDaily)
                 SettingsToggle(
@@ -140,6 +135,11 @@ struct RSSSettingsView: View {
                         Text(L10n.Settings.optionInvalid(value: current)).tag(current)
                     }
                 }
+            }
+
+            Section(L10n.Settings.groupRssFeeds) {
+                SettingsHint(L10n.Settings.hintRssFeeds)
+                FeedsEditor(feeds: $model.config.rss.feeds)
             }
         }
         .formStyle(.grouped)
