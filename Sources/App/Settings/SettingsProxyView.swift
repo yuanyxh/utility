@@ -55,6 +55,18 @@ struct ProxySettingsView: View {
                 ProvidersEditor(providers: model.proxyBinding(\.providers))
             }
 
+            Section(L10n.Settings.groupProxyPricing) {
+                SettingsHint(L10n.Settings.hintProxyPricing)
+                SettingsTextField(
+                    title: L10n.Settings.fieldProxyCurrencySymbol,
+                    text: model.proxyBinding(\.pricing.currencySymbol),
+                    help: L10n.Settings.helpProxyCurrencySymbol,
+                )
+                ModelPricingRulesEditor(
+                    rules: model.proxyBinding(\.pricing.models),
+                )
+            }
+
             Section(L10n.Settings.groupProxyOutputFilter) {
                 SettingsHint(L10n.Settings.hintOutputFilter)
                 SettingsToggle(
@@ -215,6 +227,60 @@ private struct ProviderCard: View {
                 title: L10n.Settings.fieldProviderAliases,
                 map: $provider.aliases,
                 help: L10n.Settings.helpProviderAliases,
+            )
+        }
+    }
+}
+
+private struct ModelPricingRulesEditor: View {
+    @Binding var rules: [ModelPriceRule]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+            if rules.isEmpty {
+                Text(L10n.Settings.emptyEntries)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            ForEach(rules.indices, id: \.self) { index in
+                ModelPricingRuleCard(
+                    index: index,
+                    rule: $rules[index],
+                    onDelete: { rules.remove(at: index) },
+                )
+            }
+            Button {
+                rules.append(ModelPriceRule())
+            } label: {
+                Label(L10n.Settings.addItem, systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct ModelPricingRuleCard: View {
+    let index: Int
+    @Binding var rule: ModelPriceRule
+    let onDelete: () -> Void
+
+    private var title: String {
+        let name = rule.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "\(L10n.Settings.fieldProxyPriceModel) \(index + 1)" : name
+    }
+
+    var body: some View {
+        SettingsCard(title: title, onDelete: onDelete) {
+            SettingsTextField(
+                title: L10n.Settings.fieldProxyPriceModel,
+                text: $rule.model,
+                prompt: L10n.Settings.placeholderModelId,
+                help: L10n.Settings.helpProxyPriceModel,
+            )
+            SettingsTextArea(
+                title: L10n.Settings.fieldProxyPriceFormula,
+                text: $rule.formula,
+                help: L10n.Settings.helpProxyPriceFormula,
             )
         }
     }

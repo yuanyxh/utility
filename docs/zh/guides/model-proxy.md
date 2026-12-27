@@ -74,7 +74,7 @@ curl 'http://127.0.0.1:8613/usage/summary?days=7'
 | 规则注入 | 备注目录 `MCP/System_Prompts.md` | 文件存在即生效 | 把规则文本注入每一条真实用户消息 |
 | 重复工具结果去重 | `modelProxy.toolOutputDedup` | 开启 | 同一会话中内容逐字节相同的工具结果，第二份起替换为短提示，保留第一份 |
 | Shell 输出瘦身 | `modelProxy.outputFilter.enabled` | 开启 | 仅对 shell 类工具（`input` 含字符串 `command`）生效：超长输出保留头尾并插入截断标记，JSON 无损压缩；`maxBytes`、`bypassTools`、`shellTools`、`rules` 可细调 |
-| 响应注记 | `modelProxy.responseAnnotationEnabled` | 开启 | 在最终文本回复末尾追加一行改写摘要与模型名，例如 `your-model \| 上下文 120K \| 已执行: shell 过滤 / 短提示`；无改写时显示「无改写」 |
+| 响应注记 | `modelProxy.responseAnnotationEnabled` | 开启 | 在最终文本回复末尾追加一行改写摘要与模型名，例如 `your-model \| 上下文 120K \| 已执行: shell 过滤 / 短提示`；无改写时显示「无改写」；配置模型计价后在首段模型名后追加当天费用，例如 `deepseek-flash - 已使用 33.51¥`，详见[模型计费](model-pricing.md) |
 | 上下文提示 | `modelProxy.contextWarnTokens` | 关闭 | 注记行同时显示从上游 usage 读取的上下文 token 数，超过该值时追加「建议新开会话」 |
 
 内容改写的约束：
@@ -111,11 +111,12 @@ modelProxy:
 - 用量记录在 `~/.config/utility/token_usage.sqlite`，按请求记录模型、路由原因、输入/输出 token、工具名、输出预览与错误
 - 代理日志位于 `~/.cache/utility/token_proxy-token-proxy-local.log`，服务日志位于 `~/.cache/utility/server-token-proxy-local.log`
 - `GET /usage/summary?days=7` 与 `GET /usage/tools?days=7` 提供只读统计
+- MCP 工具 `usage_cost` 按天或回溯区间返回各上游模型的用量与计算费用（默认今天与系统当前时区，`days` 从截止日期往前回溯，`0` 为当天），配置方法见[模型计费](model-pricing.md)
 
 ## 已知限制
 
 - Claude Code 会对 `/v1/models` 的发现结果按 `claude` / `anthropic` 前缀过滤，第三方模型可能不在 `/model` 选择器中列出；切换第三方模型时直接输入 `/model <模型名>`
-- 行内费用估算已移除；`/usage` 只统计 token 与请求
+- 费用只按用户配置的模型计价公式计算；未配置公式的模型不显示费用，按天费用与公式见[模型计费](model-pricing.md)
 - 修改 `modelProxy.*` 后需要从菜单栏重启模型代理
 
 ## 排查

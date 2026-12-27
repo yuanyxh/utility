@@ -381,6 +381,24 @@ final class SettingsModel: ObservableObject {
             nonNegative(L10n.Settings.fieldProxyRestartDelay, proxy.restartDelayMs)
             nonNegative(L10n.Settings.fieldProxyContextWarnTokens, proxy.contextWarnTokens)
             nonNegative(L10n.Settings.fieldOutputFilterMaxBytes, proxy.outputFilter.maxBytes)
+            if proxy.pricing.currencySymbol.unicodeScalars.count != 1 {
+                errors.append(L10n.Settings.errorCurrencySymbol)
+            }
+            var pricedModels = Set<String>()
+            for (index, rule) in proxy.pricing.models.enumerated() {
+                let item = { (field: String) in
+                    L10n.Settings.errorItemField(field: field, index: index + 1)
+                }
+                let modelField = item(L10n.Settings.fieldProxyPriceModel)
+                required(modelField, rule.model)
+                let modelName = Self.trimmed(rule.model)
+                if !modelName.isEmpty, !pricedModels.insert(modelName).inserted {
+                    errors.append(
+                        L10n.Settings.errorDuplicate(
+                            field: L10n.Settings.fieldProxyPriceModel, value: modelName))
+                }
+                required(item(L10n.Settings.fieldProxyPriceFormula), rule.formula)
+            }
             for (index, rule) in proxy.outputFilter.rules.enumerated() {
                 let item = { (field: String) in
                     L10n.Settings.errorItemField(field: field, index: index + 1)
@@ -478,6 +496,13 @@ final class SettingsModel: ObservableObject {
                 text.summaryPrefixes.removeAll(where: Self.isBlank)
                 text.injectedTags.removeAll(where: Self.isBlank)
                 proxy.clientText = text
+            }
+            proxy.pricing.currencySymbol = Self.trimmed(proxy.pricing.currencySymbol)
+            for index in proxy.pricing.models.indices {
+                proxy.pricing.models[index].model = Self.trimmed(
+                    proxy.pricing.models[index].model)
+                proxy.pricing.models[index].formula = Self.trimmed(
+                    proxy.pricing.models[index].formula)
             }
             config.modelProxy = proxy
         }

@@ -193,6 +193,12 @@ struct SettingsCheckCommand: ParsableCommand {
             gateway["server"]?["proxy"]?["providers"]?.arrayValue?.first?["aliases"]?[
                 "alias"
             ] == .string("m2"),
+            gateway["server"]?["proxy"]?["pricing"]?["currencySymbol"]
+                == .string(expected.currencySymbol),
+            gateway["server"]?["proxy"]?["pricing"]?["models"]?.arrayValue?.first?["model"]
+                == .string(expected.priceModel),
+            gateway["server"]?["proxy"]?["pricing"]?["models"]?.arrayValue?.first?["formula"]
+                == .string(expected.priceFormula),
             gateway["memory"]?["neuron"]?["maxDepth"] == .int(4)
         else {
             throw ValidationError("mutated values missing in \(GatewayConfigWriter.fileName)")
@@ -222,6 +228,9 @@ enum SettingsCheckSample {
         var neuronDepth = 4
         var providerName = "p1"
         var classifierModel = "classifier-model"
+        var currencySymbol = "$"
+        var priceModel = "priced-model"
+        var priceFormula = "input_tokens * 2 / 1000000"
         var qualityThreshold = 70
     }
 
@@ -337,6 +346,11 @@ enum SettingsCheckSample {
         provider.models = ["m1", "m2", ""]
         provider.aliases = ["alias": "m2"]
         model.proxyBinding(\.providers).wrappedValue = [provider]
+        model.proxyBinding(\.pricing.currencySymbol).wrappedValue = expected.currencySymbol
+        var priceRule = ModelPriceRule()
+        priceRule.model = expected.priceModel
+        priceRule.formula = expected.priceFormula
+        model.proxyBinding(\.pricing.models).wrappedValue = [priceRule]
         model.proxyClientAccelBinding(\.enabled).wrappedValue = false
         var client = ClientMatcherConfig()
         client.name = "test-client"
@@ -426,6 +440,9 @@ enum SettingsCheckSample {
             config.modelProxy?.providers.first?.name == expected.providerName,
             config.modelProxy?.providers.first?.models == ["m1", "m2"],
             config.modelProxy?.providers.first?.aliases == ["alias": "m2"],
+            config.modelProxy?.pricing.currencySymbol == expected.currencySymbol,
+            config.modelProxy?.pricing.models.first?.model == expected.priceModel,
+            config.modelProxy?.pricing.models.first?.formula == expected.priceFormula,
             config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],
             config.modelProxy?.clientText?.injectedTags == ["<tag>"],
             config.rss.daily.quality.threshold == expected.qualityThreshold,

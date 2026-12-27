@@ -159,6 +159,60 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(SettingsModel(config: config).validate(), [])
     }
 
+    func testModelPricingDecodeValidateAndWrite() throws {
+        let yaml = """
+            modelProxy:
+              pricing:
+                currencySymbol: "$"
+                models:
+                  - model: upstream-a
+                    formula: input_tokens * 1 / 1000
+            """
+        let config = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        XCTAssertEqual(config.modelProxy?.pricing.currencySymbol, "$")
+        XCTAssertEqual(config.modelProxy?.pricing.models.first?.model, "upstream-a")
+        XCTAssertEqual(
+            config.modelProxy?.pricing.models.first?.formula, "input_tokens * 1 / 1000")
+        XCTAssertEqual(SettingsModel(config: config).validate(), [])
+
+        var badSymbol = config
+        badSymbol.modelProxy?.pricing.currencySymbol = "US$"
+        XCTAssertTrue(
+            SettingsModel(config: badSymbol).validate().contains(
+                L10n.Settings.errorCurrencySymbol))
+
+        var duplicate = config
+        duplicate.modelProxy?.pricing.models.append(ModelPriceRule())
+        duplicate.modelProxy?.pricing.models[1].model = "upstream-a"
+        duplicate.modelProxy?.pricing.models[1].formula = "output_tokens"
+        let duplicateErrors = SettingsModel(config: duplicate).validate()
+        XCTAssertTrue(
+            duplicateErrors.contains(
+                L10n.Settings.errorDuplicate(
+                    field: L10n.Settings.fieldProxyPriceModel, value: "upstream-a")))
+
+        var missingFormula = config
+        missingFormula.modelProxy?.pricing.models = [ModelPriceRule()]
+        missingFormula.modelProxy?.pricing.models[0].model = "m"
+        XCTAssertTrue(
+            SettingsModel(config: missingFormula).validate().contains(
+                L10n.Settings.errorEmpty(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldProxyPriceFormula, index: 1))))
+
+        var cleaned = config
+        cleaned.modelProxy?.pricing.currencySymbol = " $ "
+        cleaned.modelProxy?.pricing.models[0].model = " upstream-a "
+        cleaned.modelProxy?.pricing.models[0].formula = " input_tokens "
+        SettingsModel.clean(&cleaned)
+        XCTAssertEqual(cleaned.modelProxy?.pricing.currencySymbol, "$")
+        XCTAssertEqual(cleaned.modelProxy?.pricing.models[0].model, "upstream-a")
+        XCTAssertEqual(cleaned.modelProxy?.pricing.models[0].formula, "input_tokens")
+
+        let payload = GatewayConfigWriter.serverPayload(config)
+        XCTAssertEqual(payload["proxy"]?["pricing"]?["currencySymbol"], .string("$"))
+    }
+
     func testProxyClassifierConfigGuardRejectsEnabledEmptyModel() {
         var proxy = ModelProxyConfig()
         XCTAssertNil(TokenProxyManager.classifierConfigError(proxy))

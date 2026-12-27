@@ -118,6 +118,7 @@ enum GatewayConfigWriter {
                 "contextWarnTokens": .int(proxy.contextWarnTokens),
                 "classifierModel": .string(proxy.classifierModel),
                 "outputFilter": encoded(proxy.outputFilter, fallback: .object([:])),
+                "pricing": encoded(proxy.pricing, fallback: .object([:])),
             ])
         )
         server["proxy"] = strippingLegacyProxyURL(proxyPayload)

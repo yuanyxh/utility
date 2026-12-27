@@ -421,6 +421,8 @@ public struct ModelProxyConfig: Codable {
     var classifierModel: String = ""
     /// Shell tool output slimming: trim head/tail of overly long output + lossless JSON minify (on by default)
     var outputFilter: OutputFilterConfig = OutputFilterConfig()
+    /// Per-model cost calculation rules used by daily usage reporting and the response note
+    var pricing: ModelPricingConfig = ModelPricingConfig()
 
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -435,6 +437,7 @@ public struct ModelProxyConfig: Codable {
         contextWarnTokens = decodeOr(c, .contextWarnTokens, 0)
         classifierModel = decodeOr(c, .classifierModel, "")
         outputFilter = decodeOr(c, .outputFilter, OutputFilterConfig())
+        pricing = decodeOr(c, .pricing, ModelPricingConfig())
         clientAccel = try? c.decodeIfPresent(ClientAccelConfig.self, forKey: .clientAccel)
         clientText = try? c.decodeIfPresent(ClientTextConfig.self, forKey: .clientText)
     }
@@ -515,6 +518,44 @@ public struct ClientTextConfig: Codable {
 
     enum CodingKeys: String, CodingKey {
         case replaceDefaults, continuationPrefixes, summaryPrefixes, injectedTags
+    }
+}
+
+/// Cost calculation settings (`modelProxy.pricing`).
+///
+/// Each rule targets the actual upstream model (after alias resolution) and holds a
+/// whitelisted expression evaluated per recorded request.
+public struct ModelPricingConfig: Codable {
+    /// Currency symbol shown next to computed costs; must be exactly one character
+    var currencySymbol: String = "¥"
+    var models: [ModelPriceRule] = []
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        currencySymbol = decodeOr(c, .currencySymbol, "¥")
+        models = decodeOr(c, .models, [ModelPriceRule]())
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case currencySymbol, models
+    }
+}
+
+/// One per-model pricing formula (`modelProxy.pricing.models[]`).
+public struct ModelPriceRule: Codable {
+    var model: String = ""
+    var formula: String = ""
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        model = decodeOr(c, .model, "")
+        formula = decodeOr(c, .formula, "")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case model, formula
     }
 }
 

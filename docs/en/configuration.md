@@ -92,6 +92,8 @@ ai:
 | `modelProxy.outputFilter.bypassTools` | `[]` | Tool names excluded from output trimming |
 | `modelProxy.outputFilter.shellTools` | `[]` | Additional shell-like tool names |
 | `modelProxy.outputFilter.rules` | `[]` | Per-command trimming rules |
+| `modelProxy.pricing.currencySymbol` | `¥` | Currency symbol shown with costs; must be one character |
+| `modelProxy.pricing.models` | `[]` | Pricing formulas per actual upstream model with `model` and `formula` fields; see [Model pricing](guides/model-pricing.md) |
 
 Each entry in `modelProxy.providers` has these fields:
 

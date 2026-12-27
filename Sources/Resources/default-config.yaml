@@ -106,6 +106,16 @@ modelProxy:
   #     aliases:
   #       example/your-model: your-model
 
+  # Cost calculation rules per actual upstream model (after alias resolution).
+  # currencySymbol must be exactly one character; costs are rounded to two decimals.
+  # Formula variables: input_tokens, output_tokens, cache_read_tokens, cache_write_tokens.
+  # Example:
+  #   - model: your-model
+  #     formula: (input_tokens * 0.30 + output_tokens * 1.20) / 1000000
+  pricing:
+    currencySymbol: '¥'
+    models: []
+
   # Client allowlist: which clients get the thinking-disabled speedup for classifier
   # (safety classification) requests. Client identity is not a protocol fact, so it is not
   # hardcoded — other agent clients just append in the same shape.

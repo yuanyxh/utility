@@ -74,7 +74,7 @@ All capabilities are toggleable in Settings → Model Proxy:
 | Rule injection | Notes file `MCP/System_Prompts.md` | Active when the file exists | Injects the rule text into every real user message |
 | Duplicate tool output dedup | `modelProxy.toolOutputDedup` | On | Byte-identical tool results in a session are replaced from the second copy onward with a short notice; the first is kept |
 | Shell output slimming | `modelProxy.outputFilter.enabled` | On | Applies only to shell-like tools (`input` has a string `command`): trims long output head/tail with a marker and losslessly compresses JSON; tune with `maxBytes`, `bypassTools`, `shellTools`, `rules` |
-| Response annotation | `modelProxy.responseAnnotationEnabled` | On | Appends one line with rewrite summary and model name to final text replies, e.g. `your-model \| context 120K \| applied: shell filter / short notice`; shows "no rewrites" when nothing changed |
+| Response annotation | `modelProxy.responseAnnotationEnabled` | On | Appends one line with rewrite summary and model name to final text replies, e.g. `your-model \| context 120K \| applied: shell filter / short notice`; shows "no rewrites" when nothing changed; appends today's cost after the model name in the first segment when the model has pricing configured, e.g. `deepseek-flash - 33.51¥ used today`; see [Model pricing](model-pricing.md) |
 | Context warning | `modelProxy.contextWarnTokens` | Off | The annotation includes upstream usage context tokens; past this value it appends a suggestion to start a new session |
 
 Rewrite constraints:
@@ -111,11 +111,12 @@ Add more client fingerprints with `modelProxy.clientAccel.clients` (any `userAge
 - Usage is stored in `~/.config/utility/token_usage.sqlite`, recording model, route reason, input/output tokens, tool name, output preview, and errors
 - Proxy logs: `~/.cache/utility/token_proxy-token-proxy-local.log`; service logs: `~/.cache/utility/server-token-proxy-local.log`
 - `GET /usage/summary?days=7` and `GET /usage/tools?days=7` provide read-only stats
+- The `usage_cost` MCP tool returns daily or lookback-range usage and computed cost per upstream model (defaults to today and the current system timezone; `days` counts back from the end date, `0` = that day); see [Model pricing](model-pricing.md) for configuration
 
 ## Known limitations
 
 - Claude Code filters `/v1/models` discovery results by `claude` / `anthropic` prefixes, so third-party models may not appear in the `/model` picker; switch by typing `/model <name>` directly
-- Inline cost estimation was removed; `/usage` reports tokens and requests only
+- Cost is computed only from user-configured per-model pricing formulas; models without a formula show no cost, and daily cost and formulas are documented in [Model pricing](model-pricing.md)
 - Changing `modelProxy.*` requires restarting the model proxy from the menu bar
 
 ## Troubleshooting

@@ -92,6 +92,8 @@ ai:
 | `modelProxy.outputFilter.bypassTools` | `[]` | 不参与输出裁剪的工具名 |
 | `modelProxy.outputFilter.shellTools` | `[]` | 额外声明的 shell 类工具名 |
 | `modelProxy.outputFilter.rules` | `[]` | 按命令定制的裁剪规则 |
+| `modelProxy.pricing.currencySymbol` | `¥` | 费用显示的币种符号，必须为单个字符 |
+| `modelProxy.pricing.models` | `[]` | 按上游真实模型配置的计费公式列表，字段为 `model` 与 `formula`；详见[模型计费](guides/model-pricing.md) |
 
 `modelProxy.providers` 是上游提供方列表，每项字段：
 

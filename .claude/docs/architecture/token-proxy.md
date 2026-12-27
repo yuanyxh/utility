@@ -22,7 +22,10 @@
 - `cache_write_tokens` 恒为 0——deepseek/mimo 等 provider 的 usage 响应不含非零 `cache_creation_input_tokens`，resolver 路径已正确配置，属上游不返回（非解析缺陷）
 - TokenProxyManager.swift：业务编排——State 语义/EventBus 广播/端口 env 注入（providers 配置由 `GatewayConfigWriter` 写入 YAML）；进程生命周期（lifecycleQueue + terminationHandler + health check）委托 `PythonDaemon`
 - `response_valid`：只有 `error` stop_reason 是无效，`max_tokens`/`end_turn`/`stop_sequence` 正常
-- 费用估算已移除（不准确），`estimated_cost_usd` 字段已从写入侧、API 与表结构整体移除
+- **费用计价（`services/usage/pricing.py` / `services/usage/cost.py`）**：用户配置 `server.proxy.pricing`（`currencySymbol` 单字符 + 每上游真实模型 `formula`），表达式经 Python AST 白名单求值（仅四类 token 变量、固定函数与条件表达式），全程 `Decimal`，最终按 `ROUND_HALF_UP` 保留两位小数；未配置/公式错误/负结果标记未计价，绝不按 0 元。旧硬编码 `estimated_cost_usd` 已移除，新费用不落库、按配置实时计算
+- **上游真实模型（计费键）**：`proxy_state._ProxyState.upstream_model` 保存别名解析与分类器覆盖后实际发给上游的 `request_body["model"]`，`api_usage.upstream_model` 落库（旧库迁移回填：`route_detail` 的 `upstream=` 优先，否则 `model`）；计价、按天聚合与响应注记均按它分组，`requested_model` 仅记录客户端请求名，不参与计价。别名命中不同上游时按上游模型区分
+- **按天聚合与 MCP `usage_cost`**：`services/usage/cost.py` 以 IANA 时区（默认系统当前时区，按 `/etc/localtime`/`/etc/timezone` 解析，失败回退本地固定偏移）把本地日界转 UTC 区间查询 `api_usage`，复用请求作用域过滤（local 不筛，JWT 按可读 scope），按 `upstream_model` 汇总四项 token、逐行求公式后求和再两位小数；缺库/空记录返回空结构；响应注记使用短 TTL 缓存并在 `record_usage` 后失效。MCP 工具 `usage_cost`（`services/edge/routes.py` 本地工具）参数 `date`（默认所选时区今天）、`timezone`（默认系统时区）、`days`（非负整数，默认 `0` 仅截止日期当天，`N` 回溯到截止日期前 N 天，含首尾）
+- **响应注记费用段**：`proxy_response_note.build_note` 在首段模型名后直接追加当天费用（`proxy.note.cost`：中文 `{model} - 已使用 {cost}{symbol}`，英文 `{model} - {cost}{symbol} used today`，不再在行尾重复模型），后续仍接上下文与改写摘要段；模型取上游真实模型，费用取系统本地时区当天**已落库**用量（当前进行中的流尚未写入，不计入）；无规则/无用量时省略。`is_note_line` 同时识别首段带费用的新格式与行尾费用段的旧格式，确保模型复述的注记也能剥离；结构化 JSON、工具轮、`/raw`、分类器继续跳过
 - `session_id`/`project_path` 采集已废弃（Claude Code 请求 metadata 无此字段，全为空），`/usage/by_project` 端点与 Swift `ProjectCost` 已删除
 - 用户设置 `ANTHROPIC_BASE_URL=http://localhost:8613/open/v1` 使请求经代理转发
 - **分层记录模式**：`request_level` 字段区分 `core`（end_turn，最终回复）和 `process`（tool_use，工具调用）

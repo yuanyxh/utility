@@ -3,7 +3,7 @@ import Foundation
 
 public enum GatewayToolCatalog {
     public static let contractVersion = 1
-    public static let toolCount = 24
+    public static let toolCount = 25
     public static let configurableTools: [String] = [
         "catch_up",
         "project_impact",
