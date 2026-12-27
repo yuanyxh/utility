@@ -225,3 +225,12 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 事实：`authenticate_request_with_context` 只在 config.mode == "jwt" 时检查 Bearer；local 模式直接 Principal.local。
 决策：local 模式下任何非空 Authorization 一律 401 `unexpected_authorization`，并计入本租户 auth denied 指标；命名租户 local 模式启动即拒绝。
 适用范围：edge/token-proxy/worker 共用认证入口。
+
+
+## 2026-12-28 内部 AI 改为模型名 + 本地代理严格路由
+
+**决策**：`ai` 只保留 `ai.model`/`ai.llmTimeout`，gateway `llm` 只保留 `llm.model`/`llm.timeout`；Python 内部 LLM 与 Swift 翻译统一 POST 本地 `http://127.0.0.1:<MODEL_PROXY_PORT>/raw/v1/chat/completions`，携带 `X-Gateway-Internal-Route: strict` 与运行时 `GATEWAY_INTERNAL_TOKEN`，提供方 URL/API key 只存在于 `modelProxy.providers`。严格路由未命中返回 400 `model_not_routed` 且不回退 `providers[0]`；内部令牌仅在回环来源匹配时绕过命名租户 JWT 并绑定 `x-tenant-id`，内部头不向上游转发。宿主 `minod`/`TokenProxyManager` 跨进程共享随机 token 与端口，启动/重载先代理后 MCP。协议转换的用量记账保留上游原始 usage（含 Anthropic cache 字段），客户端响应 usage 按目标协议语义转换；流式 Anthropic SSE 合并 `message_start`/`message_delta` usage。
+
+**理由**：用户要求 AI 模型接口只填模型名、走代理路由匹配；避免上游地址/密钥散落宿主与网关配置，并保证转换后的成本核算与缓存字段保真。
+
+**影响与回退**：移除 `ai.baseURL`/`ai.apiKey`、gateway `llm.baseURL`/`llm.apiKey`、`AI_API_KEY`、`SUMMARY_API_URL`，保存配置时清理旧键；契约/文档/i18n/默认模板同步。回退依据为两仓本轮 diff（恢复旧配置键、直连 LLM 客户端、代理协议转换与宿主注入逻辑）。

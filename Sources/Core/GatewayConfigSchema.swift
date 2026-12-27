@@ -9,8 +9,6 @@ public enum GatewayConfigSchema {
         "graph.languages",
         "graph.stateDir",
         "language",
-        "llm.apiKey",
-        "llm.baseURL",
         "llm.model",
         "llm.timeout",
         "logging.backupCount",

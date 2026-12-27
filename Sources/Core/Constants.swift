@@ -102,8 +102,8 @@ enum GatewayEntry {
 /// The same name has **two injection points**: `PythonScriptRunner.baseEnvironment()` (the common layer for all scripts)
 /// and the inline cmd of `AppDelegate`'s internal tasks (`TaskExecConfig.toProcess()` inherits the App
 /// environment with `GATEWAY_TENANTS` stripped, and tasks inline the remaining overrides themselves). When literals are scattered, a rename is bound to miss one place,
-/// and the symptom of a miss is the Python side reading an empty value and the feature silently degrading (e.g. `config.ai_api_key()` returns "",
-/// and summary and embedding grind to a silent halt). Hence all cross-language env vars are registered here; env vars used only inside a single script are not included.
+/// and the symptom of a miss is the Python side reading an empty value and the feature silently degrading (e.g. the internal proxy token is missing and every LLM request fails authorization).
+/// Hence all cross-language env vars are registered here; env vars used only inside a single script are not included.
 enum EnvKeys {
     /// UI/prompt language (`zh-Hans` / `en`), from `general.language` (empty = system preference).
     static let gatewayLang = "GATEWAY_LANG"
@@ -114,4 +114,14 @@ enum EnvKeys {
 
     /// Offscreen renderer command for the gateway `read_url` render tier (JSON).
     static let gatewayRenderProvider = "GATEWAY_RENDER_PROVIDER"
+
+    /// Runtime secret shared by host-spawned Python processes for internal proxy auth.
+    static let gatewayInternalToken = "GATEWAY_INTERNAL_TOKEN"
+}
+
+/// Headers used on internal LLM requests routed through the local model proxy.
+enum GatewayInternalProxy {
+    static let tokenHeader = GatewayPromptContract.llmInternalTokenHeader
+    static let routeHeader = GatewayPromptContract.llmInternalRouteHeader
+    static let routeStrict = GatewayPromptContract.llmInternalRouteStrict
 }

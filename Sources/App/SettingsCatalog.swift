@@ -10,8 +10,6 @@ enum SettingsCatalog {
         "general.proxyEnabled",
         "general.logMaxSize",
         "general.logBackupCount",
-        "ai.baseURL",
-        "ai.apiKey",
         "ai.model",
         "ai.llmTimeout",
         "clipboard.maxDays",

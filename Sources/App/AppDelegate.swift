@@ -77,8 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         GatewayInstaller.ensureInstalled { [weak self] in
             guard let self, !self.isTerminating else { return }
             let finish = {
-                self.startMCPService()
                 self.startTokenProxy()
+                self.startMCPService()
                 InternalTasks.syncRSSDaily()
             }
             if MemorySnapshotService.hasPending(configDir: AppPaths.configDir) {
@@ -210,26 +210,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         guard !isTerminating else { return }
         let mcpConfig = ConfigManager.shared.config.mcp
 
-        if mcpConfig?.enabled == false {
-            // enabled→disabled: stop the service + clear the summary task
-            debugLog("[MCP] Disabled by config reload, stopping...")
-            MCPProcessManager.shared.stop()
-            TaskScheduler.shared.unregisterInternalTask(named: "mcp-summary")
-        } else {
-            // enabled and the config may have changed: force restart; all new config (port/qdrantPath/apiKey, etc.)
-            // is read in real time in PythonScriptRunner.baseEnvironment() + serverEnvironment
-            debugLog("[MCP] Restarting with new config...")
-            MCPProcessManager.shared.forceRestart()
-            InternalTasks.syncSummary()
-        }
-
-        // Token proxy: restart or stop depending on config
+        // Token proxy first: internal LLM calls from gateway workers route through it.
         let proxyEnabled = ConfigManager.shared.config.modelProxy?.enabled ?? false
         if proxyEnabled {
             debugLog("[TokenProxy] Restarting with new config...")
             TokenProxyManager.shared.forceRestart()
         } else {
             TokenProxyManager.shared.stop()
+        }
+
+        if mcpConfig?.enabled == false {
+            // enabled→disabled: stop the service + clear the summary task
+            debugLog("[MCP] Disabled by config reload, stopping...")
+            MCPProcessManager.shared.stop()
+            TaskScheduler.shared.unregisterInternalTask(named: "mcp-summary")
+        } else {
+            // enabled and the config may have changed: force restart; all new config (port/qdrantPath, etc.)
+            // is read in real time in PythonScriptRunner.baseEnvironment() + serverEnvironment
+            debugLog("[MCP] Restarting with new config...")
+            MCPProcessManager.shared.forceRestart()
+            InternalTasks.syncSummary()
         }
 
         // RSS daily: re-evaluate the built-in task against the new config

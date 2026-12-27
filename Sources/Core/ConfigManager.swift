@@ -84,10 +84,35 @@ public final class ConfigManager {
         "mcp.synonyms", "mcp.toolDefaults",
     ]
 
+    /// Legacy keys no longer modeled by Swift; dropped on save instead of kept as unknown.
+    private static let removedLegacyPaths: Set<String> = [
+        "ai.baseURL", "ai.apiKey",
+    ]
+
     static func mergeUnknownKeys(
         _ updated: ConfigValue, original: ConfigValue, path: String,
     ) -> ConfigValue {
-        original.merging(updated, dynamicMapPaths: dynamicMapPaths, path: path)
+        let merged = original.merging(updated, dynamicMapPaths: dynamicMapPaths, path: path)
+        return strippedRemovedKeys(merged, path: path) ?? .object([:])
+    }
+
+    private static func strippedRemovedKeys(_ value: ConfigValue, path: String) -> ConfigValue? {
+        guard case .object(var map) = value else { return value }
+        var removed = false
+        for (key, child) in Array(map) {
+            let childPath = path.isEmpty ? key : "\(path).\(key)"
+            if removedLegacyPaths.contains(childPath) {
+                map.removeValue(forKey: key)
+                removed = true
+            } else if let stripped = strippedRemovedKeys(child, path: childPath) {
+                map[key] = stripped
+            } else {
+                map.removeValue(forKey: key)
+                removed = true
+            }
+        }
+        if removed, map.isEmpty, !path.isEmpty { return nil }
+        return .object(map)
     }
 
     private func mergedWithUnknownKeys(_ encoded: String) throws -> String {

@@ -452,6 +452,7 @@ final class SettingsModel: ObservableObject {
 
     /// Drops blank rows added by list editors before validating and saving.
     static func clean(_ config: inout AppConfig) {
+        config.ai.model = Self.trimmed(config.ai.model)
         config.clipboard.excludeApps.removeAll(where: Self.isBlank)
         config.graph.languages.removeAll(where: Self.isBlank)
         config.rss.daily.filterTypes.removeAll(where: Self.isBlank)

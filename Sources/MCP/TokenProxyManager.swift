@@ -2,11 +2,26 @@ import AppKit
 import Foundation
 
 /// Manages the lifecycle of the token_proxy.py child process.
-/// Starts after MCP starts, restarts automatically on crash, stops on exit.
+/// Starts before the MCP service, restarts automatically on crash, stops on exit.
 /// Process lifecycle (launch / crash restart / health check / stop) is delegated to PythonDaemon;
 /// this class only handles business decisions: State semantics, event broadcast, config reading, HTTP query API.
 final class TokenProxyManager {
     static let shared = TokenProxyManager()
+
+    /// Runtime-only secret for host-spawned processes (never persisted).
+    static let internalAuthToken = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+
+    /// Transparent OpenAI-compatible base URL used by internal LLM calls.
+    var proxyBaseURL: String {
+        "http://127.0.0.1:\(currentPort)/raw/v1"
+    }
+
+    var internalProxyHeaders: [String: String] {
+        [
+            GatewayInternalProxy.tokenHeader: Self.internalAuthToken,
+            GatewayInternalProxy.routeHeader: GatewayInternalProxy.routeStrict,
+        ]
+    }
 
     enum State: String {
         case stopped, running, crashed

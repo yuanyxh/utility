@@ -23,7 +23,8 @@ tail -n 100 ~/.cache/utility/server-memory-worker-local.log
 | --- | --- | --- |
 | Hotkey does nothing | Missing Accessibility permission, conflict, or unapplied change | Grant Accessibility permission; choose another combination; restart the app after changing hotkeys |
 | OCR selects but returns nothing | Missing Screen Recording permission | System Settings → Privacy & Security → Screen Recording → enable Utility → restart |
-| Translation panel says "No API key" | `ai.apiKey` unset | Fill the AI endpoint in Settings → General and save |
+| Translation panel says "No model configured" | `ai.model` unset | Fill in the model name in Settings → General and save |
+| Translation panel says "Enable the model proxy first" | The model proxy is disabled | Enable the model proxy and configure a provider for the model |
 | `option+space` does not open the terminal | Conflict with input methods or the space key | Change the terminal hotkey in Settings and restart |
 | Hotkey fails to parse after editing | Unsupported key or wrong format | Use `cmd`/`option`/`shift`/`ctrl` plus a letter or common symbol, e.g. `option+t` |
 

@@ -17,6 +17,8 @@ final class GatewayEnvironmentTests: XCTestCase {
             GatewayRuntimeContract.tenantIDEnv,
             GatewayRuntimeContract.tenantRootEnv,
             GatewayRuntimeContract.userIDEnv,
+            GatewayRuntimeContract.proxyPortEnv,
+            EnvKeys.gatewayInternalToken,
         ]
         for key in shared {
             XCTAssertNotNil(base[key], "base missing \(key)")
@@ -34,6 +36,8 @@ final class GatewayEnvironmentTests: XCTestCase {
             GatewayRuntimeContract.tenantIDEnv,
             GatewayRuntimeContract.tenantRootEnv,
             GatewayRuntimeContract.userIDEnv,
+            GatewayRuntimeContract.proxyPortEnv,
+            EnvKeys.gatewayInternalToken,
         ])
         XCTAssertTrue(Set(env.keys).isSubset(of: allowed), "unexpected keys: \(env.keys)")
         XCTAssertNil(env["GATEWAY_TENANTS"])
@@ -71,11 +75,18 @@ final class GatewayEnvironmentTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.trashItem(at: directory, resultingItemURL: nil) }
         let file = GatewayConfigWriter.fileURL(in: directory)
-        try Data(#"{"search":{"runtime":{"legacyExtra":"keep"}}}"#.utf8).write(to: file)
+        try Data(
+            #"{"search":{"runtime":{"legacyExtra":"keep"}},"llm":{"apiKey":"old","baseURL":"http://old","extra":"keep"}}"#
+                .utf8
+        ).write(to: file)
         try GatewayConfigWriter.write(AppConfig(), to: file)
         let object = try ConfigValue.loadJSON(Data(contentsOf: file))
         XCTAssertEqual(object["search"]?["runtime"]?["legacyExtra"], .string("keep"))
-        XCTAssertTrue(GatewayConfigSchema.covers("llm.apiKey"))
+        XCTAssertEqual(object["llm"]?["extra"], .string("keep"))
+        XCTAssertNil(object["llm"]?["apiKey"])
+        XCTAssertNil(object["llm"]?["baseURL"])
+        XCTAssertTrue(GatewayConfigSchema.covers("llm.model"))
+        XCTAssertTrue(GatewayConfigSchema.covers("llm.timeout"))
         XCTAssertTrue(GatewayConfigSchema.covers("search.providers"))
         XCTAssertFalse(GatewayConfigSchema.covers("not.a.real.key"))
         XCTAssertFalse(GatewayConfigSchema.covers("search.typo.deep"))

@@ -170,3 +170,11 @@ Swift `isHealthyBody` 统一强制 `ready == true`，导致 token-proxy 的 `{"s
 事实：契约 JSON 是生成产物，只改 JSON 会在下次导出/生成时丢失；声明配置实际位于项目根，状态文件位于租户状态目录，两者不能混在同一 files 清单。
 决策：涉及路径/字段语义迁移时，必须从 gateway 契约生成源改起，重导 `contracts/`、逐字节同步 utility `Sources/Gateway/`、更新 utility 生成器与断言，再用两仓 grep（排除“旧项目不迁移”历史说明）与生成校验闭环。
 适用范围：两仓契约、路径迁移、文档同步与 Review 验收。
+
+
+## 协议转换记账保留上游原始 usage（2026-12-28）
+
+场景：OpenAI↔Anthropic 转换后把扁平化的客户端 usage 传给用量解析器，导致 cache 字段丢失、解析路径协议不匹配时记成 0。
+事实：转换响应会按目标协议改变字段语义（Anthropic `input_tokens` 不含 cached，OpenAI `prompt_tokens` 含 cached）；Anthropic SSE 的 input/cache 在 `message_start.message.usage`，output 在 `message_delta.usage`。
+决策：成本核算统一记录上游原始响应/流转换器 `record_body()` 的原始 usage；转换响应面向客户端再做语义转换；SSE 合并所有 chunk 的 usage；解析器缓存路径全 0 时按响应标准字段兜底并防 `_ask_model` 重入。
+适用范围：token-proxy 双向协议转换、流式转换与用量/费用统计。

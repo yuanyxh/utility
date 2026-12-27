@@ -129,6 +129,9 @@ enum PythonScriptRunner {
         env.merge(languageEnvironment()) { _, new in new }
         env.merge(gatewayPathEnvironment()) { _, new in new }
         env.merge(tenantEnvironment()) { _, new in new }
+        env[GatewayRuntimeContract.proxyPortEnv] = String(
+            TokenProxyManager.shared.currentPort)
+        env[EnvKeys.gatewayInternalToken] = TokenProxyManager.internalAuthToken
         if let binary = Bundle.main.executableURL?.path, !binary.isEmpty {
             env["GATEWAY_SEARCH_PROVIDERS"] = gatewaySearchProviders(binary: binary)
             env[EnvKeys.gatewayRenderProvider] = gatewayRenderProvider(binary: binary)

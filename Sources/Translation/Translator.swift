@@ -86,6 +86,22 @@ public final class Translator {
         }
     }
 
+    /// Internal translation calls go through the local proxy using the configured model name.
+    private static func proxyTarget() throws -> (OpenAIClient, String) {
+        let config = ConfigManager.shared.config
+        guard
+            !config.ai.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            throw TranslationError.missingModel
+        }
+        guard config.modelProxy?.enabled == true else {
+            throw TranslationError.proxyDisabled
+        }
+        let client = OpenAIClient(
+            headers: TokenProxyManager.shared.internalProxyHeaders)
+        return (client, TokenProxyManager.shared.proxyBaseURL)
+    }
+
     // MARK: - Callback
 
     @discardableResult
@@ -98,12 +114,14 @@ public final class Translator {
             return nil
         }
         let config = ConfigManager.shared.config
-        guard !config.ai.apiKey.isEmpty else {
-            completion(nil, TranslationError.missingAPIKey)
+        let client: OpenAIClient
+        let baseURL: String
+        do {
+            (client, baseURL) = try Self.proxyTarget()
+        } catch {
+            completion(nil, error)
             return nil
         }
-
-        let client = OpenAIClient(apiKey: config.ai.apiKey)
         Self.runWithRetry(
             input: text,
             target: target,
@@ -113,7 +131,7 @@ public final class Translator {
             retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
             chat: { request, done in
                 client.chat(
-                    request: request, baseURL: config.ai.baseURL,
+                    request: request, baseURL: baseURL,
                     label: "translate", completion: done
                 )
             },
@@ -131,11 +149,7 @@ public final class Translator {
             return ""
         }
         let config = ConfigManager.shared.config
-        guard !config.ai.apiKey.isEmpty else {
-            throw TranslationError.missingAPIKey
-        }
-
-        let client = OpenAIClient(apiKey: config.ai.apiKey)
+        let (client, baseURL) = try Self.proxyTarget()
         return try await withCheckedThrowingContinuation { continuation in
             Self.runWithRetry(
                 input: text,
@@ -146,7 +160,7 @@ public final class Translator {
                 retryRequest: { self.makeRequest(text: text, source: "auto", target: $0) },
                 chat: { request, done in
                     client.chat(
-                        request: request, baseURL: config.ai.baseURL,
+                        request: request, baseURL: baseURL,
                         label: "translate", completion: done
                     )
                 },
@@ -165,12 +179,14 @@ public final class Translator {
 // MARK: - Errors
 
 public enum TranslationError: Error, LocalizedError {
-    case missingAPIKey
+    case missingModel
+    case proxyDisabled
     case apiError
 
     public var errorDescription: String? {
         switch self {
-        case .missingAPIKey: L10n.Error.missingApiKey
+        case .missingModel: L10n.Error.missingModel
+        case .proxyDisabled: L10n.Error.proxyDisabled
         case .apiError: L10n.Error.apiFailed
         }
     }

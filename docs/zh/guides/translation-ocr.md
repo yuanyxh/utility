@@ -1,15 +1,13 @@
 # 翻译与 OCR
 
-Utility 提供两种翻译入口：翻译选中文本，以及框选屏幕区域后识别文字再翻译。两者都使用 `ai` 中配置的 OpenAI 兼容接口。
+Utility 提供两种翻译入口：翻译选中文本，以及框选屏幕区域后识别文字再翻译。两者都使用 `ai.model` 中配置的模型名称，请求经本地模型代理路由。
 
 ## 前置条件
 
-1. 在设置 → 通用 → AI 模型接口中填写 `ai.baseURL`、`ai.apiKey`、`ai.model`，或直接在 `config.yaml` 中配置：
+1. 启用模型代理，并在 `modelProxy.providers` 的 `models` 或 `aliases` 中配置模型；然后在设置 → 通用 → AI 模型接口中填写模型名称，或直接在 `config.yaml` 中配置：
 
 ```yaml
 ai:
-  baseURL: 'https://api.example.com'
-  apiKey: 'sk-your-key'
   model: 'your-model'
 ```
 
@@ -32,7 +30,7 @@ ai:
 | `Esc` | 关闭面板 |
 | `⌘Z` / `⌘C` / `⌘X` / `⌘V` / `⌘A` | 撤销 / 拷贝 / 剪切 / 粘贴 / 全选 |
 
-没有配置 API 密钥时面板会提示「无 API Key」，不会发起请求。
+未设置模型时面板会提示「未设置模型」，不会发起请求。
 
 ## OCR 取词翻译
 
@@ -66,5 +64,6 @@ OCR 使用 macOS Vision 框架在后台线程识别截图，选区只包含你�
 | --- | --- |
 | 热键无反应 | 授予辅助功能权限，或在设置中检查热键是否冲突 |
 | OCR 能框选但没有结果 | 确认已授予屏幕录制权限并重启应用 |
-| 提示「无 API Key」 | 配置 `ai.apiKey` 并保存设置 |
+| 提示「未设置模型」 | 配置 `ai.model` 并保存设置 |
+| 提示「请先启用模型代理」 | 启用 `modelProxy` 并配置可匹配该模型的提供方 |
 | 译文仍为原文 | 检查 `translation.targetLang` / `firstLang` / `secondLang` 配置 |

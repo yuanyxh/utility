@@ -446,3 +446,12 @@
 - 证据：`.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/all-features-20261226/`（`README.md`、验证脚本与 `synthetic_cache_retry_note.md`；原始输出/日志未入库）。
 - 限制：VM 无 tmux、无 shortcuts 配置、直连 Google 不可达（CLI `websearch` 合规返回 `network_error`；网关 `websearch_engine` 返回真实结果）；真实 LLM 用 mock 上游替代；冷启动时内置 `mcp-summary` 补触发早于 gateway edge ready 的竞态已记录，正常整点未等待验证。
 - 清理：优雅退出应用、终止 mock、8 个测试端口无监听、VM `/tmp/e2e-all*`/`/tmp/e2e-mt*` 移入 VM `~/.Trash`、临时 SSH 公钥行移除、VM 自动登录配置与 `/etc/kcpassword` 撤销；`lume stop utility-env`；宿主临时目录已 trash。
+
+## 2026-12-28 AI 模型名 + 本地代理严格路由虚拟机隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑），复用 Lume `utility-env`；最终真实打包 `Utility-1.3.55.app`（二进制 SHA-256 `5737c7ae920ec2e3a1ae5842d7d303abc1f42632d7a45518ffd4db5021d1bba2`，宿主/VM 一致）。
+- 被测：模型名经本地代理严格路由（`ai.model`/`llm.model`）、`/raw` 内部令牌鉴权、严格未命中 400 `model_not_routed`、别名路由、OpenAI↔Anthropic 非流/流转换与原始缓存 usage 计价、全部 Python 角色与重启恢复。
+- 环境：VM 隔离 HOME `/tmp/e2e-route/home`，独立端口 19301/19302/19310/19311，合成配置与本地 mock 上游；不读取/写入生产配置、数据、凭据或进程。证据脚本与结果落盘 `.agent/plans/2026-12-27-model-routing/evidence/`。
+- 结果：真实打包 app 首启装 wheel、四角色 ready；`verify_route_e2e.py` 15/15 通过（`ROUTE_E2E_OK`），`usage_cost` 验证原始 Anthropic usage 的 input/output/cache_read/cache_write 与公式费用 `60.00¥`（delta）；优雅退出端口释放、重启复用安装后复跑 15/15 通过。
+- 清理：VM 测试目录移入 VM 废纸篓，撤销临时自动登录与 `/etc/kcpassword`，`lume stop utility-env`；宿主临时产物移入宿主废纸篓；无测试进程/端口/LaunchAgent 残留。
+- 限制：隔离环境用 mock 上游，未调用真实外网模型；翻译面板 GUI 热键未点击（无辅助功能授权），翻译请求形态经 `/raw` 代理路径验证。

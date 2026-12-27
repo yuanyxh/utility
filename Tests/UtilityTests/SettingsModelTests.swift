@@ -372,6 +372,7 @@ final class SettingsModelTests: XCTestCase {
 
     func testMergeUnknownKeysPreservesNestedAndRespectsDynamicMaps() {
         let original: ConfigValue = .object([
+            "ai": .object(["baseURL": .string("http://legacy"), "apiKey": .string("sk-legacy")]),
             "search": .object(["runtime": .object(["parallel": .bool(false), "legacyExtra": .string("keep")])]),
             "rss": .object([
                 "daily": .object(["quality": .object(["threshold": .int(60), "mode": .string("replace")])])
@@ -390,6 +391,7 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["threshold"], .int(70))
         XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["mode"], .string("replace"))
         XCTAssertEqual(merged["mcp"]?["unknownNested"], .int(1))
+        XCTAssertNil(merged["ai"])
         XCTAssertEqual(merged["mcp"]?["synonyms"]?["new"], .string("here"))
         XCTAssertNil(merged["mcp"]?["synonyms"]?["old"])
     }
@@ -457,7 +459,6 @@ final class SettingsModelTests: XCTestCase {
         config.app.hideDockIcon = true
         config.notifications.enabled = false
         config.general.proxyEnabled = true
-        config.ai.baseURL = "https://example.com/v1"
         config.ai.model = "m"
         config.clipboard.excludeApps = ["A"]
         config.stage.moveOnDragOut = true

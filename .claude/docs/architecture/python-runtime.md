@@ -14,7 +14,7 @@
 > 修改对应模块前先读本文件；CLAUDE.md 只保留必须遵守的不变量。
 
 ### Python 脚本统一入口（PythonScriptRunner + PythonDaemon）
-- **`PythonScriptRunner`**（Sources/MCP/PythonScriptRunner.swift）：所有 py 脚本的 venv 路径（`pythonVenvPath`）、环境变量（`baseEnvironment` 公共 AI/路径 + `environment(overrides:)` 脚本专属）、shell 命令构造（`shellCommand`，TaskScheduler .sh 用）统一收束于此
+- **`PythonScriptRunner`**（Sources/MCP/PythonScriptRunner.swift）：所有 py 脚本的 venv 路径（`pythonVenvPath`）、环境变量（`baseEnvironment` 公共路径/租户 + 共享 `MODEL_PROXY_PORT`/`GATEWAY_INTERNAL_TOKEN` + `environment(overrides:)` 脚本专属）、shell 命令构造（`shellCommand`，TaskScheduler .sh 用）统一收束于此；`TokenProxyManager` 提供 `proxyBaseURL` 与 `internalProxyHeaders`，`AppDelegate` 启动与配置重载先启动/重启代理再启动/重启 MCP，保证内部 LLM 请求发往就绪的代理
 - **`PythonDaemon`**（Sources/MCP/PythonDaemon.swift）：参数化常驻 Python 进程守护（启动/崩溃重启/健康检查/停止），`MCPProcessManager` 与 `TokenProxyManager` 共用。Config 由 `entry`/`executablePath`/`arguments`/`endpoint`（HTTP port 或 UDS socketPath）/`service`/`readySignals`/`maxRestarts`/`restartDelaySec`/`stopTimeoutSec`/`healthCheckMaxRetries`/`healthCheckIntervalSec`/`environment`/`logTag` 等字段收束——配置重载后 `forceRestart` 无需重建 daemon 即可应用新值；状态经 `onStateChange`/`onMaxRestarts` 回调上报，组合方自行映射自身 State enum 并广播
 - ⚠️ **复用进程不留句柄 = 停不掉**（2026-09-21 修复）：冷启动复用健康进程（孤儿）时 `start()` **不设置 `process`**，`stopSync()` 的 `guard let proc = process` 直接 return，`forceRestart()` 因此关不掉孤儿、新 spawn 撞端口（uvicorn 报 `Errno 48` → exit 3），服务静默挂掉且不自愈。现 `forceRestart()` 在 `process == nil`（即复用场景）时调 `terminatePortOccupant()` 按端口清理监听者。清理用 `/usr/sbin/lsof -ti:<port> -sTCP:LISTEN` —— **`-sTCP:LISTEN` 绝不能省**，不带时会把「连接该端口的客户端」一并返回（实测 8613 返回正在走代理的 Clash Verge），照杀即误杀。清理**只放 `forceRestart()`，不进 `stopSync()`**（后者被 `stop()` 共用，波及 app 退出与配置 disabled 两条路径，有跨实例误杀风险）
 - ⚠️ **崩溃判据漏掉非零退出码**（2026-09-21 修复）：原先只看 `reason == .uncaughtSignal`，而 Python 未捕获异常 / 端口绑定失败 / 外部 kill 都退化为 `.exit`（非零退出码被忽略）→ 静默置 `.stopped` 且永不重试、不通知；所谓「崩溃自动重启」实际只对 SIGKILL/SIGSEGV 生效。现为 `reason == .uncaughtSignal || terminationStatus != 0`（主动停止由 `isStopping` 提前 return，不误触发）
@@ -29,6 +29,7 @@
 - Python venv 路径 `~/.config/utility/mcp-venv/bin/python3`
 - **健康检查必须 `async/await` + `@MainActor`**，不能用 `DispatchSemaphore`（阻塞主线程导致 URLSession 回调死锁）
 - ⚠️ **env 有两个注入点，新增非配置面跨语言 env 必须两处都加**：一是 `baseEnvironment()`（MCP 服务与 token 代理进程消费），二是 `.sh` 任务的 `taskEnvironmentOverrides()`（经 `shellCommand(environmentOverrides:)`）。后者**刻意不消费 `baseEnvironment()`**（`.sh` 走 `/bin/bash -c`，把继承环境与代理设置内联进命令串既污染又可能因值含空格而截断）。配置面键统一由 gateway `core.config` 按显式 env → `agent-gateway.yaml` → 调用方默认解析，宿主不再注入 config-surface env；仍由宿主注入的环境变量见 `contracts/env.json` 与 `contracts/runtime.json`。漏掉第二处的症状是「服务进程里配置生效、定时任务里静默回退默认」（历史 `AI_LLM_TIMEOUT` 与 `GATEWAY_LANG` 事故）
+- 共享跨语言 env 新增 `MODEL_PROXY_PORT`（当前代理监听端口）与 `GATEWAY_INTERNAL_TOKEN`（进程内随机生成、仅运行时共享，不落盘）；`sharedCrossLanguageEnvironment()` 同时供 `baseEnvironment()` 与任务 `.sh` 覆盖使用。
 - **契约校验统一收口到 `scripts/check-contracts.py` 与 `contracts/runtime.json`/`env.json`**：宿主 `check_contracts` 检查 runtime 的注入点/健康/端口/env 与 `GatewayEntry` 一致，gateway `--check-contracts` 校验导出契约；第 3 组仍断言实际注入点而非源码出现名字，豁免需写明理由（`PATH` 系统提供；`EMBED_QUERY_CACHE_SIZE` 是内部调优值）。
 ### 共享 Python 日志模块（log_utils.py）
 - 多角色日志按 `GATEWAY_LOG_ROLE` 与租户后缀写入 `~/.cache/utility/<role>-<tenant>.log`，本地租户为 `local`

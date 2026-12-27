@@ -52,21 +52,17 @@ Before saving, Settings validates ranges, ports, hotkey syntax, unique task name
 
 ## AI model endpoint
 
-`ai` is used for direct Swift calls (translation, RSS, and some summaries) and is also forwarded to the gateway's default LLM settings.
+`ai` configures the model name used by translation and the gateway's built-in AI features; requests are routed by model name through the local model proxy. Enable `modelProxy` and include the model in a provider's `models` or `aliases` before use.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `ai.baseURL` | `''` | OpenAI-compatible API prefix; `/chat/completions` is appended automatically |
-| `ai.apiKey` | `''` | API key; empty means no key is needed or provided another way |
-| `ai.model` | `''` | Default model name |
+| `ai.model` | `''` | Model name routed by the model proxy; must match a provider's `models` or `aliases` |
 | `ai.llmTimeout` | `120` | Per-call LLM timeout in seconds; `0` or negative uses the built-in default |
 
 Example:
 
 ```yaml
 ai:
-  baseURL: 'https://api.example.com'
-  apiKey: 'sk-your-key'
   model: 'your-model'
   llmTimeout: 120
 ```

@@ -12,6 +12,7 @@
 - `modelProxy.classifierModel` 写入 `agent-gateway.yaml` 的 `server.proxy.classifierModel`，gateway 经统一 config 入口读取（env `MODEL_PROXY_CLASSIFIER_MODEL` 仅作覆盖）；空串表示不覆盖分类器请求模型，默认值只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
 - 已移除 `general.httpTimeout` 与 `general.httpRetryCount`：LLM 超时由 `ai.llmTimeout`（gateway `llm.timeout`）与 Swift `ConfigDefaults.defaultAITimeout` 承担；旧配置键按 Codable 未知键忽略，`mergeUnknownKeys` 保存时会保留
+- `ai` 只保留 `ai.model`（模型名）与 `ai.llmTimeout`；`ai.baseURL`/`ai.apiKey` 已移除，写入 gateway 的 `llm` 也只有 `model`/`timeout`。翻译与网关内部 LLM 均按模型名经本地模型代理路由，提供方地址与密钥只存在于 `modelProxy.providers`。`GatewayConfigWriter` 写 gateway 配置时移除遗留 `llm.apiKey`/`llm.baseURL`；`ConfigManager.mergeUnknownKeys` 的 `removedLegacyPaths` 在宿主保存配置时移除 `ai.baseURL`/`ai.apiKey`，其余未知键继续保留
 - gateway 配置 schema 由 `contracts/config.json` 导出，宿主 `GatewayConfigSchema.swift` 与 `GatewayConfigWriter` 写前校验未知叶子路径；`runtime.selfManaged` 与 `legacySearch()` 双轨已移除，统一经 `agent-gateway.yaml` 与生成契约读写；配置文件名与环境变量名由生成常量 `GatewayConfigSchema.configFile` / `configEnv` 提供，代码统一走 `GatewayConfigWriter.fileName` / `fileURL(in:)` / `archivePath`
 
 ## 设置窗口（Settings）
@@ -20,7 +21,7 @@
 - `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
 - `modelProxy.pricing` 配置每上游真实模型的计价公式（`formula`）与全局单字符币种符号（`currencySymbol`，默认 `¥`）；宿主校验符号恰为一个 Unicode 标量、模型非空且不重复、公式非空，gateway `core.config.proxy_pricing` 为唯一读取入口（默认值集中 `PROXY_PRICING_DEFAULTS`），公式语法与未计价行为见 `services/usage/pricing.py`
 - 可选段 `mcp` / `modelProxy` 缺失或解码失败时为 `nil`：设置界面按默认值展示，绑定（`mcpBinding` / `proxyBinding`）仅在用户修改该段字段时才物化，未编辑的 `nil` 段由 `ConfigManager.apply` 的顶层未知键合并保留，避免覆盖原文件
-- `SettingsModel.save()` 先 `clean()` 清理各字符串数组的空项/纯空白项（模型名与 provider `aliases` 键值去首尾空白，空别名丢弃，重复归一化别名在清理前报错），再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
+- `SettingsModel.save()` 先 `clean()` 清理 `ai.model` 与各字符串数组的空项/纯空白项（模型名与 provider `aliases` 键值去首尾空白，空别名丢弃，重复归一化别名在清理前报错），再 `validate()`；校验覆盖端口（0–65535）、数值范围、热键合法性、RSS 源/提供方必填、任务名唯一与必填命令、规则命令必填等；`must match known catalog` 的字段一律保存前阻断：`rss.daily.quality.profile`（gateway `quality.profiles` + `default`）、`mcp.toolDefaults`（内置工具与参数）、翻译语言（首/次语言禁 `auto`）、`mcp.brain.pairMode`、`rss.daily.quality.onError`；失败不写盘
 - 保存沿用 `ConfigManager.apply`：整份 YAML 编码、保留未知顶层键、`config.yaml.bak` 备份、重载并写 `agent-gateway.yaml`；`search` 段随配置模型一起编码
 - 列表/映射编辑器：`SettingsStringList`（占位符不占左列）、`SettingsAppList`（排除应用通过 `NSOpenPanel` 选择 `.app`）、`SettingsBuiltinLanguageList`（项目图内置语言固定展示、不可删除；全选对应空列表）、`SettingsToolDefaultsEditor`（工具/参数联动下拉）、`SettingsMapEditor`（`synonyms`、provider `aliases`）；对象数组（RSS 源、提供方、输出规则、客户端匹配、定时任务）为卡片编辑
 - 提示词模板页 `PromptsSettingsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 已移除，不提供兼容读取

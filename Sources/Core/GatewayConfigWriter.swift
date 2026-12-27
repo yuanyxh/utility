@@ -34,11 +34,15 @@ enum GatewayConfigWriter {
     static func write(_ config: AppConfig, to fileURL: URL) throws {
         let existingRoot = existing(at: fileURL)
         var root = existingRoot
+        var llmPayload = root["llm"] ?? .object([:])
+        if case .object(var map) = llmPayload {
+            map.removeValue(forKey: "apiKey")
+            map.removeValue(forKey: "baseURL")
+            llmPayload = .object(map)
+        }
         root["llm"] = merge(
-            root["llm"],
+            llmPayload,
             .object([
-                "apiKey": .string(config.ai.apiKey),
-                "baseURL": .string(config.ai.baseURL),
                 "model": .string(config.ai.model),
                 "timeout": .double(config.ai.llmTimeout),
             ])

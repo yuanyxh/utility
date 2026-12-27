@@ -92,6 +92,16 @@ def render(contracts: Path) -> str:
     retry_delay = retry.get("base_delay_seconds")
     retryable_kinds = retry.get("retryable_kinds")
     failure_kinds = llm.get("failure_kinds")
+    headers = llm.get("headers", {})
+    openai_headers = headers.get("openai", {}) if isinstance(headers, dict) else {}
+    internal_route = openai_headers.get("internal_route")
+    internal_route_value = openai_headers.get("internal_route_value")
+    internal_token_header = openai_headers.get("internal_token")
+    if not all(
+        isinstance(value, str) and value
+        for value in (internal_route, internal_route_value, internal_token_header)
+    ):
+        raise ValueError("prompts.json llm.headers.openai internal routing fields missing")
     status = llm.get("status_classification", {})
     if not isinstance(status, dict):
         raise ValueError("prompts.json status_classification missing")
@@ -224,6 +234,9 @@ def render(contracts: Path) -> str:
         f"    public static let llmHttpServerMinStatus = {int(server_status['min'])}",
         f"    public static let llmHttpServerMaxStatus = {int(server_status['max'])}",
         f"    public static let llmHttpDefaultFailureKind = {swift(default_status_kind)}",
+        f"    public static let llmInternalRouteHeader = {swift(internal_route)}",
+        f"    public static let llmInternalRouteStrict = {swift(internal_route_value)}",
+        f"    public static let llmInternalTokenHeader = {swift(internal_token_header)}",
         f"    public static let reloadEndpoint = {swift(reload_path)}",
         f"    public static let reloadMethod = {swift(reload_method)}",
         "    public static let promptGroups: [String] = "

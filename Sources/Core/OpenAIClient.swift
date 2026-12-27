@@ -103,20 +103,20 @@ public struct OpenAIChatResponse: Codable {
 
 public final class OpenAIClient {
     private let session: URLSession
-    private let apiKey: String
+    private let headers: [String: String]
     private let timeout: TimeInterval
 
     /// timeout: read from config; 0 = use the default value (`ConfigDefaults.defaultAITimeout`)
-    public convenience init(apiKey: String, timeout: TimeInterval = 0) {
+    public convenience init(headers: [String: String] = [:], timeout: TimeInterval = 0) {
         self.init(
-            apiKey: apiKey,
+            headers: headers,
             timeout: timeout,
             session: URLSessionManager.shared.session,
         )
     }
 
-    init(apiKey: String, timeout: TimeInterval = 0, session: URLSession) {
-        self.apiKey = apiKey
+    init(headers: [String: String] = [:], timeout: TimeInterval = 0, session: URLSession) {
+        self.headers = headers
         self.timeout = timeout > 0 ? timeout : ConfigDefaults.defaultAITimeout
         self.session = session
     }
@@ -130,7 +130,9 @@ public final class OpenAIClient {
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        for (name, value) in headers {
+            urlRequest.setValue(value, forHTTPHeaderField: name)
+        }
         urlRequest.timeoutInterval = timeout
 
         let encoder = JSONEncoder()

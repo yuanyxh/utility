@@ -1,15 +1,13 @@
 # Translation and OCR
 
-Utility offers two translation entry points: translating selected text and translating text recognized from a screen region. Both use the OpenAI-compatible endpoint configured under `ai`.
+Utility offers two translation entry points: translating selected text and translating text recognized from a screen region. Both use the model name configured under `ai.model`, routed through the local model proxy.
 
 ## Prerequisites
 
-1. Fill in `ai.baseURL`, `ai.apiKey`, and `ai.model` in Settings → General → AI Model Endpoint, or in `config.yaml` directly:
+1. Enable the model proxy and configure the model in a `modelProxy.providers` entry's `models` or `aliases`; then fill in the model name in Settings → General → AI Model Endpoint, or in `config.yaml` directly:
 
 ```yaml
 ai:
-  baseURL: 'https://api.example.com'
-  apiKey: 'sk-your-key'
   model: 'your-model'
 ```
 
@@ -32,7 +30,7 @@ ai:
 | `Esc` | Close the panel |
 | `⌘Z` / `⌘C` / `⌘X` / `⌘V` / `⌘A` | Undo / copy / cut / paste / select all |
 
-Without an API key the panel shows "No API key" instead of sending a request.
+Without a model the panel shows "No model configured" instead of sending a request.
 
 ## OCR capture and translate
 
@@ -66,5 +64,6 @@ Translation uses the built-in `translate` and `translate_auto` prompts. Edit the
 | --- | --- |
 | Hotkey does nothing | Grant Accessibility permission, or check for a hotkey conflict in Settings |
 | OCR selection produces nothing | Confirm Screen Recording permission and restart the app |
-| Panel shows "No API key" | Configure `ai.apiKey` and save |
+| Panel shows "No model configured" | Configure `ai.model` and save |
+| Panel shows "Enable the model proxy first" | Enable `modelProxy` and configure a provider for the model |
 | Translation equals the source | Check `translation.targetLang` / `firstLang` / `secondLang` |

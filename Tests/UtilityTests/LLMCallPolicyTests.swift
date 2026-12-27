@@ -78,7 +78,7 @@ final class LLMCallPolicyTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         return OpenAIClient(
-            apiKey: "k",
+            headers: ["X-Test": "1"],
             timeout: 5,
             session: URLSession(configuration: config)
         )

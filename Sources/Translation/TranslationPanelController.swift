@@ -321,8 +321,10 @@ public final class TranslationPanelController: NSWindowController {
 
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let config = ConfigManager.shared.config
-        guard !config.ai.apiKey.isEmpty else {
-            overlay.showError(L10n.Translation.noApiKey)
+        guard
+            !config.ai.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            overlay.showError(L10n.Translation.noModel)
             return
         }
 

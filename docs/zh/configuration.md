@@ -52,21 +52,17 @@
 
 ## AI 模型接口
 
-`ai` 用于 Swift 侧直连调用（翻译、RSS 与部分总结）以及写入网关的默认 LLM 配置。
+`ai` 配置翻译与网关内置 AI 功能使用的模型名称；请求经本地模型代理按模型名路由。使用前需启用 `modelProxy`，并在提供方的 `models` 或 `aliases` 中配置该模型。
 
 | 配置键 | 默认值 | 说明 |
 | --- | --- | --- |
-| `ai.baseURL` | `''` | OpenAI 兼容接口前缀，客户端自动追加 `/chat/completions` |
-| `ai.apiKey` | `''` | API 密钥；留空表示不需要或由其他方式提供 |
-| `ai.model` | `''` | 默认模型名称 |
+| `ai.model` | `''` | 模型名称；按模型名经模型代理路由，需匹配提供方的 `models` 或 `aliases` |
 | `ai.llmTimeout` | `120` | 单次 LLM 推理超时（秒）；`0` 或负数使用内置默认值 |
 
 示例：
 
 ```yaml
 ai:
-  baseURL: 'https://api.example.com'
-  apiKey: 'sk-your-key'
   model: 'your-model'
   llmTimeout: 120
 ```

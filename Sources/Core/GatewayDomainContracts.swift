@@ -19,6 +19,9 @@ public enum GatewayPromptContract {
     public static let llmHttpServerMinStatus = 500
     public static let llmHttpServerMaxStatus = 599
     public static let llmHttpDefaultFailureKind = "http_client"
+    public static let llmInternalRouteHeader = "X-Gateway-Internal-Route"
+    public static let llmInternalRouteStrict = "strict"
+    public static let llmInternalTokenHeader = "X-Gateway-Internal-Token"
     public static let reloadEndpoint = "/api/prompts/reload"
     public static let reloadMethod = "POST"
     public static let promptGroups: [String] = ["translation", "rss", "memory_summary", "memory_brain", "memory_anchor", "quality", "other"]

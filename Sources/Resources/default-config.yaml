@@ -30,16 +30,12 @@ general:
 
 # ---------- AI ----------
 ai:
-  # OpenAI-compatible API base URL (host only; the client appends /chat/completions)
-  baseURL: ''
-  # API key
-  apiKey: ''
-  # Model name, e.g. your-model
+  # Model name used by translation and the gateway's internal AI features.
+  # It is routed through modelProxy.providers: the name must match a provider's
+  # models or aliases entry, and modelProxy.enabled must be true.
   model: ''
   # Single-shot LLM inference timeout in seconds; 0 or negative = use the default
-  # (Swift `ConfigDefaults.llmTimeout`). Applies to the three LLM call sites on the
-  # Python side (single summary / batch aggregate / rule extraction) and really gets
-  # hit with a slow model (reasoning models, long context).
+  # (Swift `ConfigDefaults.llmTimeout`). Shared by the Python-side LLM call sites.
   llmTimeout: 120
 
 # ---------- Model proxy ----------

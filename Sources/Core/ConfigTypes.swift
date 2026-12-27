@@ -12,12 +12,12 @@ enum ConfigDefaults {
     /// without an explicit timeout.
     ///
     /// Not the same as `ai.llmTimeout` (Python-side single LLM inference timeout,
-    /// injected as `AI_LLM_TIMEOUT`).
+    /// written as gateway `llm.timeout`).
     static let defaultAITimeout: TimeInterval = 120
 
     /// Single LLM inference timeout (seconds) — default for `ai.llmTimeout`.
     ///
-    /// Shared by three Python-side LLM call sites (single summary / batch aggregation / rule extraction).
+    /// Shared by the Python-side LLM call sites (summary / aggregation / rule extraction).
     /// `0` or a negative value = use this default (following `OpenAIClient.init`'s `timeout > 0` convention).
     static let llmTimeout: TimeInterval = 120
 }
@@ -334,22 +334,18 @@ public struct GeneralConfig: Codable {
 // MARK: - AI
 
 public struct AIConfig: Codable {
-    var baseURL: String = ""
-    var apiKey: String = ""
+    /// Model name routed by the local model proxy (models or aliases table).
     var model: String = ""
 
     /// Single LLM inference timeout (seconds). 0 or negative = use default (see `ConfigDefaults.llmTimeout`).
     ///
-    /// Swift injects `AI_LLM_TIMEOUT`; three Python-side LLM call sites (single summary / batch aggregation /
-    /// rule extraction) share it. Independent from the Swift-side `OpenAIClient` timeout: the semantics and
-    /// magnitude differ, so merging them would let "raising one" accidentally loosen or tighten the other.
+    /// Written as gateway `llm.timeout`; shared by the Python-side LLM call sites. Independent
+    /// from the Swift-side request timeout: the semantics and magnitude differ.
     var llmTimeout: TimeInterval = ConfigDefaults.llmTimeout
 
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? ""
-        apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? ""
         llmTimeout =
             try c.decodeIfPresent(TimeInterval.self, forKey: .llmTimeout)

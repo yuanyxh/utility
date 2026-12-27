@@ -61,19 +61,9 @@ struct GeneralSettingsView: View {
             }
             Section(L10n.Settings.groupAi) {
                 SettingsTextField(
-                    title: L10n.Settings.fieldAiBaseURL,
-                    text: $model.config.ai.baseURL,
-                    prompt: "https://api.example.com/v1",
-                    help: L10n.Settings.helpAiBaseURL,
-                )
-                SettingsSecureField(
-                    title: L10n.Settings.fieldAiApiKey,
-                    text: $model.config.ai.apiKey,
-                    help: L10n.Settings.helpAiApiKey,
-                )
-                SettingsTextField(
                     title: L10n.Settings.fieldAiModel,
                     text: $model.config.ai.model,
+                    prompt: L10n.Settings.placeholderModelId,
                     help: L10n.Settings.helpAiModel,
                 )
                 SettingsDoubleField(
