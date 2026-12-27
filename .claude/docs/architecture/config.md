@@ -39,5 +39,5 @@
 - 项目声明配置固定 `<project_root>/.agent-gateway/config.json`；gateway 项目状态（`graph.sqlite`/锁/日志/索引标记）默认位于 `<tenant_root>/projects/<sha256(realpath(project_root))[:16]>/`，`GATEWAY_PROJECT_DIR`/`graph.stateDir` 仅允许相对路径并解析到租户 root 内（绝对或越界拒绝 `project_path_denied`）；命名租户需匹配 `ownership.tenant`；旧项目内 `.agent-gateway/graph.sqlite` 不迁移。
 - include/exclude 采用 gitignore 风格 glob：无 `/` 的模式匹配任意深度，尾 `/` 等价 `**`，支持 `!` 取反（后匹配者优先）、`[...]` 字符类与 `\` 转义。
 - `ProviderConfig.aliases`（别名 → 真实模型名）写入 proxy provider 的 `aliases` 字段；目标模型必须在该 provider `models` 内，别名不跨 provider 重复且不与真实模型名冲突，设置页保存前校验并清理空白项。
-- gateway 契约 `contracts/*.json` 变更后逐字节同步到 `Sources/Gateway/` 并重跑 `gen-contracts.py`、`gen-contracts.py --check`、`check-contracts.py`；JWT `writable_scope_ids`/错误码 `scope_forbidden`/`rate_limited`/JWKS 配置键/`schema v13` 均已进入契约。
+- gateway 契约 `contracts/*.json` 变更后逐字节同步到 `Sources/Gateway/` 并重跑 `gen-contracts.py`、`gen-contracts.py --check`、`check-contracts.py`；JWT `writable_scope_ids`/错误码 `scope_forbidden`/`rate_limited`/JWKS 配置键/`schema v14` 均已进入契约。
 - 桌面宿主固定本地单租户 `local`（`tenantEnvironment()` 只注入 `GATEWAY_TENANT_ID=local`/root/user，不注入 `GATEWAY_TENANTS`；任务子进程启动环境同样剥离 `GATEWAY_TENANTS`）；多租户成员、JWT、supervisor 与项目租户配置只部署在独立 gateway。
