@@ -170,6 +170,14 @@
 - 建边入口发现混维会告警；批量向量查询失败会降级为逐条查询，不再整批丢候选。
 - 冷层向量与热层质心只有在同一模型下才可比较；跨模型禁止直接算余弦。
 
+## 写入一致性自动取代（2026-12-27）
+
+- 新记忆写入后（热层 `remember` / `remember_batch`、冷层写入）后台执行一致性检查：先由 `entity_extract` 抽取并持久化实体/事实，再汇总同主题 active 旧记忆候选——共享实体（`entity_mentions`）为主，向量近邻（热层检索 + 冷层 Qdrant，分数 ≥ `memory.contradiction.similarityMin`，各 `memory.contradiction.topK`）为辅；候选上限 `memory.consistency.candidateMax`，超限截断并在事件中记录 `remaining`；未送入本轮判定的候选无持久化队列，后续写入或周任务矛盾复核可再次判定。
+- 候选按 `memory.consistency.batchSize` 分批送 `contradiction` 提示词，一次返回逐条 `relations`（`supersedes` / `contradiction` / `duplicate` / `supplement` / `unrelated` + `confidence` + `reason`）；仅 `supersedes` / `contradiction` 且 `confidence ≥ memory.consistency.minConfidence` 才自动应用，`protected` 或 `importance ≥ memory.protectImportance` 的旧记忆跳过。
+- `supersedes` 退役旧记忆：热层软状态 + 冷层 Qdrant payload `status=superseded` 与 `superseded_by`/`superseded_at` + 图节点状态/投影/事实对账；`contradiction` 标记双方 disputed 并退役较旧侧；显式 `supersedes` 参数同样支持冷层 `point_id` / `node_id`。
+- 冷层召回默认过滤 `status=superseded`（`include_superseded` 可回看）；观测事件 `memory_consistency`（server 渠道，marker `[memory] consistency`）记录候选/批次/判定/退役/跳过/截断/剩余/延迟，不含正文与查询。
+- 实体抽取与关系判定已分离（抽取由 `entity_extract` 完成）；写入时矛盾检测与日任务矛盾复核共用同一批量判定。
+
 ## 检索与维护
 
 - 扩散/吸引子走 `GraphIndex`，SQL 仅作回退；扩展需带预算（`memory_expand` 默认 500 节点）。
