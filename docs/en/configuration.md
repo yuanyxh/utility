@@ -131,7 +131,7 @@ modelProxy:
 | `enabled` | Whether the adapter is active |
 | `apiFormat` | `anthropic` or `openai`; controls local response and rewritten request format |
 | `clients` | Client matchers with `name`, `userAgentContains`, `headerPresent`; any UA substring and all headers must match |
-| `request` | Request shape and adjustments: `bypassRewrites`, `disableThinking`, `minMaxTokens`, `maxMessages`, `allowStream`, `allowTools` |
+| `request` | Request shape and adjustments: `bypassRewrites`, `rewritePrompt`, `localOnly`, `disableThinking`, `minMaxTokens`, `temperature`, `maxMessages`, `allowStream`, `allowTools`; when `rewritePrompt` is `false`, escalation sends the client's original request without the compact rewrite; `temperature` sets classifier sampling temperature (0 to 1, default 0); when `localOnly` is `true`, the local rule engine handles every matched request and unmatched, escalate/ask, missing-action, or engine-error cases return a block verdict with the default block category without calling an upstream model (default `false`) |
 | `extract` | Action extraction: `messageRole`, `textBlockType`, `transcriptStartTag`, `transcriptEndTag`, `skipKeys` |
 | `response` | Verdict parsing: `severityTag`, `categoryTag`, `thinkingTag`, `threshold`, `maxSeverity`, `categoryPattern`, `passStopReasons`, `refusalStopReason`, `defaultBlockCategory` |
 | `rewriteInstruction` | Optional; overrides the escalation instruction, empty falls back to shared `rewrite.yaml` |

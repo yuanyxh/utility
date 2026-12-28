@@ -392,12 +392,24 @@ private struct ClassifierAdapterCard: View {
                 isOn: $adapter.request.bypassRewrites,
             )
             SettingsToggle(
+                title: L10n.Settings.fieldAdapterRewritePrompt,
+                isOn: $adapter.request.rewritePrompt,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterLocalOnly,
+                isOn: $adapter.request.localOnly,
+            )
+            SettingsToggle(
                 title: L10n.Settings.fieldAdapterDisableThinking,
                 isOn: $adapter.request.disableThinking,
             )
             SettingsIntField(
                 title: L10n.Settings.fieldAdapterMinMaxTokens,
                 value: $adapter.request.minMaxTokens,
+            )
+            SettingsDoubleField(
+                title: L10n.Settings.fieldAdapterTemperature,
+                value: $adapter.request.temperature,
             )
             SettingsIntField(
                 title: L10n.Settings.fieldAdapterMaxMessages,

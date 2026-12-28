@@ -66,8 +66,9 @@ modelProxy:
   # share the local rule directory (~/.config/utility/classifier) and the bundled rule defaults.
   # Built-in entries can be enabled/disabled; custom entries add another integration.
   # Fields (camelCase): id, name, builtin, enabled, apiFormat (anthropic|openai), clients
-  # (name, userAgentContains, headerPresent), request (bypassRewrites, disableThinking,
-  # minMaxTokens, maxMessages, allowStream, allowTools), extract (messageRole, textBlockType,
+  # (name, userAgentContains, headerPresent), request (bypassRewrites, rewritePrompt,
+  # localOnly, disableThinking, minMaxTokens, temperature, maxMessages, allowStream, allowTools),
+  # extract (messageRole, textBlockType,
   # transcriptStartTag, transcriptEndTag, skipKeys), response (severityTag, categoryTag,
   # thinkingTag, threshold, maxSeverity, categoryPattern, passStopReasons, refusalStopReason,
   # defaultBlockCategory), rewriteInstruction.
@@ -86,8 +87,11 @@ modelProxy:
           headerPresent: []
       request:
         bypassRewrites: true
+        rewritePrompt: true
+        localOnly: false
         disableThinking: true
         minMaxTokens: 256
+        temperature: 0.0
         maxMessages: 2
         allowStream: false
         allowTools: false

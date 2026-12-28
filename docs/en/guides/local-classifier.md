@@ -10,7 +10,7 @@ Open Settings → Safety Classifier → Rules to view the rules directory, creat
 
 ## Adapters and the generic layer
 
-Adapters are declared under `modelProxy.classifierAdapters` (Settings → Safety Classifier → Adapters, or `~/.config/utility/config.yaml`). Each adapter decides which client requests are safety-classifier requests, how to extract the action from the transcript, how to parse verdicts, and whether local responses follow the `anthropic` or `openai` format. The default configuration includes a built-in Claude Code adapter that can be disabled, and custom adapters can be added; all adapters share the same generic rule directory.
+Adapters are declared under `modelProxy.classifierAdapters` (Settings → Safety Classifier → Adapters, or `~/.config/utility/config.yaml`). Each adapter decides which client requests are safety-classifier requests, how to extract the action from the transcript, how to parse verdicts, and whether local responses follow the `anthropic` or `openai` format. The default configuration includes a built-in Claude Code adapter that can be disabled, and custom adapters can be added; all adapters share the same generic rule directory. The adapter's `request.rewritePrompt` controls whether escalation uses the compact rewrite; `false` sends the client's original request directly; `request.localOnly: true` lets the local rule engine handle every matched request, returning a block verdict with the default block category for unmatched, escalate/ask, missing-action, or engine-error cases without calling an upstream model.
 
 Streaming requests matched by an adapter with `allowStream: true` skip local short-circuit and prompt rewriting; they are forwarded with only model and thinking policy applied.
 

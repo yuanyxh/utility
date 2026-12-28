@@ -388,7 +388,10 @@ enum SettingsCheckSample {
         adapter.enabled = false
         adapter.apiFormat = .openai
         adapter.clients = [client]
+        adapter.request.rewritePrompt = false
+        adapter.request.localOnly = true
         adapter.request.minMaxTokens = 128
+        adapter.request.temperature = 0.3
         adapter.request.maxMessages = 3
         adapter.extract.skipKeys = ["user", "system"]
         adapter.response.severityTag = "risk"
@@ -483,7 +486,10 @@ enum SettingsCheckSample {
             config.modelProxy?.classifierAdapters.first?.enabled == false,
             config.modelProxy?.classifierAdapters.first?.apiFormat == .openai,
             config.modelProxy?.classifierAdapters.first?.clients.first?.name == "test-client",
+            config.modelProxy?.classifierAdapters.first?.request.rewritePrompt == false,
+            config.modelProxy?.classifierAdapters.first?.request.localOnly == true,
             config.modelProxy?.classifierAdapters.first?.request.minMaxTokens == 128,
+            config.modelProxy?.classifierAdapters.first?.request.temperature == 0.3,
             config.modelProxy?.classifierAdapters.first?.extract.skipKeys == ["user", "system"],
             config.modelProxy?.classifierAdapters.first?.response.severityTag == "risk",
             config.modelProxy?.classifierAdapters.first?.response.threshold

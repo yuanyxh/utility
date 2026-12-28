@@ -458,6 +458,9 @@ final class SettingsModel: ObservableObject {
                 }
                 required(item(L10n.Settings.fieldAdapterName), adapter.name)
                 nonNegative(item(L10n.Settings.fieldAdapterMinMaxTokens), adapter.request.minMaxTokens)
+                range(
+                    item(L10n.Settings.fieldAdapterTemperature),
+                    adapter.request.temperature, 0, 1)
                 positive(
                     item(L10n.Settings.fieldAdapterMaxMessages),
                     Double(adapter.request.maxMessages))

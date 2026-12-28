@@ -471,8 +471,11 @@ public struct ClientMatcherConfig: Codable {
 /// Request-shape policy for one classifier adapter.
 public struct AdapterRequestConfig: Codable {
     var bypassRewrites: Bool = true
+    var rewritePrompt: Bool = true
+    var localOnly: Bool = false
     var disableThinking: Bool = true
     var minMaxTokens: Int = 0
+    var temperature: Double = 0.0
     var maxMessages: Int = 2
     var allowStream: Bool = false
     var allowTools: Bool = false
@@ -481,16 +484,19 @@ public struct AdapterRequestConfig: Codable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         bypassRewrites = decodeOr(c, .bypassRewrites, true)
+        rewritePrompt = decodeOr(c, .rewritePrompt, true)
+        localOnly = decodeOr(c, .localOnly, false)
         disableThinking = decodeOr(c, .disableThinking, true)
         minMaxTokens = decodeOr(c, .minMaxTokens, 0)
+        temperature = decodeOr(c, .temperature, 0.0)
         maxMessages = decodeOr(c, .maxMessages, 2)
         allowStream = decodeOr(c, .allowStream, false)
         allowTools = decodeOr(c, .allowTools, false)
     }
 
     enum CodingKeys: String, CodingKey {
-        case bypassRewrites, disableThinking, minMaxTokens, maxMessages
-        case allowStream, allowTools
+        case bypassRewrites, rewritePrompt, localOnly, disableThinking, minMaxTokens, temperature
+        case maxMessages, allowStream, allowTools
     }
 }
 

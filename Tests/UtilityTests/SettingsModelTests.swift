@@ -553,8 +553,11 @@ final class SettingsModelTests: XCTestCase {
                       headerPresent: [x-test]
                   request:
                     bypassRewrites: false
+                    rewritePrompt: false
+                    localOnly: true
                     disableThinking: false
                     minMaxTokens: 128
+                    temperature: 0.3
                     maxMessages: 3
                     allowStream: true
                     allowTools: true
@@ -581,7 +584,10 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(adapter.id, "custom")
         XCTAssertEqual(adapter.apiFormat, .openai)
         XCTAssertEqual(adapter.clients.first?.userAgentContains, ["agent"])
+        XCTAssertEqual(adapter.request.rewritePrompt, false)
+        XCTAssertEqual(adapter.request.localOnly, true)
         XCTAssertEqual(adapter.request.minMaxTokens, 128)
+        XCTAssertEqual(adapter.request.temperature, 0.3)
         XCTAssertEqual(adapter.request.maxMessages, 3)
         XCTAssertEqual(adapter.extract.skipKeys, ["user", "system"])
         XCTAssertEqual(adapter.response.threshold, 60)
@@ -599,6 +605,15 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(
             payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["apiFormat"],
             .string("openai"))
+        XCTAssertEqual(
+            payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["request"]?[
+                "rewritePrompt"], .bool(false))
+        XCTAssertEqual(
+            payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["request"]?[
+                "localOnly"], .bool(true))
+        XCTAssertEqual(
+            payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["request"]?[
+                "temperature"], .double(0.3))
         XCTAssertEqual(
             payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["request"]?[
                 "minMaxTokens"], .int(128))

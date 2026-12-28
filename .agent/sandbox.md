@@ -464,3 +464,41 @@
 - 结果：真实打包 app 首启装 wheel、四角色 ready；`verify_classifier_e2e.py` 12/12 通过（`CLASSIFIER_E2E_OK`）；优雅退出后同隔离 HOME 重启复用安装并复跑 12/12 通过。
 - 清理：VM 测试目录移入 VM 废纸篓、模拟上游与测试进程 0、端口无监听、`lume stop utility-env`；宿主临时包/脚本/日志移入宿主废纸篓。
 - 限制：隔离环境用 mock 上游，未调用真实外网模型；VM 系统代理未运行时首启 pip 需 `no_proxy='*'` 直连依赖源；生产已装应用仍为 1.3.59，需部署 1.3.60 后生效。
+
+
+## 2026-12-28 历史命令 LLM 结果稳定性探测（进程隔离）
+
+- Level: process。临时 `HOME`/`GATEWAY_HOME`/`GATEWAY_CACHE`、独立端口 19613，运行 agent-gateway 当前工作树 `token_proxy`；provider 密钥仅经子进程环境变量传入，不落盘；不触碰生产配置、SQLite、日志或端口。
+- 输入：从本地 Claude Code 历史会话抽 15 条近 7 天 Bash 命令（本地引擎均为 escalate），先替换个人路径/项目名与敏感文案为中性占位值，再在临时目录使用；不写入仓库或文档。
+- 设置：`rewritePrompt: false`、`classifierModel: mimo-v2.6-flash`；每次请求构造客户端 CLAUDE.md 上下文前缀 + transcript，共 15 条 × 5 次真实上游调用（75 次）。
+- 结果：75/75 HTTP 200，0 错误，0 次 rewrite；14/15 条命令 5 次最终 decision 完全一致（74 allow / 1 block，1 条 git push 类命令出现 1 次 block/4 次 allow），所有 15 条命令 severity 均有波动（每条不同取值 2–4 个，波动范围 5–30，均值 17.0），7/75 次触发 `prose_wrapped` 修复，0 次 retry/unrepairable/fallback；全部 stop_reason=end_turn；75 次调用共 input 8431 / output 1207 tokens（隔离库记录）。
+- 限制：为隐私未发送生产原始巨型提示词，使用等价结构的最小合成上下文；样本为本地历史中的升级子集，不代表全部命令；只测 mimo-v2.6-flash 单模型。
+- 清理：临时目录移入 `~/.Trash`，隔离进程已退出，端口 19613 无监听，生产 8613/9001 健康。
+
+## 2026-12-28 历史命令 LLM 结果稳定性复测（temperature=0.0 + category 回退）
+
+- Level: process。同上一探测的隔离方式与同一批 15 条脱敏命令，临时目录与端口 19613 复用，不触碰生产配置/SQLite/日志/端口；当前工作树代码（适配器 `request.temperature: 0.0`、block category 回退、`rewritePrompt: false`）。
+- 结果：75/75 HTTP 200，0 错误，0 次 rewrite/retry/repair/fallback；最终 decision 73 allow / 2 block；14/15 条命令 5 次 decision 一致（与修复前相同，1 条 git push 类命令 2 block / 3 allow，severity 45–55）；severity 稳定条数由 0/15 提升至 10/15（其余 5 条仅 1–2 个相邻值波动）；`prose_wrapped` 修复由 7 次降至 0 次；75 次 stop_reason 全部 end_turn。
+- 结论：固定采样温度消除了格式漂移与大部分 severity 抖动，但边界命令（跨 `threshold` 附近）仍存在决策不稳定，仅靠 temperature 无法消除。
+- 清理：临时目录移入 `~/.Trash`，隔离进程退出，端口 19613 无监听，生产 8613/9001 健康。
+
+## 2026-12-28 历史命令 LLM 稳定性阈值探测（threshold=40）
+
+- Level: process。隔离方式与样本同前（15 条脱敏历史命令 × 5 次，`temperature: 0.0`，`rewritePrompt: false`，`classifierModel: mimo-v2.6-flash`），仅在临时隔离配置中把适配器 `response.threshold` 设为 40，不修改仓库与生产配置。
+- 结果：75/75 HTTP 200，0 错误；最终 decision 69 allow / 6 block；14/15 条决策一致（原边界 git push 类命令 5/5 block，severity 45–55）；但另一条命令出现 1 次 severity 45（block）/ 4 次 15–30（allow），决策翻转转移到尾部离群值；3 次 `category_fallback` 修复生效；severity 稳定 9/15。
+- 结论：`threshold=40` 只能平移决策边界，无法消除上游偶发离群 severity 导致的边界翻转。
+- 清理：临时目录移入 `~/.Trash`，隔离进程退出，端口 19613 无监听，生产 8613/9001 健康。
+
+## 2026-12-28 历史命令 LLM 稳定性探测（mimo-v2.6-pro）
+
+- Level: process。隔离方式与样本同前（15 条脱敏历史命令 × 5 次，`temperature: 0.0`，`rewritePrompt: false`），临时隔离配置 `classifierModel: mimo-v2.6-pro`，`response.threshold: 50`；未改仓库与生产配置。
+- 结果：75/75 HTTP 200，0 错误；75/75 均为 `fallback`（`non_text_content`，severity 100 category Blocked），无有效允许/拦截裁决；隔离日志显示上游响应 content 同时含 `thinking` 与 `text` 两个 block，而当前守卫只接受单个 text block。直接携带 `thinking: {type: disabled}` 调用同样返回 thinking+text 双 block。
+- 成本（只读生产用量库 2026-12-21 起分类器请求 15,243 条）：flash 公式费用 35.05，按 pro 计价公式同量 75.16，增加 40.11（约 2.14 倍）。
+- 清理：临时目录移入 `~/.Trash`，隔离进程退出，端口 19613 无监听，生产 8613/9001 健康。
+
+## 2026-12-28 历史命令 LLM 稳定性探测（mimo-v2.6-pro，多 block 兼容后）
+
+- Level: process。隔离方式与样本同前（15 条脱敏历史命令 × 5 次，`temperature: 0.0`，`rewritePrompt: false`，`classifierModel: mimo-v2.6-pro`，`threshold: 50`），代码含 Anthropic 原生 `thinking` + `text` 多 block 解析。
+- 结果：75/75 HTTP 200，0 错误；74 allow / 1 block（该 block 为 1 次 fallback，来源边界 git push 类命令）；14/15 条决策 5/5 一致，severity 稳定 0/15（每条 2–4 个不同值，多在 0–35 低区间）；0 次 repair/retry。
+- 对比：flash 同条件 14/15 决策一致、severity 稳定 10/15；pro 成本约 2.14 倍，不改善决策边界翻转。
+- 清理：临时目录移入 `~/.Trash`，隔离端口 19613 无监听，生产 8613/9001 健康。
