@@ -31,7 +31,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .graph: L10n.Settings.groupGraph
         case .search: L10n.Settings.groupSearch
         case .proxy: L10n.Settings.groupProxy
-        case .classifier: L10n.Settings.groupClassifierRules
+        case .classifier: L10n.Settings.groupClassifier
         case .mcp: L10n.Settings.groupMcp
         case .rss: L10n.Settings.groupRss
         case .tasks: L10n.Settings.groupTasks
@@ -64,11 +64,18 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     @State private var category: SettingsCategory
+    @State private var subpage: SettingsSubpage?
     @State private var showExportSheet = false
 
-    init(model: SettingsModel, initialCategory: SettingsCategory = .app) {
+    init(
+        model: SettingsModel,
+        initialCategory: SettingsCategory = .app,
+        initialSubpage: SettingsSubpage? = nil,
+    ) {
         _model = ObservedObject(wrappedValue: model)
         _category = State(initialValue: initialCategory)
+        let validSubpage = initialSubpage?.category == initialCategory ? initialSubpage : nil
+        _subpage = State(initialValue: validSubpage)
     }
 
     var body: some View {
@@ -113,13 +120,39 @@ struct SettingsView: View {
                 .padding(.bottom, 8)
         }
         .frame(minWidth: 860, minHeight: 560)
+        .onChange(of: category) { _, _ in
+            subpage = nil
+        }
         .sheet(isPresented: $showExportSheet) {
             ExportSheet(model: ExportModel())
         }
     }
 
+    private var activeSubpage: SettingsSubpage? {
+        guard let subpage, subpage.category == category else { return nil }
+        return subpage
+    }
+
+    private func openSubpage(_ page: SettingsSubpage) {
+        subpage = page
+    }
+
     @ViewBuilder
     private var detail: some View {
+        if let active = activeSubpage {
+            SettingsSubpageScaffold(
+                categoryTitle: category.title,
+                title: active.title,
+                onBack: { subpage = nil },
+                content: { detailContent(subpage: active) },
+            )
+        } else {
+            detailContent(subpage: nil)
+        }
+    }
+
+    @ViewBuilder
+    private func detailContent(subpage: SettingsSubpage?) -> some View {
         switch category {
         case .app:
             AppSettingsView(model: model)
@@ -138,17 +171,17 @@ struct SettingsView: View {
         case .search:
             SearchSettingsView(model: model)
         case .proxy:
-            ProxySettingsView(model: model)
+            ProxySettingsView(model: model, subpage: subpage, onOpen: openSubpage)
         case .classifier:
-            ClassifierSettingsView(model: model)
+            ClassifierSettingsView(model: model, subpage: subpage, onOpen: openSubpage)
         case .mcp:
-            MCPSettingsView(model: model)
+            MCPSettingsView(model: model, subpage: subpage, onOpen: openSubpage)
         case .rss:
-            RSSSettingsView(model: model)
+            RSSSettingsView(model: model, subpage: subpage, onOpen: openSubpage)
         case .tasks:
             TasksSettingsView(model: model)
         case .prompts:
-            PromptsSettingsView(model: model)
+            PromptsSettingsView(model: model, subpage: subpage, onOpen: openSubpage)
         case .data:
             dataDetail
         }

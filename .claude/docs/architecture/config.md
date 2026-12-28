@@ -26,9 +26,10 @@
 - 保存沿用 `ConfigManager.apply`：整份 YAML 编码、保留未知顶层键、`config.yaml.bak` 备份、重载并写 `agent-gateway.yaml`；`search` 段随配置模型一起编码
 - 列表/映射编辑器：`SettingsStringList`（占位符不占左列）、`SettingsAppList`（排除应用通过 `NSOpenPanel` 选择 `.app`）、`SettingsBuiltinLanguageList`（项目图内置语言固定展示、不可删除；全选对应空列表）、`SettingsToolDefaultsEditor`（工具/参数联动下拉）、`SettingsMapEditor`（`synonyms`、provider `aliases`）；对象数组（RSS 源、提供方、输出规则、安全分类器适配器及其客户端匹配、定时任务）为卡片编辑
 - 提示词模板页 `PromptsSettingsView` 与 `PromptDraftStore` 读写 `~/.config/utility/prompts/<feature>.md`（不存 `config.yaml`），按 `PromptCatalog` 分组、校验占位符与 JSON 输出键；旧 `translation.prompt` 与 `prompts.templates` 已移除，不提供兼容读取
-- 安全分类器规则页 `ClassifierSettingsView` 与 `ClassifierRuleStore` 读写 `~/.config/utility/classifier/` 下的 YAML 通用规则文件（不存 `config.yaml`，目录按需创建，不存在时使用内置规则）：校验时把当前草稿写入临时 staging 目录并调用 `agent-gateway classifier validate --user-dir <staging>`，保存时写入规则目录并把删除文件移入废纸篓；修改后由网关热加载。适配器配置在模型代理页的“安全分类器适配器”列表编辑：内置项带标记、可启停不可删除，自定义项可新增/编辑/删除；表单字段校验唯一 id、标签格式、阈值范围与类别正则
+- 安全分类器页 `ClassifierSettingsView` 根页保留 `classifierModel` 与「更多设置」入口；适配器子页编辑 `modelProxy.classifierAdapters`（内置项带标记、可启停不可删除，自定义项可新增/编辑/删除，校验唯一 id、标签格式、阈值范围与类别正则）；规则子页由 `ClassifierRuleStore` 读写 `~/.config/utility/classifier/` 下的 YAML 通用规则文件（不存 `config.yaml`，目录按需创建，不存在时使用内置规则）：校验时把当前草稿写入临时 staging 目录并调用 `agent-gateway classifier validate --user-dir <staging>`，保存时写入规则目录并把删除文件移入废纸篓；修改后由网关热加载
 - 文案只在 `Sources/Resources/<lang>.json` 的 `settings.*` 命名空间，改后 `python3 scripts/gen-l10n.py`
-- 隔离验证：`utility settings-check --coverage --roundtrip --render <dir>` 配合 `scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）；`--roundtrip` 会校验当前 HOME 与系统账户 HOME 不同，否则拒绝执行；`--render` 离屏渲染各分类 PNG
+- 设置窗口 `SettingsView` 侧栏保持 15 个分类，长页面通过 `SettingsSubpage`（`SettingsSubpage.swift`）在分类根页内进入二级子页，子页壳 `SettingsSubpageScaffold` 提供返回与面包屑，根页用 `SettingsNavigationRow` 列出「更多设置」：模型代理根页保留基础代理项，子页为上游 AI 服务/费用计价/输出过滤/客户端文本；安全分类器根页保留分类模型，子页为适配器/规则；MCP 根页保留服务与笔记索引，子页为嵌入与检索/记忆与神经元/大脑与摘要/同义词与工具默认；RSS 根页保留日报基础项，子页为抓取与摘要/质量过滤/订阅源；提示词模板根页按 `PromptCatalog` 分组列出，点击进入该组编辑子页
+- 隔离验证：`utility settings-check --coverage --roundtrip --render <dir>` 配合 `scripts/e2e-settings.sh`（临时 `HOME` + `CFFIXED_USER_HOME`，不触碰生产配置）；`--roundtrip` 会校验当前 HOME 与系统账户 HOME 不同，否则拒绝执行；`--render` 离屏渲染各分类及 `SettingsSubpage.renderable` 子页 PNG
 
 ## 类型边界（ConfigValue）
 

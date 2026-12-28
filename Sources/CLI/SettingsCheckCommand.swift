@@ -46,36 +46,59 @@ struct SettingsCheckCommand: ParsableCommand {
         let model = SettingsModel(config: ConfigManager.shared.config)
         var rendered = 0
         for category in SettingsCategory.allCases {
-            let hosting = NSHostingView(
-                rootView: SettingsView(model: model, initialCategory: category)
+            try renderView(
+                SettingsView(model: model, initialCategory: category),
+                name: category.rawValue,
+                to: directory,
             )
-            let frame = NSRect(x: 0, y: 0, width: 1040, height: 720)
-            hosting.frame = frame
-            let window = NSWindow(
-                contentRect: frame,
-                styleMask: [.borderless],
-                backing: .buffered,
-                defer: false,
-            )
-            window.contentView = hosting
-            window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-            window.orderFrontRegardless()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            hosting.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
-                throw ValidationError("cannot allocate bitmap for \(category.rawValue)")
-            }
-            hosting.cacheDisplay(in: hosting.bounds, to: rep)
-            guard let png = rep.representation(using: .png, properties: [:]) else {
-                throw ValidationError("cannot encode PNG for \(category.rawValue)")
-            }
-            let file = directory.appendingPathComponent("\(category.rawValue).png")
-            try png.write(to: file)
-            window.orderOut(nil)
             rendered += 1
         }
-        print("render: \(rendered) categories -> \(directory.path)")
+        for subpage in SettingsSubpage.renderable {
+            try renderView(
+                SettingsView(
+                    model: model,
+                    initialCategory: subpage.category,
+                    initialSubpage: subpage,
+                ),
+                name: subpage.slug,
+                to: directory,
+            )
+            rendered += 1
+        }
+        print("render: \(rendered) pages -> \(directory.path)")
+    }
+
+    @MainActor
+    private func renderView<Content: View>(
+        _ view: Content,
+        name: String,
+        to directory: URL,
+    ) throws {
+        let hosting = NSHostingView(rootView: view)
+        let frame = NSRect(x: 0, y: 0, width: 1040, height: 720)
+        hosting.frame = frame
+        let window = NSWindow(
+            contentRect: frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false,
+        )
+        window.contentView = hosting
+        window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else {
+            throw ValidationError("cannot allocate bitmap for \(name)")
+        }
+        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else {
+            throw ValidationError("cannot encode PNG for \(name)")
+        }
+        let file = directory.appendingPathComponent("\(name).png")
+        try png.write(to: file)
+        window.orderOut(nil)
     }
 
     @MainActor

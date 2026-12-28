@@ -55,6 +55,7 @@
 
 ## 进行中
 
+- 2026-12-28 设置页二级子页重构完成（已获用户确认与提交授权）：侧栏保持 15 个分类，长页面基础项留在根页、其余收入「更多设置」二级子页并可返回；`SettingsSubpage`/`SettingsSubpageScaffold`/`SettingsNavigationRow` 新增于 `Sources/App/Settings/SettingsSubpage.swift`。模型代理根页保留基础代理项，子页为上游 AI 服务/费用计价/输出过滤/客户端文本；安全分类器改名为分类器根页（保留 `classifierModel`），适配器与规则迁入子页；MCP 根页保留服务与笔记索引，子页为嵌入与检索/记忆与神经元/大脑与摘要/同义词与工具默认；RSS 根页保留日报基础项，子页为抓取与摘要/内容质量评分/订阅源；提示词模板根页按分组列出并进入分组编辑子页。`settings-check --render` 扩展为 15 分类 + 20 子页（35 PNG），中英文 i18n、架构与双语文档同步；未部署生产。
 - 2026-12-23 两仓重复代码收敛 T1-T10 完成并随 Utility 1.3.26 部署核验：生产 venv 25 个修改/新增 gateway 模块与源码一致，48 个提示词、16 份 bundle 契约一致，wheel 含 `config_defaults.py`/`parsers/common.py`/`memory/backup.py`；9001 `/health` ok、8613 HTTP 200，启动后 `server.log`/`debug.log` 无 ERROR/Traceback；用户已授权提交并推送。
 - 2026-12-23 记忆锚点相关性本地化已随 Utility 1.3.25 部署并核验；两仓改动已提交并推送（gateway 1425217 / utility afbc018）；`backfill_fact_embeddings.py --apply` 已于 2026-12-24 执行，生产 405 条事实嵌入全量完成（备份 `memory_graph.pre-fact-embeddings-20261224111107.sqlite`）。
 - 2026-12-23 冷层空正文已闭环：存量 1,021 条回填完成且自 2026-11-09 起不再产生；新增回填脚本与测试已提交（gateway 9153cdf）。
@@ -73,6 +74,7 @@
 
 | 时间 | 命令 | 结果 |
 | --- | --- | --- |
+| 2026-12-28 | 设置页二级子页重构验证 | `swift build` exit 0；`bash scripts/run-tests.sh` 356 tests 0 failures、9/9 checks、overfitting 696 files 0、dynamic access 2 hits 白名单；`bash scripts/e2e-settings.sh` coverage 122/122、roundtrip ok、render 35 pages（15 分类+20 子页，含指定子页 PNG 存在检查）、production hashes unchanged；`check-l10n-contract.py` 808 keys 0 warnings、`check-docs.py` 52 files、`swift-format lint --strict` 改动文件 exit 0；离屏截图抽查根页/子页布局正常（L1/L2） |
 | 2026-12-26 | VM 真实 Utility.app 本地端到端（隔离 HOME，wheel 真装） | `LOCAL_E2E_OK`：GatewayInstaller 安装 wheel 后 MCP 启动，memory/scheduler/edge 就绪；个人 remember/recall/memory_get、project_lookup/impact（project_id/path）、unregistered denied、agent 模式 watcher 增量；e2e-task/rss-daily/mcp-summary 输出落盘；重启恢复与优雅退出清子进程（L3） |
 | 2026-12-26 | VM 多租户/多用户 JWT E2E（双租户×双用户，app 安装 venv wheel） | `MT_E2E_OK`：personal/tenant_public/authorized/global 隔离与跨租户拒绝、SQLite/Qdrant/projects 隔离、项目白名单、LLM profile 路由、scheduler 每租户 IPC/状态/日志输出隔离；角色直启（L2，宿主无 GATEWAY_TENANTS 守护入口） |
 | 2026-12-26 | gateway 全量门禁 | `Ran 2033 tests ... OK (skipped=1)`；ruff format 565 / ruff check、mypy 254 source files、`--check-contracts`、`--check-config-schema`、overfitting 661 files 0、`git diff --check` 均退出 0（L1/L2） |

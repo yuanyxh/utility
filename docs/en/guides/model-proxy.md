@@ -4,7 +4,7 @@ The model proxy (Token Proxy) is a local reverse proxy between an agent client a
 
 ## Enable and connect
 
-1. In Settings → Model Proxy (or `config.yaml`), enable the proxy, add providers, and set `classifierModel`:
+1. In Settings → Model Proxy (or `config.yaml`), enable the proxy, add providers under Settings → Model Proxy → Upstream AI Services, and set `classifierModel` under Settings → Safety Classifier:
 
 ```yaml
 modelProxy:
@@ -67,7 +67,7 @@ In the menu bar → Model Proxy submenu, click a provider to make it the default
 
 ## Content governance
 
-All capabilities are toggleable in Settings → Model Proxy:
+All capabilities are toggleable in Settings → Model Proxy and its subpages:
 
 | Capability | Key | Default | Behavior |
 | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ Safety-classifier requests are identified by adapters in `modelProxy.classifierA
 - The adapter `request` settings control thinking, the `max_tokens` floor, and shape checks; `extract` controls action extraction from the transcript; `response` controls verdict parsing, repair, and the one-time retry
 - The local response format follows the adapter `apiFormat` (`anthropic` or `openai`)
 
-All adapters share generic rules under `~/.config/utility/classifier/`, which can override or extend the built-in rules and reload automatically. See [Safety classifier rules](local-classifier.md) for the directory layout, conditions, and adapter fields. Enable or disable built-in adapters and add custom ones under Settings → Model Proxy → Safety Classifier Adapters.
+All adapters share generic rules under `~/.config/utility/classifier/`, which can override or extend the built-in rules and reload automatically. See [Safety classifier rules](local-classifier.md) for the directory layout, conditions, and adapter fields. Enable or disable built-in adapters and add custom ones under Settings → Safety Classifier → Adapters.
 
 ## Usage and logs
 

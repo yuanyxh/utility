@@ -30,14 +30,16 @@ The Settings sidebar has 15 categories covering every configuration key:
 | Project Graph | `graph` | Indexing switch and languages |
 | Web Search | `search` | Search timeout and concurrency |
 | Model Proxy | `modelProxy` | Proxy, upstreams, routing, content governance |
-| Claude Safety Classifier | Separate files | Edits YAML rules under `~/.config/utility/classifier/` |
+| Safety Classifier | `modelProxy.classifierModel`, `modelProxy.classifierAdapters`, separate files | Classifier model, adapters, and YAML rules under `~/.config/utility/classifier/` |
 | MCP Service | `mcp` | Memory, retrieval, neural network, summaries, paths |
 | RSS | `rss` | Feeds, daily digest, quality scoring |
 | Scheduled Tasks | `tasks` | Task list |
 | Prompt Templates | Separate files | Edits `~/.config/utility/prompts/<feature>.md` |
 | Data & Migration | — | Export user data |
 
-Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save. The Prompt Templates page writes override files and never touches `config.yaml`; the Claude Safety Classifier page writes independent rule files and validates them against the gateway before saving.
+The sidebar keeps 15 categories; long pages such as Model Proxy, Safety Classifier, MCP Service, RSS, and Prompt Templates keep primary options on the category page and move the rest into subpages under More Settings, with a back button at the top of each subpage.
+
+Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save. The Prompt Templates page writes override files and never touches `config.yaml`; the Rules subpage of Safety Classifier writes independent rule files and validates them against the gateway before saving.
 
 ## Application and general
 

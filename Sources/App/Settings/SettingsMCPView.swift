@@ -2,8 +2,26 @@ import SwiftUI
 
 struct MCPSettingsView: View {
     @ObservedObject var model: SettingsModel
+    let subpage: SettingsSubpage?
+    let onOpen: (SettingsSubpage) -> Void
 
+    @ViewBuilder
     var body: some View {
+        switch subpage {
+        case .mcpEmbedding:
+            embeddingPage
+        case .mcpMemory:
+            memoryPage
+        case .mcpBrain:
+            brainPage
+        case .mcpTools:
+            toolsPage
+        default:
+            rootPage
+        }
+    }
+
+    private var rootPage: some View {
         Form {
             Section(L10n.Settings.groupMcp) {
                 SettingsHint(L10n.Settings.hintMcpService)
@@ -57,6 +75,19 @@ struct MCPSettingsView: View {
                 )
             }
 
+            Section(L10n.Settings.groupMoreSettings) {
+                ForEach(SettingsSubpage.mcpPages, id: \.self) { page in
+                    SettingsNavigationRow(title: page.title) {
+                        onOpen(page)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var embeddingPage: some View {
+        Form {
             Section(L10n.Settings.groupMcpEmbedder) {
                 SettingsHint(L10n.Settings.hintMcpEmbedder)
                 SettingsTextField(
@@ -78,6 +109,30 @@ struct MCPSettingsView: View {
                 )
             }
 
+            Section(L10n.Settings.groupMcpRanking) {
+                SettingsHint(L10n.Settings.hintMcpRanking)
+                SettingsDoubleField(
+                    title: L10n.Settings.fieldMcpRankRecency,
+                    value: model.mcpBinding(\.rankSignalRecency),
+                    help: L10n.Settings.helpMcpRankRecency,
+                )
+                SettingsDoubleField(
+                    title: L10n.Settings.fieldMcpRankAccess,
+                    value: model.mcpBinding(\.rankSignalAccess),
+                    help: L10n.Settings.helpMcpRankAccess,
+                )
+                SettingsDoubleField(
+                    title: L10n.Settings.fieldMcpRankQuality,
+                    value: model.mcpBinding(\.rankSignalQuality),
+                    help: L10n.Settings.helpMcpRankQuality,
+                )
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var memoryPage: some View {
+        Form {
             Section(L10n.Settings.groupMcpMemory) {
                 SettingsHint(L10n.Settings.hintMcpMemory)
                 SettingsIntField(
@@ -99,25 +154,6 @@ struct MCPSettingsView: View {
                     title: L10n.Settings.fieldMcpMaxSummariesPerEpisode,
                     value: model.mcpBinding(\.memoryMaxSummariesPerEpisode),
                     help: L10n.Settings.helpMcpMaxSummariesPerEpisode,
-                )
-            }
-
-            Section(L10n.Settings.groupMcpRanking) {
-                SettingsHint(L10n.Settings.hintMcpRanking)
-                SettingsDoubleField(
-                    title: L10n.Settings.fieldMcpRankRecency,
-                    value: model.mcpBinding(\.rankSignalRecency),
-                    help: L10n.Settings.helpMcpRankRecency,
-                )
-                SettingsDoubleField(
-                    title: L10n.Settings.fieldMcpRankAccess,
-                    value: model.mcpBinding(\.rankSignalAccess),
-                    help: L10n.Settings.helpMcpRankAccess,
-                )
-                SettingsDoubleField(
-                    title: L10n.Settings.fieldMcpRankQuality,
-                    value: model.mcpBinding(\.rankSignalQuality),
-                    help: L10n.Settings.helpMcpRankQuality,
                 )
             }
 
@@ -184,7 +220,12 @@ struct MCPSettingsView: View {
                     help: L10n.Settings.helpNeuronOrphanLlmPairs,
                 )
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var brainPage: some View {
+        Form {
             Section(L10n.Settings.groupMcpBrain) {
                 SettingsHint(L10n.Settings.hintBrainV3)
                 SettingsPicker(
@@ -249,7 +290,12 @@ struct MCPSettingsView: View {
                     help: L10n.Settings.helpMcpExcludeTags,
                 )
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var toolsPage: some View {
+        Form {
             Section(L10n.Settings.groupMcpSynonyms) {
                 SettingsHint(L10n.Settings.hintMcpSynonyms)
                 SettingsMapEditor(

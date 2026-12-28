@@ -2,8 +2,24 @@ import SwiftUI
 
 struct RSSSettingsView: View {
     @ObservedObject var model: SettingsModel
+    let subpage: SettingsSubpage?
+    let onOpen: (SettingsSubpage) -> Void
 
+    @ViewBuilder
     var body: some View {
+        switch subpage {
+        case .rssFetch:
+            fetchPage
+        case .rssQuality:
+            qualityPage
+        case .rssFeeds:
+            feedsPage
+        default:
+            rootPage
+        }
+    }
+
+    private var rootPage: some View {
         Form {
             Section(L10n.Settings.groupRssDaily) {
                 SettingsHint(L10n.Settings.hintRssDaily)
@@ -28,6 +44,22 @@ struct RSSSettingsView: View {
                     isOn: $model.config.rss.daily.markRead,
                     help: L10n.Settings.helpRssMarkRead,
                 )
+            }
+
+            Section(L10n.Settings.groupMoreSettings) {
+                ForEach(SettingsSubpage.rssPages, id: \.self) { page in
+                    SettingsNavigationRow(title: page.title) {
+                        onOpen(page)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var fetchPage: some View {
+        Form {
+            Section(L10n.Settings.groupRssFetch) {
                 SettingsIntField(
                     title: L10n.Settings.fieldRssMaxConcurrency,
                     value: $model.config.rss.daily.maxConcurrency,
@@ -79,7 +111,12 @@ struct RSSSettingsView: View {
                     help: L10n.Settings.helpRssFilterTypes,
                 )
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var qualityPage: some View {
+        Form {
             Section(L10n.Settings.groupRssQuality) {
                 SettingsHint(L10n.Settings.hintRssQuality)
                 SettingsPicker(
@@ -136,7 +173,12 @@ struct RSSSettingsView: View {
                     }
                 }
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    private var feedsPage: some View {
+        Form {
             Section(L10n.Settings.groupRssFeeds) {
                 SettingsHint(L10n.Settings.hintRssFeeds)
                 FeedsEditor(feeds: $model.config.rss.feeds)

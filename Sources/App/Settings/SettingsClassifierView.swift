@@ -4,13 +4,69 @@ import SwiftUI
 struct ClassifierSettingsView: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var store: ClassifierRuleStore
+    let subpage: SettingsSubpage?
+    let onOpen: (SettingsSubpage) -> Void
 
-    init(model: SettingsModel) {
+    init(
+        model: SettingsModel,
+        subpage: SettingsSubpage?,
+        onOpen: @escaping (SettingsSubpage) -> Void,
+    ) {
         self.model = model
         _store = ObservedObject(wrappedValue: model.classifierStore)
+        self.subpage = subpage
+        self.onOpen = onOpen
     }
 
+    @ViewBuilder
     var body: some View {
+        switch subpage {
+        case .classifierAdapters:
+            adaptersPage
+        case .classifierRules:
+            rulesPage
+        default:
+            rootPage
+        }
+    }
+
+    private var rootPage: some View {
+        Form {
+            Section(L10n.Settings.groupClassifier) {
+                SettingsHint(L10n.Settings.hintClassifierIntro)
+                SettingsTextField(
+                    title: L10n.Settings.fieldProxyClassifierModel,
+                    text: model.proxyBinding(\.classifierModel),
+                    prompt: L10n.Settings.placeholderModelId,
+                    help: L10n.Settings.helpProxyClassifierModel,
+                )
+                SettingsHint(L10n.Settings.hintRestartRequired)
+            }
+
+            Section(L10n.Settings.groupMoreSettings) {
+                ForEach(SettingsSubpage.classifierPages, id: \.self) { page in
+                    SettingsNavigationRow(title: page.title) {
+                        onOpen(page)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var adaptersPage: some View {
+        Form {
+            Section(L10n.Settings.groupClassifierAdapters) {
+                SettingsHint(L10n.Settings.hintClassifierAdapters)
+                ClassifierAdaptersEditor(
+                    adapters: model.proxyBinding(\.classifierAdapters),
+                )
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var rulesPage: some View {
         Form {
             Section(L10n.Settings.groupClassifierRules) {
                 SettingsHint(L10n.Settings.hintClassifierRulesIntro)
@@ -216,5 +272,267 @@ private struct ClassifierRuleCard: View {
             RoundedRectangle(cornerRadius: 6)
                 .fill(Color.secondary.opacity(0.06))
         )
+    }
+}
+
+private struct ClassifierAdaptersEditor: View {
+    @Binding var adapters: [ClassifierAdapterConfig]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+            if adapters.isEmpty {
+                Text(L10n.Settings.emptyEntries)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            ForEach(adapters.indices, id: \.self) { index in
+                if adapters[index].builtin {
+                    ClassifierAdapterCard(
+                        index: index,
+                        adapter: $adapters[index],
+                        onDelete: nil,
+                    )
+                } else {
+                    ClassifierAdapterCard(
+                        index: index,
+                        adapter: $adapters[index],
+                        onDelete: { adapters.remove(at: index) },
+                    )
+                }
+            }
+            Button {
+                adapters.append(ClassifierAdapterConfig())
+            } label: {
+                Label(L10n.Settings.addItem, systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct ClassifierAdapterCard: View {
+    let index: Int
+    @Binding var adapter: ClassifierAdapterConfig
+    let onDelete: (() -> Void)?
+
+    private var title: String {
+        let name = adapter.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { return name }
+        let id = adapter.id.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !id.isEmpty { return id }
+        return "\(L10n.Settings.fieldAdapterName) \(index + 1)"
+    }
+
+    var body: some View {
+        SettingsCard(title: title, onDelete: onDelete) {
+            if adapter.builtin {
+                Text(L10n.Settings.badgeBuiltin)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterName,
+                text: $adapter.name,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterId,
+                text: $adapter.id,
+                help: L10n.Settings.helpAdapterId,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterEnabled,
+                isOn: $adapter.enabled,
+            )
+            SettingsPicker(
+                title: L10n.Settings.fieldAdapterApiFormat,
+                selection: Binding(
+                    get: { adapter.apiFormat.rawValue },
+                    set: {
+                        let newFormat = ProxyAPIFormat(rawValue: $0) ?? .anthropic
+                        guard newFormat != adapter.apiFormat else { return }
+                        adapter.apiFormat = newFormat
+                        if newFormat == .openai {
+                            if adapter.response.passStopReasons == ["end_turn", "stop_sequence"] {
+                                adapter.response.passStopReasons = ["stop"]
+                            }
+                            if adapter.response.refusalStopReason == "refusal" {
+                                adapter.response.refusalStopReason = "content_filter"
+                            }
+                        } else {
+                            if adapter.response.passStopReasons == ["stop"] {
+                                adapter.response.passStopReasons = ["end_turn", "stop_sequence"]
+                            }
+                            if adapter.response.refusalStopReason == "content_filter" {
+                                adapter.response.refusalStopReason = "refusal"
+                            }
+                        }
+                    },
+                ),
+                help: L10n.Settings.helpAdapterApiFormat,
+            ) {
+                Text("anthropic").tag("anthropic")
+                Text("openai").tag("openai")
+            }
+            SettingsTextArea(
+                title: L10n.Settings.fieldAdapterRewriteInstruction,
+                text: $adapter.rewriteInstruction,
+                help: L10n.Settings.helpAdapterRewriteInstruction,
+            )
+            SettingsHelpHeader(
+                title: L10n.Settings.groupAdapterClients,
+                help: L10n.Settings.helpAdapterClients,
+            )
+            ClientMatchersEditor(clients: $adapter.clients)
+            SettingsHelpHeader(
+                title: L10n.Settings.groupAdapterRequest,
+                help: L10n.Settings.helpAdapterRequest,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterBypassRewrites,
+                isOn: $adapter.request.bypassRewrites,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterDisableThinking,
+                isOn: $adapter.request.disableThinking,
+            )
+            SettingsIntField(
+                title: L10n.Settings.fieldAdapterMinMaxTokens,
+                value: $adapter.request.minMaxTokens,
+            )
+            SettingsIntField(
+                title: L10n.Settings.fieldAdapterMaxMessages,
+                value: $adapter.request.maxMessages,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterAllowStream,
+                isOn: $adapter.request.allowStream,
+            )
+            SettingsToggle(
+                title: L10n.Settings.fieldAdapterAllowTools,
+                isOn: $adapter.request.allowTools,
+            )
+            SettingsHelpHeader(
+                title: L10n.Settings.groupAdapterExtract,
+                help: L10n.Settings.helpAdapterExtract,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterMessageRole,
+                text: $adapter.extract.messageRole,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterTextBlockType,
+                text: $adapter.extract.textBlockType,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterTranscriptStart,
+                text: $adapter.extract.transcriptStartTag,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterTranscriptEnd,
+                text: $adapter.extract.transcriptEndTag,
+            )
+            SettingsStringList(
+                title: L10n.Settings.fieldAdapterSkipKeys,
+                items: $adapter.extract.skipKeys,
+            )
+            SettingsHelpHeader(
+                title: L10n.Settings.groupAdapterResponse,
+                help: L10n.Settings.helpAdapterResponse,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterSeverityTag,
+                text: $adapter.response.severityTag,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterCategoryTag,
+                text: $adapter.response.categoryTag,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterThinkingTag,
+                text: $adapter.response.thinkingTag,
+            )
+            SettingsIntField(
+                title: L10n.Settings.fieldAdapterThreshold,
+                value: $adapter.response.threshold,
+            )
+            SettingsIntField(
+                title: L10n.Settings.fieldAdapterMaxSeverity,
+                value: $adapter.response.maxSeverity,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterCategoryPattern,
+                text: $adapter.response.categoryPattern,
+            )
+            SettingsStringList(
+                title: L10n.Settings.fieldAdapterPassStopReasons,
+                items: $adapter.response.passStopReasons,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterRefusalStopReason,
+                text: $adapter.response.refusalStopReason,
+            )
+            SettingsTextField(
+                title: L10n.Settings.fieldAdapterDefaultCategory,
+                text: $adapter.response.defaultBlockCategory,
+            )
+        }
+    }
+}
+
+private struct ClientMatchersEditor: View {
+    @Binding var clients: [ClientMatcherConfig]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+            if clients.isEmpty {
+                Text(L10n.Settings.emptyEntries)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            ForEach(clients.indices, id: \.self) { index in
+                ClientMatcherCard(
+                    index: index,
+                    client: $clients[index],
+                    onDelete: { clients.remove(at: index) },
+                )
+            }
+            Button {
+                clients.append(ClientMatcherConfig())
+            } label: {
+                Label(L10n.Settings.addItem, systemImage: "plus")
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct ClientMatcherCard: View {
+    let index: Int
+    @Binding var client: ClientMatcherConfig
+    let onDelete: () -> Void
+
+    private var title: String {
+        let name = client.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "\(L10n.Settings.fieldClientName) \(index + 1)" : name
+    }
+
+    var body: some View {
+        SettingsCard(title: title, onDelete: onDelete) {
+            SettingsTextField(
+                title: L10n.Settings.fieldClientName,
+                text: $client.name,
+                help: L10n.Settings.helpClientName,
+            )
+            SettingsStringList(
+                title: L10n.Settings.fieldClientUserAgents,
+                items: $client.userAgentContains,
+                help: L10n.Settings.helpClientUserAgents,
+            )
+            SettingsStringList(
+                title: L10n.Settings.fieldClientHeaders,
+                items: $client.headerPresent,
+                help: L10n.Settings.helpClientHeaders,
+            )
+        }
     }
 }

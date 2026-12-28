@@ -56,7 +56,7 @@ In auto mode the input language is detected first: input in `firstLang` translat
 
 ## Custom prompts
 
-Translation uses the built-in `translate` and `translate_auto` prompts. Edit them in Settings → Prompt Templates → translation group, or override files as described in [Prompt templates](prompts.md). Changes apply immediately without restarting.
+Translation uses the built-in `translate` and `translate_auto` prompts. Edit them in Settings → Prompt Templates → Translation, or override files as described in [Prompt templates](prompts.md). Changes apply immediately without restarting.
 
 ## Troubleshooting
 

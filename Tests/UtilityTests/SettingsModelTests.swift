@@ -825,6 +825,29 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(SettingsCheckCommand.isIsolatedHome(current: "/tmp/home", real: "/Users/demo"))
     }
 
+    func testSettingsSubpagesCoverLongPagesWithUniqueSlugs() {
+        let subpages = SettingsSubpage.renderable
+        XCTAssertEqual(subpages.count, 20)
+        XCTAssertEqual(Set(subpages.map(\.slug)).count, subpages.count)
+        XCTAssertTrue(subpages.allSatisfy { !$0.title.isEmpty && !$0.slug.isEmpty })
+        for page in SettingsSubpage.proxyPages {
+            XCTAssertEqual(page.category, .proxy)
+        }
+        for page in SettingsSubpage.classifierPages {
+            XCTAssertEqual(page.category, .classifier)
+        }
+        for page in SettingsSubpage.mcpPages {
+            XCTAssertEqual(page.category, .mcp)
+        }
+        for page in SettingsSubpage.rssPages {
+            XCTAssertEqual(page.category, .rss)
+        }
+        XCTAssertEqual(
+            subpages.filter { $0.category == .prompts }.count,
+            PromptCatalog.shared.groupedEntries.count,
+        )
+    }
+
     func testTaskExecAccessorsRoundTrip() {
         let cases: [(TaskExecConfig, String)] = [
             (.sh("echo 1"), "sh"),

@@ -56,7 +56,7 @@ OCR 使用 macOS Vision 框架在后台线程识别截图，选区只包含你�
 
 ## 自定义提示词
 
-翻译使用内置提示词 `translate` 与 `translate_auto`。在设置 → 提示词模板 → 翻译分组中编辑，或按[提示词模板](prompts.md)说明覆盖到 `~/.config/utility/prompts/`。修改立即生效，无需重启。
+翻译使用内置提示词 `translate` 与 `translate_auto`。在设置 → 提示词模板 → 翻译 中编辑，或按[提示词模板](prompts.md)说明覆盖到 `~/.config/utility/prompts/`。修改立即生效，无需重启。
 
 ## 故障排查
 

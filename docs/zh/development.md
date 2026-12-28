@@ -58,7 +58,7 @@ bash scripts/e2e-settings.sh
 隔离验证脚本使用临时 `HOME` 与 `CFFIXED_USER_HOME`，不会触碰真实配置：
 
 - `bash scripts/e2e-isolated.sh`：临时 HOME 中运行 `utility -a`，验证首次建图、watcher 增量与 `project_lookup` / `project_impact`
-- `bash scripts/e2e-settings.sh`：运行 `settings-check --coverage --roundtrip --render`，断言配置覆盖、保存往返、未知键保留、非法值拒绝与 15 个分类离屏渲染，并比对生产配置未被修改
+- `bash scripts/e2e-settings.sh`：运行 `settings-check --coverage --roundtrip --render`，断言配置覆盖、保存往返、未知键保留、非法值拒绝与 15 个分类及 20 个子页离屏渲染（共 35 张 PNG），并比对生产配置未被修改
 
 ## 契约同步
 
