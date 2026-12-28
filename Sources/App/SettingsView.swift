@@ -11,6 +11,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case graph
     case search
     case proxy
+    case classifier
     case mcp
     case rss
     case tasks
@@ -30,6 +31,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .graph: L10n.Settings.groupGraph
         case .search: L10n.Settings.groupSearch
         case .proxy: L10n.Settings.groupProxy
+        case .classifier: L10n.Settings.groupClassifierRules
         case .mcp: L10n.Settings.groupMcp
         case .rss: L10n.Settings.groupRss
         case .tasks: L10n.Settings.groupTasks
@@ -49,6 +51,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .graph: "square.stack.3d.up"
         case .search: "magnifyingglass"
         case .proxy: "network"
+        case .classifier: "checkmark.shield"
         case .mcp: "brain"
         case .rss: "dot.radiowaves.left.and.right"
         case .tasks: "clock"
@@ -136,6 +139,8 @@ struct SettingsView: View {
             SearchSettingsView(model: model)
         case .proxy:
             ProxySettingsView(model: model)
+        case .classifier:
+            ClassifierSettingsView(model: model)
         case .mcp:
             MCPSettingsView(model: model)
         case .rss:

@@ -49,7 +49,8 @@ class CheckDocsInternalFieldsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "guide.md"
             path.write_text(
-                "调用 `service_send`，传 `reply_to`；配置 `mcp.enabled`，引用 `quality_score`。",
+                "调用 `service_send`，传 `reply_to`；配置 `mcp.enabled`，引用 `quality_score`；"
+                "规则可配置 `allowed_write_prefixes` 与 `has_option`。",
                 encoding="utf-8",
             )
             allowed = check_docs.allowed_snake_identifiers()

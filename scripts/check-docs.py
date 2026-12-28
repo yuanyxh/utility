@@ -32,6 +32,32 @@ FIELD_LIST_TRIGGER_RE = re.compile(
 HUMAN_DOCS = ("README.md", "README.zh.md")
 # Public prompt file front-matter keys documented in the prompt guide.
 PUBLIC_PROMPT_META_KEYS = {"json_keys", "placeholders"}
+CLASSIFIER_CONFIG_IDENTIFIERS = {
+    "action_matches",
+    "alias_of",
+    "all_invocations",
+    "allowed_write_prefixes",
+    "any_arg_matches",
+    "any_invocation",
+    "any_option",
+    "arg_matches",
+    "command_prefix",
+    "env_assignments",
+    "env_matches",
+    "except_option",
+    "has_heredoc",
+    "has_option",
+    "has_parse_warning",
+    "has_sensitive_path",
+    "max_action_chars",
+    "max_tokens",
+    "max_transcript_chars",
+    "max_transcript_lines",
+    "python_heredoc",
+    "read_path_matches",
+    "relative_program",
+    "write_path_matches",
+}
 
 
 def markdown_files() -> list[Path]:
@@ -63,7 +89,7 @@ def _collect_property_names(schema: object, out: set[str]) -> None:
 
 def allowed_snake_identifiers() -> set[str]:
     """Identifiers a human doc may show: public tool names/parameters and prompt names."""
-    allowed = set(PUBLIC_PROMPT_META_KEYS)
+    allowed = set(PUBLIC_PROMPT_META_KEYS) | set(CLASSIFIER_CONFIG_IDENTIFIERS)
     tools_path = ROOT / "Sources/Gateway/tools.json"
     if tools_path.is_file():
         tools = json.loads(tools_path.read_text(encoding="utf-8"))

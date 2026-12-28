@@ -14,16 +14,19 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var status: Status = .idle
     @Published private(set) var qualityProfileOptions: [String]
     let promptStore: PromptDraftStore
+    let classifierStore: ClassifierRuleStore
 
     private var languageObserver: NSObjectProtocol?
 
     init(
         config: AppConfig = ConfigManager.shared.config,
         promptStore: PromptDraftStore? = nil,
+        classifierStore: ClassifierRuleStore? = nil,
     ) {
         self.config = config
         qualityProfileOptions = SettingsOptions.qualityProfileNames
         self.promptStore = promptStore ?? PromptDraftStore()
+        self.classifierStore = classifierStore ?? ClassifierRuleStore()
         languageObserver = NotificationCenter.default.addObserver(
             forName: L10n.languageDidChange, object: nil, queue: .main,
         ) { [weak self] _ in
@@ -57,6 +60,8 @@ final class SettingsModel: ObservableObject {
             config = ConfigManager.shared.config
             qualityProfileOptions = SettingsOptions.qualityProfileNames
             promptStore.reload()
+            classifierStore.reload()
+            classifierStore.refreshValidation()
             status = .idle
             EventBus.shared.publish(AppEvent.configReloaded)
         } catch {
@@ -71,8 +76,11 @@ final class SettingsModel: ObservableObject {
         qualityProfileOptions = SettingsOptions.qualityProfileNames
         let errors = duplicateErrors + validate(candidate)
         let promptErrors = promptStore.validateAll()
-        guard errors.isEmpty, promptErrors.isEmpty else {
-            status = .failed((errors + promptErrors).joined(separator: "\n"))
+        let classifierErrors =
+            classifierStore.hasPendingChanges ? classifierStore.validateAll() : []
+        guard errors.isEmpty, promptErrors.isEmpty, classifierErrors.isEmpty else {
+            status = .failed(
+                (errors + promptErrors + classifierErrors).joined(separator: "\n"))
             return
         }
         do {
@@ -85,6 +93,11 @@ final class SettingsModel: ObservableObject {
             }
             guard promptResult.errors.isEmpty else {
                 status = .failed(promptResult.errors.joined(separator: "\n"))
+                return
+            }
+            let classifierResult = classifierStore.applyChanges()
+            guard classifierResult.errors.isEmpty else {
+                status = .failed(classifierResult.errors.joined(separator: "\n"))
                 return
             }
             status = .saved

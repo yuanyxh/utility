@@ -17,7 +17,7 @@ This page lists every Utility configuration key, its default, and common example
 
 ## Settings window
 
-The Settings sidebar has 14 categories covering every configuration key:
+The Settings sidebar has 15 categories covering every configuration key:
 
 | Category | Config sections | Notes |
 | --- | --- | --- |
@@ -30,13 +30,14 @@ The Settings sidebar has 14 categories covering every configuration key:
 | Project Graph | `graph` | Indexing switch and languages |
 | Web Search | `search` | Search timeout and concurrency |
 | Model Proxy | `modelProxy` | Proxy, upstreams, routing, content governance |
+| Claude Safety Classifier | Separate files | Edits YAML rules under `~/.config/utility/classifier/` |
 | MCP Service | `mcp` | Memory, retrieval, neural network, summaries, paths |
 | RSS | `rss` | Feeds, daily digest, quality scoring |
 | Scheduled Tasks | `tasks` | Task list |
 | Prompt Templates | Separate files | Edits `~/.config/utility/prompts/<feature>.md` |
 | Data & Migration | — | Export user data |
 
-Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save. The Prompt Templates page writes override files and never touches `config.yaml`.
+Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save. The Prompt Templates page writes override files and never touches `config.yaml`; the Claude Safety Classifier page writes independent rule files and validates them against the gateway before saving.
 
 ## Application and general
 

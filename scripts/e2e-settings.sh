@@ -69,9 +69,9 @@ if [ "${RENDER:-1}" = "1" ]; then
     RENDER_OUT="$(HOME="$HOME_DIR" CFFIXED_USER_HOME="$HOME_DIR" \
         "$BIN" settings-check --render "$RENDER_DIR" 2>&1)"
     echo "$RENDER_OUT"
-    echo "$RENDER_OUT" | grep -Eq "^render: 14 categories -> "
+    echo "$RENDER_OUT" | grep -Eq "^render: 15 categories -> "
     PNG_COUNT="$(ls "$RENDER_DIR"/*.png 2>/dev/null | wc -l | tr -d ' ')"
-    [ "$PNG_COUNT" = "14" ] || { echo "expected 14 rendered categories, got $PNG_COUNT"; false; }
+    [ "$PNG_COUNT" = "15" ] || { echo "expected 15 rendered categories, got $PNG_COUNT"; false; }
     for png in "$RENDER_DIR"/*.png; do
         [ "$(wc -c < "$png" | tr -d ' ')" -gt 10000 ] || {
             echo "rendered png looks empty: $png"

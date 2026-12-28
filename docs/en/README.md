@@ -20,6 +20,7 @@
 | Scheduled tasks | [guides/scheduled-tasks.md](guides/scheduled-tasks.md) | Cron tasks, execution types, built-in tasks |
 | RSS digest | [guides/rss.md](guides/rss.md) | Feed fetching, quality scoring, summaries, archiving |
 | Model proxy | [guides/model-proxy.md](guides/model-proxy.md) | Local proxy, model routing, token governance, usage |
+| Claude safety classifier | [guides/local-classifier.md](guides/local-classifier.md) | Custom local decision rules for Claude Code safety-classifier requests, conditions, and example configuration |
 | Model pricing | [guides/model-pricing.md](guides/model-pricing.md) | Per-model pricing formulas, daily usage and cost, response note cost |
 | AI memory and MCP | [guides/ai-memory.md](guides/ai-memory.md) | Connect MCP clients, memory tools, notes, daily summary |
 | Project graph | [guides/project-graph.md](guides/project-graph.md) | Agent-mode indexing and symbol query tools |

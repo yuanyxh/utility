@@ -100,9 +100,12 @@ modelProxy:
 Some clients (Claude Code by default) send safety-classification requests that are non-streaming, have no tools, and at most two messages. The proxy handles them specially:
 
 - When a request matches the client allowlist, all content rewrites are skipped (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
-- The model is overridden to `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
+- Local rules are evaluated first: clearly safe read-only actions return an allow verdict locally and clearly dangerous actions return a block verdict with a category, with no upstream request and no token usage; everything else is rewritten into a compact prompt for the upstream model with `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
+- If local rules or plugins fail, the original request is forwarded unchanged
 - Thinking is disabled and an output-token limit below 256 is raised to 256
 - Empty, tagless, or malformed responses trigger one upstream retry; a verdict with a single explicit `<severity>N</severity>` is normalized to strict format, and unrepairable responses pass through unchanged
+
+Local rules live in `~/.config/utility/classifier/`; override or extend the built-in rules there and they reload automatically. See [Claude safety classifier rules](local-classifier.md) for the directory layout, conditions, and example configuration.
 
 Add more client fingerprints with `modelProxy.clientAccel.clients` (any `userAgentContains` and all `headerPresent`); `replaceDefaults: true` disables built-in fingerprints.
 

@@ -100,9 +100,12 @@ modelProxy:
 部分客户端（默认包含 Claude Code）会发送不要求流式、不带工具、最多两条消息的安全分类请求。代理对这类请求做专门处理：
 
 - 命中客户端白名单后跳过全部内容改写（规则注入、工具输出瘦身、去重、注记剥离与响应注记），只保留协议转换与记录
-- 把模型覆盖为 `modelProxy.classifierModel`（启用代理时必填，留空拒绝启动）
+- 先在本地按规则判定：明确安全的只读动作直接返回放行，明确危险的动作直接返回拦截与分类，两者都不请求上游、不消耗 token；其余动作把请求改写为精简提示词后交给上游模型，模型覆盖为 `modelProxy.classifierModel`（启用代理时必填，留空拒绝启动）
+- 本地规则或插件出错时原样转发请求，不改变原有行为
 - 关闭思考，并把过小的输出 token 上限提升到 256
 - 响应为空、无标签或结构异常时重新请求上游一次；携带唯一明确 `<severity>N</severity>` 的裁决会被归一化为严格格式，无法修复时原样透传
+
+本地规则位于 `~/.config/utility/classifier/`，可覆盖或扩展内置规则并自动热加载；目录结构、判定条件与示例配置见[Claude 安全分类器规则](local-classifier.md)。
 
 `modelProxy.clientAccel.clients` 可以追加其他客户端指纹（`userAgentContains` 任意命中且 `headerPresent` 全部存在）；`replaceDefaults: true` 时不加载内置指纹。
 

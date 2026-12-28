@@ -58,7 +58,7 @@ bash scripts/e2e-settings.sh
 Isolated scripts use a temporary `HOME` and `CFFIXED_USER_HOME` and never touch real config:
 
 - `bash scripts/e2e-isolated.sh`: runs `utility -a` under a temporary HOME and verifies first-time graph building, watcher increments, and `project_lookup` / `project_impact`
-- `bash scripts/e2e-settings.sh`: runs `settings-check --coverage --roundtrip --render`, asserting config coverage, save round-trip, unknown-key preservation, invalid-value rejection, and rendering all 14 categories offscreen, then compares production config hashes to confirm it was untouched
+- `bash scripts/e2e-settings.sh`: runs `settings-check --coverage --roundtrip --render`, asserting config coverage, save round-trip, unknown-key preservation, invalid-value rejection, and rendering all 15 categories offscreen, then compares production config hashes to confirm it was untouched
 
 ## Contract synchronization
 
