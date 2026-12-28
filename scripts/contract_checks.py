@@ -217,7 +217,76 @@ def check_graph(graph_path: Path, protocol_path: Path = GRAPH_PROTOCOL) -> list[
                 problems.append(
                     f"extension {key!r}: host {host_map[key]!r} != {expected[key]!r}"
                 )
+    languages = contract.get("languages")
+    if not isinstance(languages, list) or not languages:
+        problems.append("languages missing or empty in graph.json")
+    else:
+        language_set = {str(lang) for lang in languages}
+        if len(language_set) != len(languages):
+            problems.append("languages contains duplicates in graph.json")
+        extension_languages = {str(value) for value in expected.values()}
+        if language_set != extension_languages:
+            problems.append(
+                f"graph.json languages {sorted(language_set)} != extension languages "
+                f"{sorted(extension_languages)}"
+            )
+        protocol_contract = graph_path.parent / "graph-protocol.json"
+        if protocol_contract.is_file():
+            engine = _read_contract(protocol_contract).get("engine", {})
+            protocol_languages = engine.get("languages")
+            if not isinstance(protocol_languages, list):
+                problems.append("graph-protocol.json engine.languages missing")
+            elif {str(lang) for lang in protocol_languages} != language_set:
+                problems.append(
+                    f"graph.json languages {sorted(language_set)} != graph-protocol "
+                    f"engine.languages {sorted(str(lang) for lang in protocol_languages)}"
+                )
+        builtin_constants = (
+            SIBLING_REPO
+            / "src"
+            / "agent_gateway"
+            / "services"
+            / "graph"
+            / "constants.py"
+        )
+        if builtin_constants.is_file():
+            builtin_languages = _gateway_builtin_languages(builtin_constants)
+            if builtin_languages is None:
+                problems.append("gateway graph constants EXTENSIONS missing")
+            elif builtin_languages != language_set:
+                problems.append(
+                    f"graph.json languages {sorted(language_set)} != gateway builtin "
+                    f"{sorted(builtin_languages)}"
+                )
     return problems
+
+
+def _gateway_builtin_languages(constants_path: Path) -> set[str] | None:
+    """Language set of the gateway's built-in graph parsers."""
+    import ast
+
+    try:
+        tree = ast.parse(constants_path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    for node in tree.body:
+        target_name = None
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    target_name = target.id
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            target_name = node.target.id
+        if target_name != "EXTENSIONS" or node.value is None:
+            continue
+        try:
+            value = ast.literal_eval(node.value)
+        except (SyntaxError, ValueError):
+            return None
+        if isinstance(value, dict):
+            return {str(lang) for lang in value.values()}
+        return None
+    return None
 
 
 def check_data(data_path: Path, scope_path: Path = ARCHIVE_SCOPE) -> list[str]:

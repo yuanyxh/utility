@@ -134,5 +134,67 @@ class PromptGroupTamperTests(unittest.TestCase):
         self.assertTrue(any("duplicate group translation" in p for p in problems))
 
 
+class GraphLanguageContractTests(unittest.TestCase):
+    def _check(
+        self,
+        mutate: Callable[[dict[str, Any], dict[str, Any]], None],
+    ) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            contract = json.loads((SRC / "graph.json").read_text(encoding="utf-8"))
+            protocol = json.loads(
+                (SRC / "graph-protocol.json").read_text(encoding="utf-8")
+            )
+            mutate(contract, protocol)
+            (target / "graph.json").write_text(
+                json.dumps(contract), encoding="utf-8"
+            )
+            (target / "graph-protocol.json").write_text(
+                json.dumps(protocol), encoding="utf-8"
+            )
+            return checks.check_graph(target / "graph.json")
+
+    def test_current_contract_passes(self) -> None:
+        problems = self._check(lambda _contract, _protocol: None)
+        self.assertEqual(problems, [])
+
+    def test_missing_languages(self) -> None:
+        def mutate(contract: dict[str, Any], _protocol: dict[str, Any]) -> None:
+            contract.pop("languages", None)
+
+        problems = self._check(mutate)
+        self.assertTrue(any("languages missing" in p for p in problems))
+
+    def test_duplicate_languages(self) -> None:
+        def mutate(contract: dict[str, Any], _protocol: dict[str, Any]) -> None:
+            contract["languages"].append(contract["languages"][0])
+
+        problems = self._check(mutate)
+        self.assertTrue(any("duplicates" in p for p in problems))
+
+    def test_gateway_builtin_drift(self) -> None:
+        if not (
+            checks.SIBLING_REPO
+            / "src/agent_gateway/services/graph/constants.py"
+        ).is_file():
+            self.skipTest("sibling gateway repo unavailable")
+
+        def mutate(contract: dict[str, Any], _protocol: dict[str, Any]) -> None:
+            contract["languages"] = ["python"]
+            for key, value in contract["extensions"].items():
+                if value != "python":
+                    contract["extensions"][key] = "python"
+
+        problems = self._check(mutate)
+        self.assertTrue(any("gateway builtin" in p for p in problems))
+
+    def test_protocol_languages_drift(self) -> None:
+        def mutate(_contract: dict[str, Any], protocol: dict[str, Any]) -> None:
+            protocol["engine"]["languages"].append("rust")
+
+        problems = self._check(mutate)
+        self.assertTrue(any("engine.languages" in p for p in problems))
+
+
 if __name__ == "__main__":
     unittest.main()
