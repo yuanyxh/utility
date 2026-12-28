@@ -30,14 +30,14 @@
 | 项目图 | `graph` | 索引开关与语言 |
 | 联网搜索 | `search` | 搜索超时与并发 |
 | 模型代理 | `modelProxy` | 代理、上游、路由与内容治理 |
-| Claude 安全分类器 | 独立文件 | 编辑 `~/.config/utility/classifier/` 下的 YAML 规则 |
+| 安全分类器规则 | 独立文件 | 编辑 `~/.config/utility/classifier/` 下的 YAML 规则 |
 | MCP 服务 | `mcp` | 记忆、检索、神经网、总结与路径 |
 | RSS | `rss` | 订阅源、日报与质量评分 |
 | 定时任务 | `tasks` | 定时任务列表 |
 | 提示词模板 | 独立文件 | 编辑 `~/.config/utility/prompts/<feature>.md` |
 | 数据与迁移 | — | 导出用户数据 |
 
-保存前会校验取值范围、端口、热键、任务名唯一性、提供方与质量配置等；校验失败不会写盘。提示词模板页写入独立覆盖文件，不进入 `config.yaml`；Claude 安全分类器页写入独立规则文件，并在保存前调用网关校验。
+保存前会校验取值范围、端口、热键、任务名唯一性、提供方与质量配置等；校验失败不会写盘。提示词模板页写入独立覆盖文件，不进入 `config.yaml`；安全分类器规则页写入独立规则文件，并在保存前调用网关校验。
 
 ## 应用与通用
 
@@ -77,6 +77,7 @@ ai:
 | `modelProxy.enabled` | `false` | 是否启动模型代理 |
 | `modelProxy.port` | `0` | 监听端口；`0` 自动选择空闲端口，实际端口见 `~/.config/utility/runtime/proxy.json` |
 | `modelProxy.classifierModel` | `''` | 安全分类器请求使用的模型；启用代理时必填，留空时代理拒绝启动 |
+| `modelProxy.classifierAdapters` | 内置 Claude Code 适配项 | 安全分类器适配器列表；详见下文 |
 | `modelProxy.maxRestarts` | `3` | 进程异常退出后的最大重启次数 |
 | `modelProxy.restartDelayMs` | `2000` | 重启前等待时间（毫秒） |
 | `modelProxy.toolOutputDedup` | `true` | 把内容逐字节相同的重复工具结果折叠为短提示 |
@@ -118,13 +119,20 @@ modelProxy:
         example/your-model: your-model
 ```
 
-`modelProxy.clientAccel` 控制哪些客户端的分类器请求跳过思考阶段：
+`modelProxy.classifierAdapters` 声明安全分类器适配器；所有适配器共享 `~/.config/utility/classifier/` 下的通用层规则。默认模板内置 Claude Code 适配器，可在设置页启停，也可新增自定义适配器。字段：
 
-| 配置键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `modelProxy.clientAccel.enabled` | `true` | 是否启用客户端识别加速 |
-| `modelProxy.clientAccel.replaceDefaults` | `false` | 为 `true` 时不加载内置客户端指纹，仅使用 `clients` |
-| `modelProxy.clientAccel.clients` | `[]` | 追加的客户端条目，包含 `name`、`userAgentContains`、`headerPresent` |
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 唯一标识（小写字母、数字、`.`、`_`、`-`，最长 64 个字符） |
+| `name` | 显示名称 |
+| `builtin` | 是否内置项（内置项不可删除，可停用） |
+| `enabled` | 是否启用 |
+| `apiFormat` | `anthropic` 或 `openai`，决定本地响应与改写请求格式 |
+| `clients` | 客户端匹配列表，字段 `name`、`userAgentContains`、`headerPresent`；任一 UA 子串命中且全部请求头存在 |
+| `request` | 请求形态与调整：`bypassRewrites`、`disableThinking`、`minMaxTokens`、`maxMessages`、`allowStream`、`allowTools` |
+| `extract` | 动作提取：`messageRole`、`textBlockType`、`transcriptStartTag`、`transcriptEndTag`、`skipKeys` |
+| `response` | 裁决解析：`severityTag`、`categoryTag`、`thinkingTag`、`threshold`、`maxSeverity`、`categoryPattern`、`passStopReasons`、`refusalStopReason`、`defaultBlockCategory` |
+| `rewriteInstruction` | 可选；升级到上游时的指令覆盖，留空使用共享 `rewrite.yaml` |
 
 `modelProxy.clientText` 登记客户端自动注入的续写、摘要前缀与标签，用于从用户输入中剔除：
 

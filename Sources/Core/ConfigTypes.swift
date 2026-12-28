@@ -434,24 +434,21 @@ public struct ModelProxyConfig: Codable {
         classifierModel = decodeOr(c, .classifierModel, "")
         outputFilter = decodeOr(c, .outputFilter, OutputFilterConfig())
         pricing = decodeOr(c, .pricing, ModelPricingConfig())
-        clientAccel = try? c.decodeIfPresent(ClientAccelConfig.self, forKey: .clientAccel)
+        classifierAdapters = decodeOr(c, .classifierAdapters, [ClassifierAdapterConfig]())
         clientText = try? c.decodeIfPresent(ClientTextConfig.self, forKey: .clientText)
     }
 
-    /// Client allowlist for classifier acceleration (optional; defaults to built-in when absent, config is **incremental**)
-    var clientAccel: ClientAccelConfig?
+    /// Safety-classifier adapters (config.yaml `modelProxy.classifierAdapters`); all share the rule directory.
+    var classifierAdapters: [ClassifierAdapterConfig] = []
     /// Client-injected text/tag table (optional; defaults to built-in when absent, config is **incremental**)
     var clientText: ClientTextConfig?
 }
 
-/// A client-identity allowlist entry: which clients get classifier thinking-disabled acceleration.
+/// A client-identity allowlist entry for a safety-classifier adapter.
 ///
-/// Client identity is **not a protocol fact**, so no hardcoded fingerprint check appears here — historically
-/// `proxy_protocol._is_claude_code` hardcoded Claude Code via a UA substring/private request header,
-/// so other clients get no acceleration for requests of the same shape (when the upstream model defaults to thinking,
-/// responses take 28-32s, hitting the client timeout and getting key operations blocked). All match conditions are declared by config.
+/// Client identity is not a protocol fact; every match condition is declared by config.
 public struct ClientMatcherConfig: Codable {
-    /// Client name (used only in logs to distinguish matches, and for "same name overrides the default entry")
+    /// Client name (used only in logs to distinguish matches)
     var name: String = ""
     /// Substrings the UA must contain (any one match suffices)
     var userAgentContains: [String] = []
@@ -471,25 +468,129 @@ public struct ClientMatcherConfig: Codable {
     }
 }
 
-/// Client allowlist for classifier acceleration (config.yaml `modelProxy.clientAccel`).
-///
-/// Config is **incremental**: the built-in defaults are always the baseline, and clients declared here are appended (same name overrides).
-/// The only off switch is `enabled`.
-public struct ClientAccelConfig: Codable {
-    var enabled: Bool = true
-    var replaceDefaults: Bool = false
-    var clients: [ClientMatcherConfig] = []
+/// Request-shape policy for one classifier adapter.
+public struct AdapterRequestConfig: Codable {
+    var bypassRewrites: Bool = true
+    var disableThinking: Bool = true
+    var minMaxTokens: Int = 0
+    var maxMessages: Int = 2
+    var allowStream: Bool = false
+    var allowTools: Bool = false
 
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = decodeOr(c, .enabled, true)
-        replaceDefaults = decodeOr(c, .replaceDefaults, false)
-        clients = decodeOr(c, .clients, [ClientMatcherConfig]())
+        bypassRewrites = decodeOr(c, .bypassRewrites, true)
+        disableThinking = decodeOr(c, .disableThinking, true)
+        minMaxTokens = decodeOr(c, .minMaxTokens, 0)
+        maxMessages = decodeOr(c, .maxMessages, 2)
+        allowStream = decodeOr(c, .allowStream, false)
+        allowTools = decodeOr(c, .allowTools, false)
     }
 
     enum CodingKeys: String, CodingKey {
-        case enabled, replaceDefaults, clients
+        case bypassRewrites, disableThinking, minMaxTokens, maxMessages
+        case allowStream, allowTools
+    }
+}
+
+/// Transcript extraction settings for one classifier adapter.
+public struct AdapterExtractConfig: Codable {
+    var messageRole: String = "user"
+    var textBlockType: String = "text"
+    var transcriptStartTag: String = "<transcript>"
+    var transcriptEndTag: String = "</transcript>"
+    var skipKeys: [String] = ["user"]
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        messageRole = decodeOr(c, .messageRole, "user")
+        textBlockType = decodeOr(c, .textBlockType, "text")
+        transcriptStartTag = decodeOr(c, .transcriptStartTag, "<transcript>")
+        transcriptEndTag = decodeOr(c, .transcriptEndTag, "</transcript>")
+        skipKeys = decodeOr(c, .skipKeys, ["user"])
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case messageRole, textBlockType, transcriptStartTag, transcriptEndTag, skipKeys
+    }
+}
+
+/// Verdict-tag settings for one classifier adapter.
+public struct AdapterResponseConfig: Codable {
+    var severityTag: String = "severity"
+    var categoryTag: String = "category"
+    var thinkingTag: String = "thinking"
+    var threshold: Int = 50
+    var maxSeverity: Int = 100
+    var categoryPattern: String = "[A-Za-z0-9 &_-]{1,64}"
+    var passStopReasons: [String] = ["end_turn", "stop_sequence"]
+    var refusalStopReason: String = "refusal"
+    var defaultBlockCategory: String = "Blocked"
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        severityTag = decodeOr(c, .severityTag, "severity")
+        categoryTag = decodeOr(c, .categoryTag, "category")
+        thinkingTag = decodeOr(c, .thinkingTag, "thinking")
+        threshold = decodeOr(c, .threshold, 50)
+        maxSeverity = decodeOr(c, .maxSeverity, 100)
+        categoryPattern = decodeOr(c, .categoryPattern, "[A-Za-z0-9 &_-]{1,64}")
+        passStopReasons = decodeOr(c, .passStopReasons, ["end_turn", "stop_sequence"])
+        refusalStopReason = decodeOr(c, .refusalStopReason, "refusal")
+        defaultBlockCategory = decodeOr(c, .defaultBlockCategory, "Blocked")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case severityTag, categoryTag, thinkingTag, threshold, maxSeverity
+        case categoryPattern, passStopReasons, refusalStopReason, defaultBlockCategory
+    }
+}
+
+/// One safety-classifier adapter (`modelProxy.classifierAdapters[]`).
+public struct ClassifierAdapterConfig: Codable {
+    var id: String = ""
+    var name: String = ""
+    var builtin: Bool = false
+    var enabled: Bool = true
+    var apiFormat: ProxyAPIFormat = .anthropic
+    var clients: [ClientMatcherConfig] = []
+    var request: AdapterRequestConfig = AdapterRequestConfig()
+    var extract: AdapterExtractConfig = AdapterExtractConfig()
+    var response: AdapterResponseConfig = AdapterResponseConfig()
+    var rewriteInstruction: String = ""
+
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = decodeOr(c, .id, "")
+        name = decodeOr(c, .name, "")
+        builtin = decodeOr(c, .builtin, false)
+        enabled = decodeOr(c, .enabled, true)
+        apiFormat = decodeOr(c, .apiFormat, ProxyAPIFormat.anthropic)
+        clients = decodeOr(c, .clients, [ClientMatcherConfig]())
+        request = decodeOr(c, .request, AdapterRequestConfig())
+        extract = decodeOr(c, .extract, AdapterExtractConfig())
+        response = decodeOr(c, .response, AdapterResponseConfig())
+        let responseKeys = try? c.nestedContainer(
+            keyedBy: AdapterResponseConfig.CodingKeys.self, forKey: .response
+        )
+        if apiFormat == .openai {
+            if responseKeys?.contains(.passStopReasons) != true {
+                response.passStopReasons = ["stop"]
+            }
+            if responseKeys?.contains(.refusalStopReason) != true {
+                response.refusalStopReason = "content_filter"
+            }
+        }
+        rewriteInstruction = decodeOr(c, .rewriteInstruction, "")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, builtin, enabled, apiFormat, clients
+        case request, extract, response, rewriteInstruction
     }
 }
 

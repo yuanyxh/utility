@@ -455,3 +455,12 @@
 - 结果：真实打包 app 首启装 wheel、四角色 ready；`verify_route_e2e.py` 15/15 通过（`ROUTE_E2E_OK`），`usage_cost` 验证原始 Anthropic usage 的 input/output/cache_read/cache_write 与公式费用 `60.00¥`（delta）；优雅退出端口释放、重启复用安装后复跑 15/15 通过。
 - 清理：VM 测试目录移入 VM 废纸篓，撤销临时自动登录与 `/etc/kcpassword`，`lume stop utility-env`；宿主临时产物移入宿主废纸篓；无测试进程/端口/LaunchAgent 残留。
 - 限制：隔离环境用 mock 上游，未调用真实外网模型；翻译面板 GUI 热键未点击（无辅助功能授权），翻译请求形态经 `/raw` 代理路径验证。
+
+## 2026-12-28 通用安全分类器适配器虚拟机隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑），复用 Lume `utility-env`；真实打包 `Utility-1.3.60.app`（二进制 SHA-256 `d09c132b5b2838d2de87c746d8c11036710271297e93120091b533929758a7d7`，宿主/VM 一致）。
+- 被测：通用安全分类器适配层（内置 `claude-code` + 自定义 `openai-demo`）、共享用户规则目录与热加载、本地 allow/block 短路、escalate 精简改写与通用裁决守卫、流式跳过本地短路、客户端匹配与 OpenAI/Anthropic envelope。
+- 环境：VM 隔离 HOME `/tmp/e2e-classifier/home`，独立端口 19301/19302/19310，合成配置与本地 mock 上游；不读取/写入生产配置、数据、凭据或进程。证据脚本落盘 `.agent/plans/2026-12-28-generic-safety-classifier/evidence/`。
+- 结果：真实打包 app 首启装 wheel、四角色 ready；`verify_classifier_e2e.py` 12/12 通过（`CLASSIFIER_E2E_OK`）；优雅退出后同隔离 HOME 重启复用安装并复跑 12/12 通过。
+- 清理：VM 测试目录移入 VM 废纸篓、模拟上游与测试进程 0、端口无监听、`lume stop utility-env`；宿主临时包/脚本/日志移入宿主废纸篓。
+- 限制：隔离环境用 mock 上游，未调用真实外网模型；VM 系统代理未运行时首启 pip 需 `no_proxy='*'` 直连依赖源；生产已装应用仍为 1.3.59，需部署 1.3.60 后生效。

@@ -59,9 +59,55 @@ modelProxy:
   # new session (0 = never suggest). The default is a starting point; tune it for the model
   # and machine in use.
   contextWarnTokens: 0
-  # Model override for safety-classifier requests from allowlisted clients; those requests skip
-  # all content rewrites. Required in Settings when modelProxy.enabled is true; no host default.
+  # Model override for safety-classifier requests matched by classifierAdapters; those requests
+  # skip all content rewrites. Required in Settings when modelProxy.enabled is true; no host default.
   classifierModel: ''
+  # Safety-classifier adapters. Each entry declares one client/protocol integration; all adapters
+  # share the local rule directory (~/.config/utility/classifier) and the bundled rule defaults.
+  # Built-in entries can be enabled/disabled; custom entries add another integration.
+  # Fields (camelCase): id, name, builtin, enabled, apiFormat (anthropic|openai), clients
+  # (name, userAgentContains, headerPresent), request (bypassRewrites, disableThinking,
+  # minMaxTokens, maxMessages, allowStream, allowTools), extract (messageRole, textBlockType,
+  # transcriptStartTag, transcriptEndTag, skipKeys), response (severityTag, categoryTag,
+  # thinkingTag, threshold, maxSeverity, categoryPattern, passStopReasons, refusalStopReason,
+  # defaultBlockCategory), rewriteInstruction.
+  classifierAdapters:
+    - id: claude-code
+      name: Claude Code
+      builtin: true
+      enabled: true
+      apiFormat: anthropic
+      clients:
+        - name: claude-code:billing-header
+          userAgentContains: []
+          headerPresent: [x-anthropic-billing-header]
+        - name: claude-code:user-agent
+          userAgentContains: [claude]
+          headerPresent: []
+      request:
+        bypassRewrites: true
+        disableThinking: true
+        minMaxTokens: 256
+        maxMessages: 2
+        allowStream: false
+        allowTools: false
+      extract:
+        messageRole: user
+        textBlockType: text
+        transcriptStartTag: '<transcript>'
+        transcriptEndTag: '</transcript>'
+        skipKeys: [user]
+      response:
+        severityTag: severity
+        categoryTag: category
+        thinkingTag: thinking
+        threshold: 50
+        maxSeverity: 100
+        categoryPattern: '[A-Za-z0-9 &_-]{1,64}'
+        passStopReasons: [end_turn, stop_sequence]
+        refusalStopReason: refusal
+        defaultBlockCategory: Blocked
+      rewriteInstruction: ''
   # Shell tool output slimming: trim head/tail of overlong output (with a self-evident
   # marker) + lossless JSON minify. Only applies to shell-like tools — Read/Edit etc.
   # return file content the model explicitly asked for, truncating it is corruption.
@@ -111,20 +157,6 @@ modelProxy:
   pricing:
     currencySymbol: '¥'
     models: []
-
-  # Client allowlist: which clients get the thinking-disabled speedup for classifier
-  # (safety classification) requests. Client identity is not a protocol fact, so it is not
-  # hardcoded — other agent clients just append in the same shape.
-  # Built-in defaults already include claude-code; this section is **incremental**
-  # (same name overrides, new names append).
-  # Matching: any userAgentContains hits **and** all headerPresent are present (both empty = no match).
-  clientAccel:
-    enabled: true
-    replaceDefaults: false   # true = 不加载内置客户端指纹，仅使用下方 clients
-    clients: []
-    #  - name: my-agent
-    #    userAgentContains: ['my-agent']
-    #    headerPresent: []
 
   # Client-injected text/labels: continuation prompts, summary prefixes, injected tags.
   # Values differ per client and change across versions, hence a config table; this section

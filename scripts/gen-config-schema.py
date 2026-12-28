@@ -39,10 +39,17 @@ def render(contract: dict) -> str:
     keys = contract.get("keys")
     if not isinstance(keys, dict) or not keys:
         raise ValueError("config schema keys missing or empty")
-    for path in ("server.proxy.clientAccel", "server.proxy.clientText", "server.proxy.outputFilter"):
+    for path in ("server.proxy.clientText", "server.proxy.outputFilter"):
         entry = keys.get(path)
         if not isinstance(entry, dict) or not isinstance(entry.get("constraints", {}).get("fields"), dict) or not entry["constraints"]["fields"]:
             raise ValueError(f"config schema {path}.constraints.fields missing")
+    adapters = keys.get("server.proxy.classifierAdapters")
+    if (
+        not isinstance(adapters, dict)
+        or not isinstance(adapters.get("constraints", {}).get("items", {}).get("fields"), dict)
+        or not adapters["constraints"]["items"]["fields"]
+    ):
+        raise ValueError("config schema server.proxy.classifierAdapters.items.fields missing")
     known = set(keys)
     open_objects: list[str] = []
     for path in sorted(keys):

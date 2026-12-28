@@ -142,22 +142,6 @@ final class SettingsModel: ObservableObject {
         )
     }
 
-    /// Binding into the optional `modelProxy.clientAccel` section.
-    func proxyClientAccelBinding<T>(
-        _ keyPath: WritableKeyPath<ClientAccelConfig, T>,
-    ) -> Binding<T> {
-        Binding(
-            get: { (self.config.modelProxy?.clientAccel ?? ClientAccelConfig())[keyPath: keyPath] },
-            set: { value in
-                var proxy = self.config.modelProxy ?? ModelProxyConfig()
-                var accel = proxy.clientAccel ?? ClientAccelConfig()
-                accel[keyPath: keyPath] = value
-                proxy.clientAccel = accel
-                self.config.modelProxy = proxy
-            },
-        )
-    }
-
     /// Binding into the optional `modelProxy.clientText` section.
     func proxyClientTextBinding<T>(
         _ keyPath: WritableKeyPath<ClientTextConfig, T>,
@@ -452,11 +436,104 @@ final class SettingsModel: ObservableObject {
                     }
                 }
             }
-            for (index, client) in (proxy.clientAccel?.clients ?? []).enumerated() {
+            var adapterIds = Set<String>()
+            for (index, adapter) in proxy.classifierAdapters.enumerated() {
+                let item = { (field: String) in
+                    L10n.Settings.errorItemField(field: field, index: index + 1)
+                }
+                let idField = item(L10n.Settings.fieldAdapterId)
+                let adapterId = Self.trimmed(adapter.id)
+                if adapterId.isEmpty {
+                    errors.append(L10n.Settings.errorEmpty(field: idField))
+                } else {
+                    if adapterId.range(
+                        of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) == nil
+                    {
+                        errors.append(L10n.Settings.errorInvalidFormat(field: idField))
+                    }
+                    if !adapterIds.insert(adapterId).inserted {
+                        errors.append(
+                            L10n.Settings.errorDuplicate(field: idField, value: adapterId))
+                    }
+                }
+                required(item(L10n.Settings.fieldAdapterName), adapter.name)
+                nonNegative(item(L10n.Settings.fieldAdapterMinMaxTokens), adapter.request.minMaxTokens)
+                positive(
+                    item(L10n.Settings.fieldAdapterMaxMessages),
+                    Double(adapter.request.maxMessages))
+                let validTag: (String) -> Bool = { value in
+                    value.range(of: "^[A-Za-z][A-Za-z0-9_-]{0,31}$", options: .regularExpression) != nil
+                }
+                let extract = adapter.extract
+                required(item(L10n.Settings.fieldAdapterMessageRole), extract.messageRole)
+                required(item(L10n.Settings.fieldAdapterTextBlockType), extract.textBlockType)
+                let startTag = Self.trimmed(extract.transcriptStartTag)
+                let endTag = Self.trimmed(extract.transcriptEndTag)
+                let startField = item(L10n.Settings.fieldAdapterTranscriptStart)
+                let endField = item(L10n.Settings.fieldAdapterTranscriptEnd)
+                if startTag.isEmpty {
+                    errors.append(L10n.Settings.errorEmpty(field: startField))
+                }
+                if endTag.isEmpty {
+                    errors.append(L10n.Settings.errorEmpty(field: endField))
+                }
+                if !startTag.isEmpty, startTag == endTag {
+                    errors.append(L10n.Settings.errorInvalidFormat(field: endField))
+                }
+                let response = adapter.response
+                let tags: [(String, String)] = [
+                    (L10n.Settings.fieldAdapterSeverityTag, response.severityTag),
+                    (L10n.Settings.fieldAdapterCategoryTag, response.categoryTag),
+                    (L10n.Settings.fieldAdapterThinkingTag, response.thinkingTag),
+                ]
+                for (label, value) in tags {
+                    let field = item(label)
+                    let trimmed = Self.trimmed(value)
+                    if trimmed.isEmpty {
+                        errors.append(L10n.Settings.errorEmpty(field: field))
+                    } else if !validTag(trimmed) {
+                        errors.append(L10n.Settings.errorInvalidFormat(field: field))
+                    }
+                }
+                positive(
+                    item(L10n.Settings.fieldAdapterMaxSeverity),
+                    Double(response.maxSeverity))
+                if response.maxSeverity > 0 {
+                    range(
+                        item(L10n.Settings.fieldAdapterThreshold),
+                        Double(response.threshold), 0, Double(response.maxSeverity - 1))
+                }
+                let patternField = item(L10n.Settings.fieldAdapterCategoryPattern)
+                let pattern = Self.trimmed(response.categoryPattern)
+                if pattern.isEmpty {
+                    errors.append(L10n.Settings.errorEmpty(field: patternField))
+                } else if (try? NSRegularExpression(pattern: pattern)) == nil {
+                    errors.append(L10n.Settings.errorInvalidFormat(field: patternField))
+                }
                 required(
-                    L10n.Settings.errorItemField(
-                        field: L10n.Settings.fieldClientName, index: index + 1,
-                    ), client.name)
+                    item(L10n.Settings.fieldAdapterPassStopReasons),
+                    response.passStopReasons.joined(separator: ","))
+                required(
+                    item(L10n.Settings.fieldAdapterRefusalStopReason),
+                    response.refusalStopReason)
+                required(
+                    item(L10n.Settings.fieldAdapterDefaultCategory),
+                    response.defaultBlockCategory)
+                for (clientIndex, client) in adapter.clients.enumerated() {
+                    let clientField = L10n.Settings.errorItemField(
+                        field: L10n.Settings.groupAdapterClients,
+                        index: clientIndex + 1,
+                    )
+                    let matcherField =
+                        "\(item(L10n.Settings.fieldAdapterId)) / \(clientField)"
+                    required(matcherField, client.name)
+                    if client.userAgentContains.allSatisfy({ Self.isBlank($0) })
+                        && client.headerPresent.allSatisfy({ Self.isBlank($0) })
+                    {
+                        errors.append(
+                            L10n.Settings.errorAdapterClientMatcher(field: matcherField))
+                    }
+                }
             }
         }
 
@@ -498,12 +575,29 @@ final class SettingsModel: ObservableObject {
                 }
                 proxy.providers[index].aliases = aliases
             }
-            if var accel = proxy.clientAccel {
-                for index in accel.clients.indices {
-                    accel.clients[index].userAgentContains.removeAll(where: Self.isBlank)
-                    accel.clients[index].headerPresent.removeAll(where: Self.isBlank)
+            for index in proxy.classifierAdapters.indices {
+                var adapter = proxy.classifierAdapters[index]
+                adapter.id = Self.trimmed(adapter.id)
+                adapter.name = Self.trimmed(adapter.name)
+                adapter.rewriteInstruction = Self.trimmed(adapter.rewriteInstruction)
+                adapter.extract.messageRole = Self.trimmed(adapter.extract.messageRole)
+                adapter.extract.textBlockType = Self.trimmed(adapter.extract.textBlockType)
+                adapter.extract.transcriptStartTag = Self.trimmed(adapter.extract.transcriptStartTag)
+                adapter.extract.transcriptEndTag = Self.trimmed(adapter.extract.transcriptEndTag)
+                adapter.extract.skipKeys.removeAll(where: Self.isBlank)
+                adapter.response.severityTag = Self.trimmed(adapter.response.severityTag)
+                adapter.response.categoryTag = Self.trimmed(adapter.response.categoryTag)
+                adapter.response.thinkingTag = Self.trimmed(adapter.response.thinkingTag)
+                adapter.response.categoryPattern = Self.trimmed(adapter.response.categoryPattern)
+                adapter.response.passStopReasons.removeAll(where: Self.isBlank)
+                adapter.response.refusalStopReason = Self.trimmed(adapter.response.refusalStopReason)
+                adapter.response.defaultBlockCategory = Self.trimmed(adapter.response.defaultBlockCategory)
+                for clientIndex in adapter.clients.indices {
+                    adapter.clients[clientIndex].name = Self.trimmed(adapter.clients[clientIndex].name)
+                    adapter.clients[clientIndex].userAgentContains.removeAll(where: Self.isBlank)
+                    adapter.clients[clientIndex].headerPresent.removeAll(where: Self.isBlank)
                 }
-                proxy.clientAccel = accel
+                proxy.classifierAdapters[index] = adapter
             }
             if var text = proxy.clientText {
                 text.continuationPrefixes.removeAll(where: Self.isBlank)

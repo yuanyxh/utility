@@ -10,7 +10,7 @@ Root: `~/.config/utility/`
 | --- | --- |
 | `config.yaml` | Host user configuration, generated on first launch |
 | `agent-gateway.yaml` | Gateway-native configuration generated or maintained by the host |
-| `classifier/` | Optional Claude safety classifier rule directory (`commands/`, `shapes/`, `policy/`, `providers.yaml`, `rewrite.yaml`); see [Claude safety classifier rules](../guides/local-classifier.md) |
+| `classifier/` | Optional generic safety classifier rule directory (`commands/`, `shapes/`, `policy/`, `providers.yaml`, `rewrite.yaml`); see [Safety classifier rules](../guides/local-classifier.md) |
 | `mcp-venv/` | The `agent-gateway` wheel and Python dependencies installed on first launch |
 | `notes/` | Notes directory: `MCP/Skills/`, `MCP/Rules/`, `MCP/System_Prompts.md`, `Extracts/`, etc. |
 | `data/qdrant/` | Local Qdrant vector store (hot and cold layers); override with `mcp.qdrantPath` |

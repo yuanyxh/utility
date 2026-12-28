@@ -20,7 +20,7 @@
 | 定时任务 | [guides/scheduled-tasks.md](guides/scheduled-tasks.md) | Cron 任务、执行类型与内置任务 |
 | RSS 日报 | [guides/rss.md](guides/rss.md) | 订阅抓取、质量评分、摘要与归档 |
 | 模型代理 | [guides/model-proxy.md](guides/model-proxy.md) | 本地代理、模型路由、token 治理与用量 |
-| Claude 安全分类器 | [guides/local-classifier.md](guides/local-classifier.md) | 自定义 Claude Code 安全分类请求的本地判定规则、判定条件与示例配置 |
+| 安全分类器 | [guides/local-classifier.md](guides/local-classifier.md) | 安全分类器适配层配置与通用本地判定规则、判定条件及示例 |
 | 模型计费 | [guides/model-pricing.md](guides/model-pricing.md) | 按模型配置计费公式、按天用量与费用、响应尾注费用 |
 | AI 记忆与 MCP | [guides/ai-memory.md](guides/ai-memory.md) | 接入 MCP 客户端、记忆工具、笔记与每日总结 |
 | 项目依赖图 | [guides/project-graph.md](guides/project-graph.md) | Agent 模式建图与符号查询工具 |

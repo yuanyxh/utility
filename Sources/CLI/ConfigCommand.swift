@@ -40,8 +40,10 @@ struct ConfigCommand: ParsableCommand {
             throw ValidationError("bundled default-config.yaml is missing")
         }
 
-        let merged = ConfigManager.mergedWithTemplate(original, template)
-        let yaml = ConfigManager.decimalized(try merged.value.yamlString(sortedKeys: true))
+        let migrated = ConfigManager.migratingLegacyAdapters(original, template: template)
+        let merged = ConfigManager.mergedWithTemplate(migrated, template)
+        let cleaned = ConfigManager.strippingRemovedKeys(merged.value)
+        let yaml = ConfigManager.decimalized(try cleaned.yamlString(sortedKeys: true))
         _ = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
 
         for name in merged.added.sorted() { print("added \(name)") }

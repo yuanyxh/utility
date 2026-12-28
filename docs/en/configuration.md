@@ -77,6 +77,7 @@ ai:
 | `modelProxy.enabled` | `false` | Start the model proxy |
 | `modelProxy.port` | `0` | Listen port; `0` picks a free port, see `~/.config/utility/runtime/proxy.json` |
 | `modelProxy.classifierModel` | `''` | Model for safety-classifier requests; required when enabled, otherwise the proxy refuses to start |
+| `modelProxy.classifierAdapters` | Built-in Claude Code adapter | Safety-classifier adapter list; see below |
 | `modelProxy.maxRestarts` | `3` | Maximum restarts after process crashes |
 | `modelProxy.restartDelayMs` | `2000` | Delay before restart in milliseconds |
 | `modelProxy.toolOutputDedup` | `true` | Collapse byte-identical repeated tool results into a short notice |
@@ -118,13 +119,20 @@ modelProxy:
         example/your-model: your-model
 ```
 
-`modelProxy.clientAccel` controls which clients get the thinking-disabled speedup for classifier requests:
+`modelProxy.classifierAdapters` declares safety-classifier adapters; all adapters share the generic rules under `~/.config/utility/classifier/`. The bundled template includes a built-in Claude Code adapter that can be enabled or disabled in Settings, and custom adapters can be added. Fields:
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `modelProxy.clientAccel.enabled` | `true` | Enable client-identity acceleration |
-| `modelProxy.clientAccel.replaceDefaults` | `false` | When `true`, do not load built-in client fingerprints and use only `clients` |
-| `modelProxy.clientAccel.clients` | `[]` | Extra client entries with `name`, `userAgentContains`, `headerPresent` |
+| Field | Description |
+| --- | --- |
+| `id` | Unique identifier (lowercase letters, digits, `.`, `_`, `-`, at most 64 characters) |
+| `name` | Display name |
+| `builtin` | Built-in entry (cannot be deleted, can be disabled) |
+| `enabled` | Whether the adapter is active |
+| `apiFormat` | `anthropic` or `openai`; controls local response and rewritten request format |
+| `clients` | Client matchers with `name`, `userAgentContains`, `headerPresent`; any UA substring and all headers must match |
+| `request` | Request shape and adjustments: `bypassRewrites`, `disableThinking`, `minMaxTokens`, `maxMessages`, `allowStream`, `allowTools` |
+| `extract` | Action extraction: `messageRole`, `textBlockType`, `transcriptStartTag`, `transcriptEndTag`, `skipKeys` |
+| `response` | Verdict parsing: `severityTag`, `categoryTag`, `thinkingTag`, `threshold`, `maxSeverity`, `categoryPattern`, `passStopReasons`, `refusalStopReason`, `defaultBlockCategory` |
+| `rewriteInstruction` | Optional; overrides the escalation instruction, empty falls back to shared `rewrite.yaml` |
 
 `modelProxy.clientText` registers client-injected continuation prompts, summary prefixes, and tags so they can be stripped from user input:
 

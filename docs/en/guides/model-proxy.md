@@ -97,17 +97,15 @@ modelProxy:
 
 ## Safety classifier requests
 
-Some clients (Claude Code by default) send safety-classification requests that are non-streaming, have no tools, and at most two messages. The proxy handles them specially:
+Safety-classifier requests are identified by adapters in `modelProxy.classifierAdapters`, with a built-in Claude Code adapter by default. A request must match the adapter's client matchers (`clients`: any `userAgentContains` and all `headerPresent`) and request shape (`request`: non-streaming, no tools, at most two messages by default):
 
-- When a request matches the client allowlist, all content rewrites are skipped (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
-- Local rules are evaluated first: clearly safe read-only actions return an allow verdict locally and clearly dangerous actions return a block verdict with a category, with no upstream request and no token usage; everything else is rewritten into a compact prompt for the upstream model with `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
+- Matched requests skip all content rewrites (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
+- Shared local rules are evaluated first: clearly safe read-only actions return an allow verdict locally and clearly dangerous actions return a block verdict with a category, with no upstream request and no token usage; everything else is rewritten into a compact prompt for the upstream model with `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start)
 - If local rules or plugins fail, the original request is forwarded unchanged
-- Thinking is disabled and an output-token limit below 256 is raised to 256
-- Empty, tagless, or malformed responses trigger one upstream retry; a verdict with a single explicit `<severity>N</severity>` is normalized to strict format, and unrepairable responses pass through unchanged
+- The adapter `request` settings control thinking, the `max_tokens` floor, and shape checks; `extract` controls action extraction from the transcript; `response` controls verdict parsing, repair, and the one-time retry
+- The local response format follows the adapter `apiFormat` (`anthropic` or `openai`)
 
-Local rules live in `~/.config/utility/classifier/`; override or extend the built-in rules there and they reload automatically. See [Claude safety classifier rules](local-classifier.md) for the directory layout, conditions, and example configuration.
-
-Add more client fingerprints with `modelProxy.clientAccel.clients` (any `userAgentContains` and all `headerPresent`); `replaceDefaults: true` disables built-in fingerprints.
+All adapters share generic rules under `~/.config/utility/classifier/`, which can override or extend the built-in rules and reload automatically. See [Safety classifier rules](local-classifier.md) for the directory layout, conditions, and adapter fields. Enable or disable built-in adapters and add custom ones under Settings → Model Proxy → Safety Classifier Adapters.
 
 ## Usage and logs
 

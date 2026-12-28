@@ -10,7 +10,7 @@
 | --- | --- |
 | `config.yaml` | 宿主用户配置，首次启动生成 |
 | `agent-gateway.yaml` | 由宿主生成或维护的网关原生配置 |
-| `classifier/` | 可选的 Claude 安全分类器规则目录（`commands/`、`shapes/`、`policy/`、`providers.yaml`、`rewrite.yaml`），详见[Claude 安全分类器规则](../guides/local-classifier.md) |
+| `classifier/` | 可选的安全分类器通用规则目录（`commands/`、`shapes/`、`policy/`、`providers.yaml`、`rewrite.yaml`），详见[安全分类器规则](../guides/local-classifier.md) |
 | `mcp-venv/` | 首次启动安装的 `agent-gateway` wheel 与 Python 依赖 |
 | `notes/` | 笔记目录：`MCP/Skills/`、`MCP/Rules/`、`MCP/System_Prompts.md`、`Extracts/` 等 |
 | `data/qdrant/` | 本地 Qdrant 向量库（热层与冷层），可由 `mcp.qdrantPath` 覆盖 |

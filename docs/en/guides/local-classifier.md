@@ -1,12 +1,20 @@
-# Claude safety classifier rules
+# Safety classifier rules
 
-This guide explains how to customize local decision rules for Claude Code auto-mode safety-classifier requests. The classifier handles only Claude Code safety-classifier requests; other requests are unaffected. Evaluation runs locally without an extra model; default rules ship with the bundled gateway, and you can override or extend them in the user directory.
+This guide explains how to customize local decision rules for safety-classifier requests. Generic-layer rules are shared by every adapter: a Claude Code adapter is built in by default, and built-in entries can be enabled or disabled or custom adapters added in Model Proxy settings. Evaluation runs locally without an extra model; default rules ship with the bundled gateway, and you can override or extend them in the user directory.
 
 The rule directory is `~/.config/utility/classifier/`. Create it as needed; when it is missing, built-in rules are used. After you edit or add rule files, the proxy reloads them automatically when their content changes; no restart is needed.
 
 ## Managing rules in Settings
 
 Open Settings → Claude Safety Classifier to view the rules directory, create and edit rule files, move files to the Trash, reveal files in Finder, and validate the current rules at any time. Changes are validated before saving, and invalid rules are not written; with no user files created, you can still validate the built-in rules directly.
+
+## Adapters and the generic layer
+
+Adapters are declared under `modelProxy.classifierAdapters` (Settings → Model Proxy → Safety Classifier Adapters, or `~/.config/utility/config.yaml`). Each adapter decides which client requests are safety-classifier requests, how to extract the action from the transcript, how to parse verdicts, and whether local responses follow the `anthropic` or `openai` format. The default configuration includes a built-in Claude Code adapter that can be disabled, and custom adapters can be added; all adapters share the same generic rule directory.
+
+Streaming requests matched by an adapter with `allowStream: true` skip local short-circuit and prompt rewriting; they are forwarded with only model and thinking policy applied.
+
+Rules themselves are client-agnostic: the extracted tool name and action text flow through `commands`, `shapes`, `policy`, and `providers`. A custom adapter only needs to map its transcript format to an action to reuse every rule.
 
 ## Directory layout
 

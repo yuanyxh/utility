@@ -115,7 +115,9 @@ enum GatewayConfigWriter {
                 "enabled": .bool(proxy.enabled),
                 "port": .int(proxy.port),
                 "providers": encoded(proxy.providers, fallback: .array([])),
-                "clientAccel": optionalEncoded(proxy.clientAccel),
+                "classifierAdapters": encoded(
+                    proxy.classifierAdapters, fallback: .array([])
+                ),
                 "clientText": optionalEncoded(proxy.clientText),
                 "toolOutputDedup": .bool(proxy.toolOutputDedup),
                 "responseAnnotationEnabled": .bool(proxy.responseAnnotationEnabled),
@@ -132,6 +134,7 @@ enum GatewayConfigWriter {
     private static func strippingLegacyProxyURL(_ payload: ConfigValue) -> ConfigValue {
         guard case .object(var map) = payload else { return payload }
         map.removeValue(forKey: "url")
+        map.removeValue(forKey: "clientAccel")
         return .object(map)
     }
 

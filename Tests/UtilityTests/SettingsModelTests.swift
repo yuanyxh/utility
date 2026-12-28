@@ -67,8 +67,11 @@ final class SettingsModelTests: XCTestCase {
 
         model.proxyBinding(\.enabled).wrappedValue = true
         XCTAssertEqual(model.config.modelProxy?.enabled, true)
-        model.proxyClientAccelBinding(\.enabled).wrappedValue = false
-        XCTAssertEqual(model.config.modelProxy?.clientAccel?.enabled, false)
+        var adapter = ClassifierAdapterConfig()
+        adapter.id = "custom"
+        adapter.name = "Custom"
+        model.proxyBinding(\.classifierAdapters).wrappedValue = [adapter]
+        XCTAssertEqual(model.config.modelProxy?.classifierAdapters.first?.id, "custom")
         model.proxyClientTextBinding(\.injectedTags).wrappedValue = ["tag"]
         XCTAssertEqual(model.config.modelProxy?.clientText?.injectedTags, ["tag"])
     }
@@ -423,10 +426,11 @@ final class SettingsModelTests: XCTestCase {
         provider.models = [" m ", ""]
         provider.aliases = [" alias ": " m ", "": "m", "blank": " "]
         proxy.providers = [provider]
-        var accel = ClientAccelConfig()
-        accel.enabled = true
-        accel.clients = []
-        proxy.clientAccel = accel
+        var adapter = ClassifierAdapterConfig()
+        adapter.id = " custom "
+        adapter.name = " Custom "
+        adapter.clients = [ClientMatcherConfig()]
+        proxy.classifierAdapters = [adapter]
         var text = ClientTextConfig()
         text.continuationPrefixes = ["", "go"]
         text.summaryPrefixes = ["s", ""]
@@ -449,6 +453,10 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(config.modelProxy?.outputFilter.rules[0].keepLines, ["^y"])
         XCTAssertEqual(config.modelProxy?.providers[0].models, ["m"])
         XCTAssertEqual(config.modelProxy?.providers[0].aliases, ["alias": "m"])
+        XCTAssertEqual(config.modelProxy?.classifierAdapters.first?.id, "custom")
+        XCTAssertEqual(config.modelProxy?.classifierAdapters.first?.name, "Custom")
+        XCTAssertEqual(config.modelProxy?.classifierAdapters.first?.response.threshold, 50)
+        XCTAssertEqual(config.modelProxy?.classifierAdapters.first?.extract.skipKeys, ["user"])
         XCTAssertEqual(config.modelProxy?.clientText?.continuationPrefixes, ["go"])
         XCTAssertEqual(config.modelProxy?.clientText?.summaryPrefixes, ["s"])
         XCTAssertEqual(config.modelProxy?.clientText?.injectedTags, ["t"])
@@ -493,10 +501,14 @@ final class SettingsModelTests: XCTestCase {
         client.name = "c"
         client.userAgentContains = ["ua"]
         client.headerPresent = ["h"]
-        var accel = ClientAccelConfig()
-        accel.enabled = false
-        accel.clients = [client]
-        proxy.clientAccel = accel
+        var adapter = ClassifierAdapterConfig()
+        adapter.id = "custom"
+        adapter.name = "Custom"
+        adapter.enabled = false
+        adapter.apiFormat = .openai
+        adapter.clients = [client]
+        adapter.response.threshold = 60
+        proxy.classifierAdapters = [adapter]
         var text = ClientTextConfig()
         text.continuationPrefixes = ["c"]
         text.summaryPrefixes = ["s"]
@@ -519,7 +531,220 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded.tasks.first?.exec.typeName, "js")
         XCTAssertEqual(decoded.tasks.first?.exec.commandText, "1+1")
         XCTAssertEqual(decoded.modelProxy?.clientText?.injectedTags, ["t"])
+        XCTAssertEqual(decoded.modelProxy?.classifierAdapters.first?.id, "custom")
+        XCTAssertEqual(decoded.modelProxy?.classifierAdapters.first?.apiFormat, .openai)
+        XCTAssertEqual(decoded.modelProxy?.classifierAdapters.first?.clients.first?.name, "c")
         XCTAssertEqual(decoded.modelProxy?.providers.first?.aliases, ["alias": "m"])
+    }
+
+    func testClassifierAdapterDecodeValidateAndWrite() throws {
+        let yaml = """
+            modelProxy:
+              classifierModel: cls
+              classifierAdapters:
+                - id: custom
+                  name: Custom Adapter
+                  builtin: false
+                  enabled: true
+                  apiFormat: openai
+                  clients:
+                    - name: client
+                      userAgentContains: [agent]
+                      headerPresent: [x-test]
+                  request:
+                    bypassRewrites: false
+                    disableThinking: false
+                    minMaxTokens: 128
+                    maxMessages: 3
+                    allowStream: true
+                    allowTools: true
+                  extract:
+                    messageRole: developer
+                    textBlockType: input_text
+                    transcriptStartTag: '<tx>'
+                    transcriptEndTag: '</tx>'
+                    skipKeys: [user, system]
+                  response:
+                    severityTag: risk
+                    categoryTag: kind
+                    thinkingTag: reason
+                    threshold: 60
+                    maxSeverity: 200
+                    categoryPattern: '[A-Za-z ]+'
+                    passStopReasons: [stop]
+                    refusalStopReason: content_filter
+                    defaultBlockCategory: Other
+                  rewriteInstruction: Classify only.
+            """
+        let config = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        let adapter = try XCTUnwrap(config.modelProxy?.classifierAdapters.first)
+        XCTAssertEqual(adapter.id, "custom")
+        XCTAssertEqual(adapter.apiFormat, .openai)
+        XCTAssertEqual(adapter.clients.first?.userAgentContains, ["agent"])
+        XCTAssertEqual(adapter.request.minMaxTokens, 128)
+        XCTAssertEqual(adapter.request.maxMessages, 3)
+        XCTAssertEqual(adapter.extract.skipKeys, ["user", "system"])
+        XCTAssertEqual(adapter.response.threshold, 60)
+        XCTAssertEqual(adapter.response.passStopReasons, ["stop"])
+        XCTAssertEqual(adapter.rewriteInstruction, "Classify only.")
+        XCTAssertEqual(SettingsModel(config: config).validate(), [])
+
+        var defaults = ClassifierAdapterConfig()
+        defaults.id = "defaults"
+        defaults.name = "Defaults"
+        XCTAssertEqual(defaults.extract.skipKeys, ["user"])
+        XCTAssertEqual(defaults.response.passStopReasons, ["end_turn", "stop_sequence"])
+
+        let payload = GatewayConfigWriter.serverPayload(config)
+        XCTAssertEqual(
+            payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["apiFormat"],
+            .string("openai"))
+        XCTAssertEqual(
+            payload["proxy"]?["classifierAdapters"]?.arrayValue?.first?["request"]?[
+                "minMaxTokens"], .int(128))
+
+        var bad = config
+        bad.modelProxy?.classifierAdapters = [
+            {
+                var item = ClassifierAdapterConfig()
+                item.id = "Bad ID"
+                item.name = ""
+                item.response.severityTag = "1bad"
+                item.response.maxSeverity = 50
+                item.response.threshold = 50
+                item.response.categoryPattern = "["
+                return item
+            }(),
+            {
+                var item = ClassifierAdapterConfig()
+                item.id = "dup"
+                item.name = "First"
+                return item
+            }(),
+            {
+                var item = ClassifierAdapterConfig()
+                item.id = "dup"
+                item.extract.transcriptEndTag = item.extract.transcriptStartTag
+                return item
+            }(),
+        ]
+        let errors = SettingsModel(config: bad).validate()
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorInvalidFormat(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterId, index: 1))))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorEmpty(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterName, index: 1))))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorInvalidFormat(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterSeverityTag, index: 1))))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorInvalidFormat(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterCategoryPattern, index: 1))))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorDuplicate(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterId, index: 3), value: "dup")))
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorInvalidFormat(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterTranscriptEnd, index: 3))))
+    }
+
+    func testLegacyClientAccelMigratesIntoBuiltinAdapter() throws {
+        let template = try XCTUnwrap(ConfigManager.bundledTemplateValue())
+        let legacy = try ConfigValue.loadYAML(
+            """
+            modelProxy:
+              classifierModel: cls
+              clientAccel:
+                enabled: false
+                clients:
+                  - name: old-client
+                    userAgentContains: [old-agent]
+                    headerPresent: [x-old]
+            """)
+        let migrated = ConfigManager.migratingLegacyAdapters(legacy, template: template)
+        let yaml = try migrated.yamlString(sortedKeys: false)
+        let decoded = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        let adapters = try XCTUnwrap(decoded.modelProxy?.classifierAdapters)
+        let builtin = try XCTUnwrap(adapters.first(where: { $0.builtin }))
+        XCTAssertFalse(builtin.enabled)
+        XCTAssertTrue(builtin.clients.contains(where: { $0.name == "old-client" }))
+        XCTAssertTrue(builtin.clients.contains(where: { $0.name == "claude-code:user-agent" }))
+
+        var replaceLegacy = try ConfigValue.loadYAML(
+            """
+            modelProxy:
+              clientAccel:
+                replaceDefaults: true
+                clients:
+                  - name: only-client
+                    userAgentContains: [only]
+            """)
+        replaceLegacy = ConfigManager.migratingLegacyAdapters(
+            replaceLegacy, template: template)
+        let replaceYaml = try replaceLegacy.yamlString(sortedKeys: false)
+        let replaceConfig = try YAMLDecoder().decode(
+            AppConfig.self, from: Data(replaceYaml.utf8))
+        let replaced = try XCTUnwrap(
+            replaceConfig.modelProxy?.classifierAdapters.first(where: { $0.builtin }))
+        XCTAssertEqual(replaced.clients.map(\.name), ["only-client"])
+
+        let custom = try ConfigValue.loadYAML(
+            """
+            modelProxy:
+              classifierAdapters:
+                - id: custom
+                  name: Custom
+                  apiFormat: openai
+            """)
+        XCTAssertEqual(
+            ConfigManager.migratingLegacyAdapters(custom, template: template), custom)
+    }
+
+    func testClassifierAdapterOpenAIHelperDefaultsAndValidation() throws {
+        let yaml = """
+            modelProxy:
+              classifierAdapters:
+                - id: openai-defaults
+                  name: OpenAI Defaults
+                  apiFormat: openai
+            """
+        let config = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        let adapter = try XCTUnwrap(config.modelProxy?.classifierAdapters.first)
+        XCTAssertEqual(adapter.response.passStopReasons, ["stop"])
+        XCTAssertEqual(adapter.response.refusalStopReason, "content_filter")
+        XCTAssertEqual(SettingsModel(config: config).validate(), [])
+
+        var bad = config
+        bad.modelProxy?.classifierAdapters[0].response.refusalStopReason = ""
+        bad.modelProxy?.classifierAdapters[0].clients = [ClientMatcherConfig()]
+        bad.modelProxy?.classifierAdapters[0].clients[0].name = "empty-matcher"
+        let errors = SettingsModel(config: bad).validate()
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorEmpty(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldAdapterRefusalStopReason, index: 1))))
+        let adapterField = L10n.Settings.errorItemField(
+            field: L10n.Settings.fieldAdapterId, index: 1)
+        let clientsField = L10n.Settings.errorItemField(
+            field: L10n.Settings.groupAdapterClients, index: 1)
+        XCTAssertTrue(
+            errors.contains(
+                L10n.Settings.errorAdapterClientMatcher(
+                    field: "\(adapterField) / \(clientsField)")))
     }
 
     func testProviderAliasValidation() {

@@ -190,6 +190,8 @@ struct SettingsCheckCommand: ParsableCommand {
         }
         guard gateway["llm"]?["model"] == .string("test-model"),
             gateway["server"]?["proxy"]?["enabled"] == .bool(true),
+            gateway["server"]?["proxy"]?["classifierAdapters"]?.arrayValue?.first?["id"]
+                == .string("test-adapter"),
             gateway["server"]?["proxy"]?["providers"]?.arrayValue?.first?["aliases"]?[
                 "alias"
             ] == .string("m2"),
@@ -228,6 +230,9 @@ enum SettingsCheckSample {
         var neuronDepth = 4
         var providerName = "p1"
         var classifierModel = "classifier-model"
+        var adapterId = "test-adapter"
+        var adapterName = "Test Adapter"
+        var adapterThreshold = 60
         var currencySymbol = "$"
         var priceModel = "priced-model"
         var priceFormula = "input_tokens * 2 / 1000000"
@@ -349,12 +354,26 @@ enum SettingsCheckSample {
         priceRule.model = expected.priceModel
         priceRule.formula = expected.priceFormula
         model.proxyBinding(\.pricing.models).wrappedValue = [priceRule]
-        model.proxyClientAccelBinding(\.enabled).wrappedValue = false
         var client = ClientMatcherConfig()
         client.name = "test-client"
         client.userAgentContains = ["test-agent"]
         client.headerPresent = ["x-test-header"]
-        model.proxyClientAccelBinding(\.clients).wrappedValue = [client]
+        var adapter = ClassifierAdapterConfig()
+        adapter.id = expected.adapterId
+        adapter.name = expected.adapterName
+        adapter.builtin = false
+        adapter.enabled = false
+        adapter.apiFormat = .openai
+        adapter.clients = [client]
+        adapter.request.minMaxTokens = 128
+        adapter.request.maxMessages = 3
+        adapter.extract.skipKeys = ["user", "system"]
+        adapter.response.severityTag = "risk"
+        adapter.response.threshold = expected.adapterThreshold
+        adapter.response.passStopReasons = ["stop"]
+        adapter.response.categoryPattern = "[A-Za-z ]+"
+        adapter.rewriteInstruction = "Classify the action."
+        model.proxyBinding(\.classifierAdapters).wrappedValue = [adapter]
         model.proxyClientTextBinding(\.continuationPrefixes).wrappedValue = ["Continue:", ""]
         model.proxyClientTextBinding(\.summaryPrefixes).wrappedValue = ["Summary:"]
         model.proxyClientTextBinding(\.injectedTags).wrappedValue = ["<tag>", ""]
@@ -435,6 +454,20 @@ enum SettingsCheckSample {
             config.mcp?.toolDefaults == ["recall": ["limit": 3]],
             config.mcp?.noteExcludeDirs == ["Private"],
             config.modelProxy?.classifierModel == expected.classifierModel,
+            config.modelProxy?.classifierAdapters.count == 1,
+            config.modelProxy?.classifierAdapters.first?.id == expected.adapterId,
+            config.modelProxy?.classifierAdapters.first?.name == expected.adapterName,
+            config.modelProxy?.classifierAdapters.first?.enabled == false,
+            config.modelProxy?.classifierAdapters.first?.apiFormat == .openai,
+            config.modelProxy?.classifierAdapters.first?.clients.first?.name == "test-client",
+            config.modelProxy?.classifierAdapters.first?.request.minMaxTokens == 128,
+            config.modelProxy?.classifierAdapters.first?.extract.skipKeys == ["user", "system"],
+            config.modelProxy?.classifierAdapters.first?.response.severityTag == "risk",
+            config.modelProxy?.classifierAdapters.first?.response.threshold
+                == expected.adapterThreshold,
+            config.modelProxy?.classifierAdapters.first?.response.passStopReasons == ["stop"],
+            config.modelProxy?.classifierAdapters.first?.rewriteInstruction
+                == "Classify the action.",
             config.modelProxy?.providers.first?.name == expected.providerName,
             config.modelProxy?.providers.first?.models == ["m1", "m2"],
             config.modelProxy?.providers.first?.aliases == ["alias": "m2"],
