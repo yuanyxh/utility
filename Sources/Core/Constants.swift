@@ -71,6 +71,9 @@ enum AppPaths {
 
     /// ~/.cache/utility/debug.log
     static let debugLog: String = cacheDir.appendingPathComponent("debug.log").path
+
+    /// ~/.cache/utility/rss_daily.log
+    static let rssLog: String = cacheDir.appendingPathComponent("rss_daily.log").path
 }
 
 // MARK: - UserDefaults Keys

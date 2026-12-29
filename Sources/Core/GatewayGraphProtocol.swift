@@ -3,8 +3,8 @@ import Foundation
 
 public enum GatewayGraphProtocol {
     public static let contractVersion = 1
-    public static let engineVersion = "2"
-    public static let schemaVersion = "1"
+    public static let engineVersion = "4"
+    public static let schemaVersion = "2"
     public static let stateDir = ".agent-gateway"
     public static let projectConfigFile = "config.json"
     public static let graphDatabaseFile = "graph.sqlite"

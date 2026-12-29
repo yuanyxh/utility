@@ -39,7 +39,7 @@ enum RSSDigestRender {
         }
     }
 
-    /// Dedup key: strip fragment and trailing slash, keeping query parameters.
+    /// Dedup key: lowercase scheme/host, strip fragment and trailing slash; keep path/query case.
     static func normalizeURL(_ url: String) -> String {
         var value = url.trimmingCharacters(in: .whitespacesAndNewlines)
         if let hash = value.firstIndex(of: "#") {
@@ -48,11 +48,27 @@ enum RSSDigestRender {
         let queryStart = value.firstIndex(of: "?")
         let path = queryStart.map { String(value[..<$0]) } ?? value
         let query = queryStart.map { String(value[$0...]) } ?? ""
-        var trimmedPath = path
-        while trimmedPath.hasSuffix("/"), !trimmedPath.hasSuffix("://") {
-            trimmedPath.removeLast()
+        var normalized = path
+        if let schemeEnd = path.range(of: "://") {
+            let scheme = path[..<schemeEnd.lowerBound].lowercased()
+            let rest = path[schemeEnd.upperBound...]
+            let hostEnd = rest.firstIndex(where: { $0 == "/" }) ?? rest.endIndex
+            let authority = String(rest[..<hostEnd])
+            let lowerAuthority: String
+            if let at = authority.lastIndex(of: "@") {
+                lowerAuthority =
+                    String(authority[..<at])
+                    + "@"
+                    + String(authority[authority.index(after: at)...]).lowercased()
+            } else {
+                lowerAuthority = authority.lowercased()
+            }
+            normalized = scheme + "://" + lowerAuthority + String(rest[hostEnd...])
         }
-        return trimmedPath + query
+        while normalized.hasSuffix("/"), !normalized.hasSuffix("://") {
+            normalized.removeLast()
+        }
+        return normalized + query
     }
 
     /// Every URL already present in archived digests; used to skip repeat coverage.
@@ -564,7 +580,10 @@ enum RSSDigestRender {
     }
 
     private static func urlsIn(_ text: String) -> [String] {
-        let regex = try? NSRegularExpression(pattern: #"https?://[^\s"'<>)\]]+"#)
+        let regex = try? NSRegularExpression(
+            pattern: #"https?://[^\s"'<>)\]]+"#,
+            options: [.caseInsensitive],
+        )
         let range = NSRange(text.startIndex..., in: text)
         return (regex?.matches(in: text, range: range) ?? []).compactMap { match in
             Range(match.range, in: text).map { String(text[$0]) }

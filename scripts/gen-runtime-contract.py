@@ -93,8 +93,15 @@ def render(contract: dict) -> str:
     )
     mesh_caps = _list(fixed.get("mesh_gateway_capabilities"), "mesh capabilities")
     mesh_path = mesh_health.get("path", "")
-    if health.get("status_ok") != "ok":
-        raise ValueError("runtime.json health.status_ok missing or invalid")
+    status_enum = _list(health.get("status_enum"), "health.status_enum")
+    if health.get("status_ok") != "ok" or "ok" not in status_enum:
+        raise ValueError("runtime.json health.status_ok/status_enum missing or invalid")
+    seen_status = set()
+    for value in status_enum:
+        name = "healthStatus" + value.title()
+        if name in seen_status:
+            raise ValueError(f"identifier collision in health.status_enum: {name}")
+        seen_status.add(name)
     if "proxy_health_has_no_service_field" not in fixed:
         raise ValueError("runtime.json fixed_identifiers.proxy_health_has_no_service_field missing")
     if not expected_service:
@@ -133,7 +140,10 @@ def render(contract: dict) -> str:
         f"    public static let stateStartedAtField = {json.dumps('startedAt')}",
         f"    public static let healthPath = {json.dumps(health_path)}",
         f"    public static let healthURLTemplate = {json.dumps(health_template)}",
-        f"    public static let healthStatusOK = {json.dumps(health['status_ok'])}",
+        *[
+            f"    public static let healthStatus{value.title()} = {json.dumps(value)}"
+            for value in status_enum
+        ],
         f"    public static let gatewayEdgeExpectedService = {json.dumps(expected_service)}",
         f"    public static let gatewayEdgeReadySignals: [String] = {json.dumps(edge_signals)}",
         f"    public static let gatewayEdgeStopTimeoutSeconds = {float(edge.get('stop_timeout_seconds', 5.0))}",

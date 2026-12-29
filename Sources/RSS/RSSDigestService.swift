@@ -3,6 +3,7 @@ import Foundation
 /// Failures that must surface as a failed task instead of an empty digest.
 enum RSSDigestError: LocalizedError {
     case fetchFailed(failed: Int, total: Int)
+    case partialFetchFailed(failed: Int, total: Int, summary: String)
     case qualityUnavailable
     case invalidDay(String)
 
@@ -10,6 +11,8 @@ enum RSSDigestError: LocalizedError {
         switch self {
         case .fetchFailed(let failed, let total):
             "all \(total) feeds failed to fetch (\(failed) failed)"
+        case .partialFetchFailed(let failed, let total, let summary):
+            "(\(failed)/\(total) feeds failed) \(summary)"
         case .qualityUnavailable:
             "quality scoring unavailable; digest aborted"
         case .invalidDay(let value):
@@ -54,7 +57,7 @@ final class RSSDigestService {
         if fetch, !dryRun {
             let report = try await RSSManager.shared.fetchAll()
             fetchReport = report
-            debugLog(
+            rssLog(
                 "[RSS] fetched \(report.inserted.count) new items, "
                     + "feeds ok=\(report.succeeded) failed=\(report.failedFeeds.count)"
             )
@@ -67,7 +70,7 @@ final class RSSDigestService {
             return (report.failedFeeds.count, report.total)
         }()
         if let partialFailure {
-            debugLog("[RSS] partial fetch failure: failed=\(partialFailure.failed)/\(partialFailure.total)")
+            rssLog("[RSS] partial fetch failure: failed=\(partialFailure.failed)/\(partialFailure.total)")
         }
 
         let items = try RSSManager.shared.unread(maxAgeDays: cfg.maxAgeDays)
@@ -76,7 +79,7 @@ final class RSSDigestService {
         var filtered: [RSSDigestRender.Filtered] = []
         let (candidates, initialSeen) = prefilter(items, history: history, filtered: &filtered)
         var seen = initialSeen
-        debugLog("[RSS] unread=\(items.count) candidates=\(candidates.count) prefiltered=\(filtered.count)")
+        rssLog("[RSS] unread=\(items.count) candidates=\(candidates.count) prefiltered=\(filtered.count)")
 
         var failed: [RSSDigestRender.Failed] = []
         if dryRun {
@@ -182,7 +185,7 @@ final class RSSDigestService {
                     articlesReady.append(item)
                 }
                 if !linkScored.traceId.isEmpty {
-                    debugLog("[RSS] digest links scored=\(linkReady.count) trace=\(linkScored.traceId)")
+                    rssLog("[RSS] digest links scored=\(linkReady.count) trace=\(linkScored.traceId)")
                 }
             }
         }
@@ -190,7 +193,7 @@ final class RSSDigestService {
             articlesReady.map(\.entry), results: articleResults, cfg: cfg, filtered: &filtered
         )
         let trace = scored.traceId
-        debugLog(
+        rssLog(
             "[RSS] quality done scored=\(ready.count) digest=\(digestReady.count) "
                 + "keep=\(kept.count) filtered=\(filtered.count) trace=\(trace)"
         )
@@ -222,13 +225,20 @@ final class RSSDigestService {
             "rss daily: \(archive.path) articles=\(merged.articles.count) "
             + "filtered=\(merged.filtered.count) failed=\(merged.failed.count) "
             + "failedFeeds=\(partialFailure?.failed ?? 0)"
-        debugLog("[RSS] \(summary)")
+        rssLog("[RSS] \(summary)")
         let reasonCounts = Dictionary(grouping: merged.filtered, by: \.reason)
             .mapValues(\.count)
             .sorted { $0.value > $1.value }
             .map { "\($0.key)=\($0.value)" }
             .joined(separator: ", ")
-        debugLog("[RSS] filter reasons: \(reasonCounts)")
+        rssLog("[RSS] filter reasons: \(reasonCounts)")
+        if let partialFailure {
+            throw RSSDigestError.partialFetchFailed(
+                failed: partialFailure.failed,
+                total: partialFailure.total,
+                summary: summary,
+            )
+        }
         return summary
     }
 
@@ -287,7 +297,7 @@ final class RSSDigestService {
             let payload = summaries[entry.link]
             let summary = payload?.summary.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if summary.isEmpty {
-                debugLog("[RSS] summary fallback \(entry.link)")
+                rssLog("[RSS] summary fallback \(entry.link)")
             }
             let rawTranslation =
                 (payload?.titleTranslation ?? "").isEmpty
@@ -389,11 +399,11 @@ final class RSSDigestService {
             guard !trimmed.isEmpty else { return text }
             let accepted = preferredTranslation(trimmed, original: text, target: target)
             if accepted != trimmed {
-                debugLog("[RSS] preview translation rejected: output is not \(target)")
+                rssLog("[RSS] preview translation rejected: output is not \(target)")
             }
             return RSSDigestRender.previewMarkdown(accepted, limit: cfg.previewChars)
         } catch {
-            debugLog("[RSS] preview translation failed: \(error)")
+            rssLog("[RSS] preview translation failed: \(error)")
             return text
         }
     }
@@ -447,14 +457,14 @@ final class RSSDigestService {
         let rawLimit = RSSQualitySelection.clampedMaxItems(cfg.quality.maxItems)
         let limit = rawLimit == 0 ? entries.count : min(entries.count, rawLimit)
         if limit < entries.count {
-            debugLog("[RSS] quality cap \(limit)/\(entries.count)")
+            rssLog("[RSS] quality cap \(limit)/\(entries.count)")
         }
         let batchSize = RSSQualitySelection.clampedBatchSize(cfg.quality.batchSize)
         let maxChars = RSSQualitySelection.clampedMaxChars(cfg.quality.maxChars)
         for range in RSSQualitySelection.chunkRanges(count: limit, size: batchSize) {
             let remaining = deadline.timeIntervalSinceNow
             if remaining <= 0 {
-                debugLog("[RSS] quality deadline reached at \(range.lowerBound)")
+                rssLog("[RSS] quality deadline reached at \(range.lowerBound)")
                 break
             }
             let chunk = Array(entries[range])
@@ -486,15 +496,15 @@ final class RSSDigestService {
                         if item.ok { responded = true }
                     }
                     let okCount = list.filter(\.ok).count
-                    debugLog(
+                    rssLog(
                         "[RSS] quality batch \(range.lowerBound)..<\(range.upperBound) "
                             + "ok=\(okCount)/\(list.count) trace=\(response.traceId ?? "")"
                     )
                 } else {
-                    debugLog("[RSS] quality batch rejected: \(response.errorCode ?? "unknown")")
+                    rssLog("[RSS] quality batch rejected: \(response.errorCode ?? "unknown")")
                 }
             } catch {
-                debugLog("[RSS] quality batch failed \(range): \(error)")
+                rssLog("[RSS] quality batch failed \(range): \(error)")
             }
         }
         return (results, responded, traceId)
@@ -620,14 +630,14 @@ final class RSSDigestService {
         let missing = chunk.filter { results[$0.link] == nil }
         if missing.isEmpty { return results }
         guard depth < 2 else {
-            debugLog("[RSS] summary still missing \(missing.count) entries at depth \(depth)")
+            rssLog("[RSS] summary still missing \(missing.count) entries at depth \(depth)")
             return results
         }
         if missing.count == 1 {
             let retried = await summarizeChunk(missing, cfg: cfg, depth: depth + 1)
             results.merge(retried) { _, new in new }
             if retried.isEmpty {
-                debugLog("[RSS] summary missing for \(missing[0].link)")
+                rssLog("[RSS] summary missing for \(missing[0].link)")
             }
             return results
         }
@@ -752,7 +762,7 @@ final class RSSDigestService {
     ) async -> ConfigValue? {
         let prompt = PromptManager.shared.prompt(for: feature, variables: variables)
         guard !prompt.isEmpty else {
-            debugLog("[RSS] prompt missing: \(feature)")
+            rssLog("[RSS] prompt missing: \(feature)")
             return nil
         }
         for attempt in 0..<2 {
@@ -767,13 +777,13 @@ final class RSSDigestService {
                 )
                 let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty {
-                    debugLog("[RSS] \(label) empty response try \(attempt + 1)")
+                    rssLog("[RSS] \(label) empty response try \(attempt + 1)")
                     continue
                 }
                 if let parsed = Self.jsonObject(text) { return parsed }
-                debugLog("[RSS] \(label) parse failed try \(attempt + 1), tail=\(text.suffix(160))")
+                rssLog("[RSS] \(label) parse failed try \(attempt + 1), tail=\(text.suffix(160))")
             } catch {
-                debugLog("[RSS] \(label) call failed try \(attempt + 1): \(error)")
+                rssLog("[RSS] \(label) call failed try \(attempt + 1): \(error)")
             }
         }
         return nil
@@ -899,7 +909,7 @@ final class RSSDigestService {
                     case .success(let text):
                         pages.bodies[url] = text
                     case .failure(let failure):
-                        debugLog(
+                        rssLog(
                             "[RSS] fetch failed \(url): \(failure.errorCode) \(failure.detail)"
                         )
                         pages.failures[url] = failure
@@ -1147,7 +1157,7 @@ final class RSSDigestService {
         for (key, open) in topLevelArrays(text) {
             let objects = completeObjects(text, open: open)
             guard !objects.isEmpty else { continue }
-            debugLog("[RSS] json salvaged \(objects.count) complete \(key)")
+            rssLog("[RSS] json salvaged \(objects.count) complete \(key)")
             return .object([key: .array(objects)])
         }
         return nil

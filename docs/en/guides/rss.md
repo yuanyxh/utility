@@ -83,7 +83,7 @@ Body preview (truncated by rss.daily.previewChars)...
   > paywall
 ````
 
-Failed items are grouped by reason (dead link, paywall, site rejection, network failure, too short, incomplete, etc.) and never abort the whole digest. If every feed fails, the command exits with code 1 and reports the failure in a notification.
+Failed items are grouped by reason (dead link, paywall, site rejection, network failure, too short, incomplete, etc.) and never abort the whole digest. If every feed fails, the command exits with code 1 and reports the failure in a notification. If only some feeds fail, the digest is still written, but the command also exits with code 1 and reports the failed feed count.
 
 ## Configuration
 
@@ -133,5 +133,5 @@ The digest uses the `rss` group prompts `rss_digest`, `rss_summary`, `rss_titles
 | --- | --- |
 | No digest is generated | Ensure `rss.daily.enabled` is on and feeds are configured; check notifications or run `utility rss --digest --fetch` |
 | Too many items are filtered | Read the grouped reasons in the digest; lower `rss.daily.quality.threshold` or adjust `filterTypes` |
-| Fetching fails | Check the network and feed URLs; the CLI prints the concrete error |
+| Fetching fails | Check the network and feed URLs; the CLI prints the concrete error; check `~/.cache/utility/rss_daily.log` |
 | Items are not marked read | Ensure `rss.daily.markRead: true` and that `maxAgeDays` covers the publication date |

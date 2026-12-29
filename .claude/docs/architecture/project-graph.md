@@ -37,7 +37,7 @@
 
 | 项 | 说明 |
 |---|---|
-| 行格式 | JSON Lines，含 `ts`（UTC ISO8601）、`trace_id`、`op`、`project`、`file`、`elapsed_ms`、`edge_count`、`unresolved_count` |
+| 行格式 | JSON Lines，含 `ts`（UTC ISO8601）、`trace_id`、`op`、`project`、`file`、`elapsed_ms`、`edge_count`、`unresolved_count`；`op=sync` 的摘要取 `stats.edges` 与 `stats.unresolved`，不再恒为 0 |
 | 轮转 | `RotatingFileHandler`，`logging.maxSize` 默认 10 MB，`backupCount` 3 |
 | root 来源 | 常驻进程取 `argv[1]`；CLI 取 `--root`；都没有则回退 `~/.cache/agent-gateway/graph.log` |
 | 与 Swift 日志 | Swift `GraphLog` 写 `~/Library/Logs/Utility/graph.log`，记 `ping`/`status`；Python 记索引明细，两者不合并 |
@@ -51,12 +51,16 @@
 - 打分是**位次分** `1/(rank+1)`（`score_kind="rank"`），不引入拟合权重；图查询本身已按精确/路径优先级排序
 - `kind` / `file_path` 固定在 arm 构造器，不走 filters
 - 空 query overview、目录缺失、图库缺失在 handler 短路，保持原响应
-- 响应条目仍是 `name/kind/file/startLine/endLine/callerCount/topCallers/resolver`；`trace_id` 前缀由 `gl_` 变为 Pipeline 的 `rt_`
+- 响应条目仍是 `name/kind/file/startLine/endLine/callerCount/topCallers/resolver`；文件命中的 locator 为整文件 `startLine=1`、`endLine=line_count`；`trace_id` 前缀由 `gl_` 变为 Pipeline 的 `rt_`
 - `project_impact` 仍是确定性图遍历，不接 Pipeline
 
 ## 未解决引用分类（2026-11-19）
 
-`unresolved.reason` 的 `external` 判据：receiver 只有是类型（`TYPE_KINDS`）、导入命名空间或模块路径才算项目内符号；函数体内的局部变量 receiver 判 `external`，不再落 `no_binding`。resolver 行为变更不会自动触发重建，需 bump `ENGINE_VERSION` 或删库后重建。
+`unresolved.reason` 的 `external` 判据：receiver 只有是类型（`TYPE_KINDS`）、导入命名空间或模块路径才算项目内符号；函数体内的局部变量、字面量、Swift 链式调用结果（如 `Bundle.main.object(...)`、`Text(...).font(...)`）与 Python 内置或无法解析到项目文件的绝对导入名/别名判 `external`，不再落 `no_binding`。Swift `attribute` 节点（如 `@MainActor`）与内置 `defer` 不作为调用引用。resolver/parser 行为变更不会自动触发重建，需 bump `ENGINE_VERSION`（当前 `4`，`SCHEMA_VERSION` 当前 `2`）或删库后重建。
+
+## 索引可信度（2026-12-29）
+
+`meta` 记录 `git_head`、`git_tree`（`HEAD^{tree}`）、`git_clean`（全量构建时工作树干净为 `"1"`）与 `built_at`/`updated_at`。`project_scan.head_matches(db, root)` 只有在 `git_head` 非空且等于当前 HEAD、`git_tree` 等于当前树、`git_clean == "1"` 且当前工作树干净时才返回真；增量写入 `stamp_freshness` 会把 `git_clean` 置 `"0"`，缺失 `git_head` 或树变化会触发全量重建。
 
 ## 不变量
 
@@ -65,6 +69,7 @@
 - **stale 可恢复**：删除文件时同时把 `file:<path>` 入边标 stale；重建同路径文件时复活这些入边。
 - **stale 回收**：`sync` 前后各执行一次 `delete_dangling_stale_edges()`，删除目标符号/文件已不存在的 stale 边；仍存在的目标保持可恢复。
 - **引擎版本一致**：`services/graph/constants.py` 的 `ENGINE_VERSION` / `SCHEMA_VERSION` 是唯一源，导出到 `contracts/graph.json`；Swift `GraphProtocol` 由 `check-graph-contract.py` 校验。
+- **文件行数入图**：`files.line_count` 由扫描/增量写入时按文件字节计算（空文件为 1，末尾无换行按多一行计）；旧库 `GraphStore` 打开时自动补列，查询对缺失值回退符号最大 `end_line` 或 `1`，保证文件命中 locator 非零。
 - **扩展名唯一源**：python `services/graph/constants.py` 是扩展名/语言族唯一表；Swift 侧对应 `GraphProtocol.languagesByExtension`，只用于 watcher 事件过滤，并由契约脚本断言一致。
 - **Watcher 入图白名单**：`FileWatcher.processChanges` 只把 `ScannerConfig.shouldInclude` 通过且是普通文件的路径发给 indexer；目录与无 parser 扩展名在客户端截断，不再依赖 indexer 报错。
 - **解析器独立降级**：`parsers/__init__.py` 逐语言 try-import，缺一个 grammar 只禁用该语言，ping 仍可用。

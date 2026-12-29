@@ -58,6 +58,7 @@ Logs live in `~/.cache/utility/` and rotate by size (`general.logMaxSize`, `gene
 | File | Source |
 | --- | --- |
 | `debug.log` | Host runtime log and Swift `[llm]` structured logs |
+| `rss_daily.log` | RSS fetch and digest log |
 | `server-gateway-edge-local.log` | Gateway edge process |
 | `server-memory-worker-local.log` | Memory worker |
 | `server-scheduler-worker-local.log` | Scheduler worker |
@@ -71,6 +72,7 @@ Role logs follow `<logger>-<role>-<tenant>.log`; the local tenant suffix is `loc
 
 ```bash
 tail -f ~/.cache/utility/debug.log
+tail -f ~/.cache/utility/rss_daily.log
 tail -f ~/.cache/utility/server-gateway-edge-local.log
 tail -f ~/.cache/utility/token_proxy-token-proxy-local.log
 ```

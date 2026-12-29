@@ -427,5 +427,13 @@ final class RSSDigestRenderTests: XCTestCase {
             "https://example.com/search?q=foo/",
         )
         XCTAssertEqual(RSSDigestRender.normalizeURL("https://example.com/?a=1#x"), "https://example.com?a=1")
+        XCTAssertEqual(
+            RSSDigestRender.normalizeURL("https://GitHub.com/Example-Org/Repo"),
+            "https://github.com/Example-Org/Repo",
+        )
+        XCTAssertEqual(
+            RSSDigestRender.normalizeURL("https://example.com/ABC?Token=AbC"),
+            "https://example.com/ABC?Token=AbC",
+        )
     }
 }

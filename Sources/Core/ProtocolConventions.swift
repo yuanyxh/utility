@@ -28,7 +28,8 @@ public enum ProtocolConventions {
         public static let statusField = "status"
         public static let errorField = "error"
         public static let serviceField = "service"
-        public static let statusOK = "ok"
+        public static let statusOk = "ok"
+        public static let statusDegraded = "degraded"
     }
 
     public enum TruncatedBy {

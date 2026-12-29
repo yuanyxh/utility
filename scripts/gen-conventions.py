@@ -115,6 +115,20 @@ def validate(conventions: dict) -> None:
             if name in seen:
                 raise ValueError(f"identifier collision in {group}: {name}")
             seen.add(name)
+    require(conventions, ["health", "status_field"])
+    require(conventions, ["health", "error_field"])
+    require(conventions, ["health", "statuses"])
+    statuses = conventions["health"]["statuses"]
+    if not isinstance(statuses, list) or not statuses:
+        raise ValueError("health.statuses must be non-empty")
+    seen_health = set()
+    for value in statuses:
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"invalid health status: {value!r}")
+        name = f"status{camel(value).capitalize()}"
+        if name in seen_health:
+            raise ValueError(f"identifier collision in health.statuses: {name}")
+        seen_health.add(name)
     require(conventions, ["response_envelopes", "success", "shape", "ok"])
     require(conventions, ["response_envelopes", "error", "shape", "ok"])
     require(conventions, ["response_envelopes", "error", "shape", "error_code"])
@@ -176,7 +190,12 @@ def render(conventions: dict) -> str:
         f"        public static let statusField = {swift_string(conventions['health']['status_field'])}",
         f"        public static let errorField = {swift_string(conventions['health']['error_field'])}",
         f"        public static let serviceField = {swift_string('service')}",
-        f"        public static let statusOK = {swift_string('ok')}",
+    ]
+    for value in conventions["health"]["statuses"]:
+        lines.append(
+            f"        public static let status{camel(value).capitalize()} = {swift_string(value)}"
+        )
+    lines += [
         "    }",
         "",
         "    public enum TruncatedBy {",

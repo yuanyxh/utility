@@ -58,6 +58,7 @@
 | 文件 | 来源 |
 | --- | --- |
 | `debug.log` | 宿主运行日志、Swift 侧 `[llm]` 结构化日志 |
+| `rss_daily.log` | RSS 抓取与日报日志 |
 | `server-gateway-edge-local.log` | 网关入口进程 |
 | `server-memory-worker-local.log` | 记忆 worker |
 | `server-scheduler-worker-local.log` | 调度 worker |
@@ -71,6 +72,7 @@
 
 ```bash
 tail -f ~/.cache/utility/debug.log
+tail -f ~/.cache/utility/rss_daily.log
 tail -f ~/.cache/utility/server-gateway-edge-local.log
 tail -f ~/.cache/utility/token_proxy-token-proxy-local.log
 ```

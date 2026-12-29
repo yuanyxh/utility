@@ -8,7 +8,8 @@
 ### 多角色进程与边界
 - 宿主 `GatewayProcessSupervisor` 按 `memory-worker` → `scheduler-worker` → `gateway-edge` 顺序启动，每个角色独立崩溃重启；`PythonDaemon` 支持 HTTP（edge）/ UDS IPC（worker）/ 注入式健康探测
 - `gateway-edge` 只做外部 MCP/REST/Mesh 协议、租户解析与无状态能力（LLM/提示词/read_url/search/quality），记忆/检索/图/锚点/快照/归档/调度经 IPC 转发到 worker；禁止 edge import 领域存储
-- `memory-worker` 持有每租户 `MemoryRuntime`/`MemoryService` 与单 active 锁（`<tenant_root>/run/memory-worker.lock`），socket `<tenant_root>/run/memory-worker.sock`；`scheduler-worker` 持有租约调度与 `schedule_status`
+- `memory-worker` 持有每租户 `MemoryRuntime`/`MemoryService` 与单 active 锁（`<tenant_root>/run/memory-worker.lock`），socket `<tenant_root>/run/memory-worker.sock`（路径超过 100 字节时按 `python-runtime.md` 的回退规则派生成 `/tmp/agent-gateway-<uid>/...`，宿主与 gateway 同算法）；`scheduler-worker` 持有租约调度与 `schedule_status`
+- 只读 SQLite 连接统一经 `core/db.connect_readonly`：先尝试 `mode=ro` 并实际探测（统一设置 `PRAGMA query_only=ON`）；失败时仅当无 pending `-wal` 且无 `-journal` 才尝试 `mode=ro&immutable=1`；存在 pending `-wal` 且回退仍失败时，把主库与 `-wal` 复制到临时目录后只读打开，禁止落回普通读写连接
 - 以下 server.py 内容描述记忆与工具协议语义，实现已迁至 edge/worker；旧单进程 `services/mcp/server.py` 已移除
 
 ### MCP Python 服务（gateway-edge / worker）
@@ -32,6 +33,7 @@
 - **三层拆分**：`services/search/engines.py`（引擎与排序）→ `services/fetch/http.py`（UA/代理/限流/重试/解压）→ `services/markdown/html.py`（纯 HTML→Markdown）。`web_search.py` 只保留兼容 facade，`scripts/check-web-search.py` 直接调用 `engines._min_score()` 等层内入口；新增调用应直接依赖具体层
 - **`read_url` 内置工具**（取代已移除的 `read` skill）：本地抓取 + 转换优先，`use_proxy=true` 才依次尝试 defuddle.md / r.jina.ai；GitHub blob 自动改写 raw。失败返回 `{ok:false, error_code, message, attempts[], hint}`，成功返回 `{ok:true, markdown, tier, truncated, warnings?}`——错误必须让 agent 能区分「网络失败 / 登录壳 / 空页 / 不支持格式」。PDF（`unsupported_format`）显式拒绝；拒绝站点来自 `read.unsupportedHosts`（env `READ_UNSUPPORTED_HOSTS`，默认空）返回 `unsupported_site`，不静默返回二进制
 - **`read_url` 的渲染兜底只由 `/api/read` 的 `render:true` 触发**，MCP 工具不暴露；命令经 `GATEWAY_RENDER_PROVIDER` 注入（`baseEnvironment` 与 `taskEnvironmentOverrides` 两处），渲染结果必须输出 HTML 并交给 `extract_article`，Swift 侧另做 HTML→Markdown 会导致两条转换路线漂移
+- 渲染器非零退出时先解析 stdout 最后一行 JSON 的 `status`/`error` 映射为结构化错误码（`render_timeout`、`network_error`、`invalid_url`），无结构化结果才回退 stderr 末行并以 `renderer exit <code>: <detail>` 报告；`ok=false` 的退出 0 结果走同一错误映射
 - **引擎挑战页与普通页面分开判定**：`http.get_text(detect_challenge=True)` 给搜索引擎用（命中 marker 即 `Blocked`）；页面读取传 `false`，否则 Wikipedia 的 `<noscript>Enable JavaScript</noscript>` 会让整篇文章被判成挑战页。登录壳由 `read_service._assess()` 在**转换后的 Markdown** 上判断
 - Markdown 转换器不得跳过 `html/body/main/article` 这类结构容器：Wikipedia 的 `main-menu-disabled` 类名曾命中 boilerplate 正则，导致整页输出为空
 - 百度广告位在解析层整块丢弃（标题链接含 `baidu.php`，或 `mu` 指向 `e.baidu.com` / `nourl.ubs` / `recommend_list`）；自然结果优先用 `mu` 真实地址，跳过 `baidu.com/link` 跳转解析。块内嵌广告不影响该自然结果保留

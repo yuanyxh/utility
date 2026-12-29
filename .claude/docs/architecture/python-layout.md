@@ -37,13 +37,14 @@ Python 能力层在**独立仓** `agent-gateway`（import 名 `agent_gateway`）
   gateway 仓的 `pyproject.toml`
 - 首启安装用戳文件 `~/.config/utility/mcp-venv/.agent-gateway-wheel`（wheel 名 + size + mtime）判断，
   同一版本重启不重复跑 pip
-- 安装四步都有超时（venv 120s / wheel 180s / 依赖 900s / import 校验 60s）：装完才启动整个 Python 层，
-  pip 卡住会让 MCP 与代理全无
-- 依赖先按打包快照 `constraints.txt` 装，失败回退无约束解析；**装完必须 import 通过才写戳**，
-  pip 对未知 extra 只打印警告、退出码仍是 0
+- 安装步骤都有超时（venv 120s / wheel 180s / 依赖 900s / 依赖快照 60s / import 校验 60s / 回滚 300s × 2）：
+  装完才启动整个 Python 层，pip 卡住会让 MCP 与代理全无
+- 依赖先按打包快照 `constraints.txt` 装，失败回退无约束解析；安装前对 `pip freeze` stdout 做快照，
+  extras 安装或 import 校验失败时卸载新增包并 `pip install -r` 恢复快照，然后写 `.agent-gateway-broken`；
+  **装完必须 import 通过才写戳**，pip 对未知 extra 只打印警告、退出码仍是 0
 - 任一步失败写 `.agent-gateway-broken`：`GatewayInstaller.isInstalled` 为假 → 定时任务不注册，
   下次启动重试
-- 离线首启：wheel 装得上，extras 装不上 → 标 broken、日志明确写「依赖未装」，不静默吞掉
+- 离线首启：wheel 装得上，extras 装不上 → 回滚依赖、标 broken、日志明确写「依赖未装」，不静默吞掉
 - 开发态默认 `PYTHONPATH` 指向同级仓（改代码即生效），`UTILITY_GATEWAY_USE_WHEEL=1` 关掉它才能验证 wheel
 - prompts 在开发态**同级仓优先**（改了立即生效），打包后才用 `Gateway/prompts` 副本
 

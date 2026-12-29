@@ -68,6 +68,7 @@ tail -n 100 ~/.cache/utility/server-memory-worker-local.log
 | No RSS digest | No feeds or toggle off | Set `rss.daily.enabled: true` and add `rss.feeds`; run `utility rss --digest --fetch` to see errors |
 | Many RSS items filtered | Below quality threshold | Check grouped reasons in the digest; adjust `rss.daily.quality.threshold` or `filterTypes` |
 | All feeds fail | Network or feed outage | Check network and proxy; exit code 1 prints the reason to stderr |
+| Some feeds fail | One or more feeds are temporarily unavailable | The digest is still written with failed counts in a notice block below the title; exit code 1 marks the task failed and notifies; check `~/.cache/utility/rss_daily.log` |
 
 ## Data and migration
 

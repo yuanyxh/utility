@@ -12,7 +12,9 @@ struct RSSCommand: ParsableCommand {
                 print(output)
                 Darwin.exit(0)
             } catch {
-                FileHandle.standardError.write(Data("\(error)\n".utf8))
+                let message =
+                    (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+                FileHandle.standardError.write(Data("\(message)\n".utf8))
                 Darwin.exit(1)
             }
         }

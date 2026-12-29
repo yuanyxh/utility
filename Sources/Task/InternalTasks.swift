@@ -55,17 +55,17 @@ enum InternalTasks {
         let daily = ConfigManager.shared.config.rss.daily
         guard daily.enabled, PythonScriptRunner.isGatewayAvailable else {
             TaskScheduler.shared.unregisterInternalTask(named: rssDailyName)
-            debugLog("[RSS] Daily task disabled or unavailable")
+            rssLog("[RSS] Daily task disabled or unavailable")
             return
         }
         guard let executable = Bundle.main.executablePath else {
             TaskScheduler.shared.unregisterInternalTask(named: rssDailyName)
-            debugLog("[RSS] executable path unavailable, daily task disabled")
+            rssLog("[RSS] executable path unavailable, daily task disabled")
             return
         }
         let task = rssDailyTask(executable: executable, cron: daily.cron)
         TaskScheduler.shared.registerInternalTask(task)
-        debugLog(
+        rssLog(
             "[RSS] Daily task registered (\(task.mode == .manual ? "manual" : "cron: \(task.trigger)"))"
         )
     }

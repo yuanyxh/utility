@@ -113,7 +113,7 @@ public final class RSSParser: NSObject, XMLParserDelegate {
             itemDate
             ?? parseDate(channelDate.trimmingCharacters(in: .whitespacesAndNewlines))
         if itemDate == nil {
-            debugLog("[RSS] unparseable pubDate feed=\(feedName) raw=\(rawDate.isEmpty ? "<empty>" : rawDate)")
+            rssLog("[RSS] unparseable pubDate feed=\(feedName) raw=\(rawDate.isEmpty ? "<empty>" : rawDate)")
         }
         // Placeholder dates such as 0001-01-01 parse successfully but are not real.
         let knownDate = date.flatMap { $0 > RSSItem.unknownDate ? $0 : nil }

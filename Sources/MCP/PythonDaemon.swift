@@ -717,12 +717,19 @@ final class PythonDaemon: PythonDaemonControlling, @unchecked Sendable {
 
 func isHealthyBody(_ data: Data, service: String?) -> Bool {
     guard let json = try? ConfigValue.loadJSON(data),
-        json[ProtocolConventions.Health.statusField]?.stringValue
-            == ProtocolConventions.Health.statusOK
+        let status = json[ProtocolConventions.Health.statusField]?.stringValue
     else {
         return false
     }
-    if let ready = json["ready"], ready.boolValue != true {
+    let degradedEdge =
+        status == ProtocolConventions.Health.statusDegraded
+        && service == GatewayRuntimeContract.gatewayEdgeExpectedService
+    guard status == ProtocolConventions.Health.statusOk || degradedEdge else {
+        return false
+    }
+    if status == ProtocolConventions.Health.statusOk,
+        let ready = json["ready"], ready.boolValue != true
+    {
         return false
     }
     return service == nil

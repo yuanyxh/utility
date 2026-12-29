@@ -25,7 +25,8 @@ public enum GatewayRuntimeContract {
     public static let stateStartedAtField = "startedAt"
     public static let healthPath = "/health"
     public static let healthURLTemplate = "http://127.0.0.1:{port}/health"
-    public static let healthStatusOK = "ok"
+    public static let healthStatusOk = "ok"
+    public static let healthStatusDegraded = "degraded"
     public static let gatewayEdgeExpectedService = "demo-mcp"
     public static let gatewayEdgeReadySignals: [String] = ["Application startup complete", "Uvicorn running on"]
     public static let gatewayEdgeStopTimeoutSeconds = 5.0

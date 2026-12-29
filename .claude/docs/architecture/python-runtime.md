@@ -7,7 +7,7 @@
 - `GatewayProcessSupervisor`（`Sources/MCP/GatewayProcessSupervisor.swift`）按 `memory-worker → scheduler-worker → gateway-edge` 启动；每角色独立 `PythonDaemon` 崩溃重启上限/延迟；聚合状态含 `degraded`（edge 运行但 worker 异常）；`stopAndWait()` 并发停止全部角色并等待退出
 - `PythonDaemon.Config` 角色参数：entry、HTTP port 或 UDS socketPath、readySignals、expected service、stopTimeout、environment 闭包；健康探测抽象为 `PythonHealthProbe`（HTTP、UDS JSON 帧 IPC、可注入测试实现）
 - `MCPProcessManager` 持有 supervisor，经其暴露聚合 State 并通过 EventBus 广播；端口探测/状态文件服务名为 `gateway-edge`
-- worker 使用本地租户 `<tenant_root>/run/<role>.sock`；宿主通过共享 `tenantEnvironment()` 在 `baseEnvironment()` 与 `taskEnvironmentOverrides()` 两处注入 `GATEWAY_TENANT_ID` / `GATEWAY_TENANT_ROOT` / `GATEWAY_USER_ID`
+- worker 使用本地租户 `<tenant_root>/run/<role>.sock`；候选路径 UTF-8 字节数超过 100 时，Python 与 Swift 同算法回退到 `/tmp/agent-gateway-<uid>/<role>-<sha256(tenant_id + "\0" + tenant_root)[:12]>.sock`（`services/ipc/transport.py` 的 `socket_path` 与 `MCP/GatewayProcessSupervisor.swift` 的 `GatewaySocketPath.derive`）；宿主通过共享 `tenantEnvironment()` 在 `baseEnvironment()` 与 `taskEnvironmentOverrides()` 两处注入 `GATEWAY_TENANT_ID` / `GATEWAY_TENANT_ROOT` / `GATEWAY_USER_ID`
 - `contracts/runtime.json` 与 `Sources/Core/GatewayRuntimeContract.swift` 由 `scripts/gen-runtime-contract.py` 生成，含角色 service、socket 相对路径、ready signals、stop timeout 与 tenant env 名
 
 > 从 `.claude/CLAUDE.md` 分层迁出（2026-10-18），内容逐字保留。
@@ -32,7 +32,7 @@
 - 共享跨语言 env 新增 `MODEL_PROXY_PORT`（当前代理监听端口）与 `GATEWAY_INTERNAL_TOKEN`（进程内随机生成、仅运行时共享，不落盘）；`sharedCrossLanguageEnvironment()` 同时供 `baseEnvironment()` 与任务 `.sh` 覆盖使用。
 - **契约校验统一收口到 `scripts/check-contracts.py` 与 `contracts/runtime.json`/`env.json`**：宿主 `check_contracts` 检查 runtime 的注入点/健康/端口/env 与 `GatewayEntry` 一致，gateway `--check-contracts` 校验导出契约；第 3 组仍断言实际注入点而非源码出现名字，豁免需写明理由（`PATH` 系统提供；`EMBED_QUERY_CACHE_SIZE` 是内部调优值）。
 ### 共享 Python 日志模块（log_utils.py）
-- 多角色日志按 `GATEWAY_LOG_ROLE` 与租户后缀写入 `~/.cache/utility/<role>-<tenant>.log`，本地租户为 `local`
+- 多角色日志按 `GATEWAY_LOG_ROLE` 与租户后缀写入 `~/.cache/utility/<role>-<tenant>.log`，本地租户为 `local`；各角色 `main()` 在导入业务模块、初始化日志之前先设置 `GATEWAY_LOG_ROLE`，保证启动期错误也落入对应角色日志
 - 禁止 StreamHandler（pipe buffer 死锁），TimedRotatingFileHandler midnight 轮转 30 天
 - 各角色入口与 summarize 均经此模块输出，旧单进程 `services/mcp/server.py` 已移除
 

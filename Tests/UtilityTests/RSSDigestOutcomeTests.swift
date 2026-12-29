@@ -40,6 +40,18 @@ final class RSSDigestOutcomeTests: XCTestCase {
         XCTAssertTrue(text.contains(L10n.RSS.digestEmpty))
     }
 
+    func testPartialFailureErrorDescribesCounts() {
+        let error = RSSDigestError.partialFetchFailed(
+            failed: 2,
+            total: 5,
+            summary: "rss daily: digest.md articles=3"
+        )
+        XCTAssertEqual(
+            error.errorDescription,
+            "(2/5 feeds failed) rss daily: digest.md articles=3"
+        )
+    }
+
     func testReadResultDecodesThinAttempt() throws {
         let json = """
             {"ok":true,"url":"https://example.com","markdown":"short","tier":"local",

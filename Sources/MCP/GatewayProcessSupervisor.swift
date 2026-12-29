@@ -1,4 +1,30 @@
+import CryptoKit
 import Foundation
+
+/// UDS path derivation shared with gateway `services/ipc/transport.py`.
+enum GatewaySocketPath {
+    static let maxBytes = 100
+
+    static func derive(
+        root: String,
+        tenantID: String,
+        role: String,
+        uid: uid_t = getuid()
+    ) -> String {
+        var normalized = root
+        while normalized.count > 1 && normalized.hasSuffix("/") {
+            normalized.removeLast()
+        }
+        let candidate = normalized + "/run/\(role).sock"
+        if candidate.utf8.count <= maxBytes { return candidate }
+        let input = tenantID + "\0" + normalized
+        let digest = SHA256.hash(data: Data(input.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        let suffix = String(digest.prefix(12))
+        return "/tmp/agent-gateway-\(uid)/\(role)-\(suffix).sock"
+    }
+}
 
 enum GatewayRole: String, CaseIterable {
     case memoryWorker
@@ -57,7 +83,14 @@ enum GatewayRole: String, CaseIterable {
 
     var socketPath: String? {
         guard let relative = socketRelativePath else { return nil }
-        return AppPaths.configDir.appendingPathComponent(relative).path
+        let filename = (relative as NSString).lastPathComponent
+        guard filename.hasSuffix(".sock") else { return nil }
+        let role = String(filename.dropLast(5))
+        return GatewaySocketPath.derive(
+            root: AppPaths.configDir.path,
+            tenantID: GatewayRuntimeContract.defaultTenantID,
+            role: role
+        )
     }
 }
 

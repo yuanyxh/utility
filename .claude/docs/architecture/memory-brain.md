@@ -57,6 +57,16 @@
   `autoMax`/`fuzzyMatch`/`fuzzyFloor`/`recall.maxAnchors`/`recall.maxRelated`/`recall.maxChars`/
   `recall.maxFacts`）为 gateway 原生配置，全部经 `MEMORY_ANCHORS_*` 覆盖；**不新增**
   `default-config.yaml` 或 Swift 配置键。`recall.maxFacts` 默认 8（1..20）。
+- 锚点事实相关性权重与上限走 gateway YAML 调优键 `memory.anchors.relevance.*`（`lexicalWeight`、
+  `vectorWeight`、`profileWeight`、`coreBoost`、`coreSlots`、`coreDirectLimit`、`maxCandidates`、
+  `embedBatch`、`sqliteChunk`）与 `retrieval.rerank.minScore`；各权重置 0 关闭对应信号，
+  `coreSlots` 默认空（不启用核心加权与直通）。这些键同样不进入 `default-config.yaml` 或设置界面。
+- 冷层 Qdrant payload 写入 `scope_id`、`owner_scope_id`、`visibility_scope_id` 与 `protected`；迁移脚本
+  `migrate_cold_scope.py` 对已有复合 scope 的点补齐缺失 scope 字段与 `protected` 且保持 point id 不变，
+  仅 legacy 无 scope 点重建 id；SQLite 冷层投影 `node_meta` 保留 `protected`。冷层迁移或节点 id 重写时
+  把旧 point id / node id 保留在 `metadata.legacy_ids`，冷层召回与 episode 展开把 point id 解析为当前
+  节点 id 返回（按 `node_visible` 过滤），`memory_get` 按 `metadata.point_id` / `legacy_id` /
+  `legacy_ids` / `node_id` 均可解析；热度更新仍使用原始 point id。
 - v8→v9 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v9-<stamp>.sqlite`（同日一次），
   建 `fact_embeddings(edge_id INTEGER PRIMARY KEY, model, dims, text_hash, vector BLOB, updated_at)`；
   向量为 float32 小端字节，`model` 存 `EMBEDDER_SPEC.identity`，`text_hash` 为 `predicate object` 文本哈希，

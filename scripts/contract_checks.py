@@ -1105,9 +1105,29 @@ def check_summarize(
     if entry.get("module") != "agent_gateway.services.summarize.summarize":
         problems.append("summarize entry module mismatch")
     env = entry.get("runtime_env", {})
-    for key in ("memory_server_url", "gateway_home", "gateway_cache"):
+    for key in (
+        "memory_server_url",
+        "gateway_home",
+        "gateway_cache",
+        "tenant_id",
+        "tenant_root",
+        "user_id",
+    ):
         if not env.get(key):
             problems.append(f"summarize runtime_env missing {key}")
+    runtime = _read_contract(summarize_path.parent / "runtime.json")
+    tenant = runtime.get("tenant", {}) if isinstance(runtime, dict) else {}
+    for env_key, runtime_key in (
+        ("tenant_id", "id_env"),
+        ("tenant_root", "root_env"),
+        ("user_id", "user_env"),
+    ):
+        if env.get(env_key) and tenant.get(runtime_key) != env.get(env_key):
+            problems.append(
+                f"summarize runtime_env {env_key} mismatches runtime tenant.{runtime_key}"
+            )
+    if entry.get("cli", {}).get("exit_codes", {}).get("tenant_invalid") != 2:
+        problems.append("summarize exit_codes.tenant_invalid must be 2")
     paths = payload.get("paths", {})
     for key in ("notes_dir", "cold_sync_db", "last_run", "lock"):
         if key not in paths:

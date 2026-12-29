@@ -68,6 +68,7 @@ tail -n 100 ~/.cache/utility/server-memory-worker-local.log
 | RSS 没有生成日报 | 未配置订阅源或开关关闭 | 设置 `rss.daily.enabled: true` 并添加 `rss.feeds`；运行 `utility rss --digest --fetch` 查看错误 |
 | RSS 条目大量被过滤 | 质量分数未达阈值 | 查看日报中分组原因；调整 `rss.daily.quality.threshold` 或 `filterTypes` |
 | 全部订阅抓取失败 | 网络或订阅源不可用 | 检查网络与代理；命令退出码为 1 时标准错误会输出原因 |
+| 部分订阅抓取失败 | 个别订阅源暂时不可用 | 日报仍会生成并在标题下方提示块标注失败数；命令退出码 1、任务记失败并通知，查看 `~/.cache/utility/rss_daily.log` |
 
 ## 数据与迁移
 

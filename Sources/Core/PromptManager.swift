@@ -182,7 +182,9 @@ public final class PromptManager {
 
         for candidate in candidatePaths(feature: feature, language: language) {
             guard let raw = try? String(contentsOfFile: candidate.path, encoding: .utf8) else {
-                debugLog("[PromptManager] failed to read template: \(candidate.path)")
+                if FileManager.default.fileExists(atPath: candidate.path) {
+                    debugLog("[PromptManager] failed to read template: \(candidate.path)")
+                }
                 continue
             }
             // On parse failure (contract violation) continue to the next candidate: a broken user override

@@ -15,6 +15,7 @@ enum GatewayInstaller {
     private static let extrasImports = ["aiohttp", "uvicorn", "mcp", "mem0", "fastembed", "qdrant_client"]
     private static let stampName = ".agent-gateway-wheel"
     private static let brokenMarker = ".agent-gateway-broken"
+    private static let snapshotName = ".agent-gateway-freeze-before"
     private static let minimumPython = (3, 12)
 
     private enum Timeout {
@@ -22,6 +23,8 @@ enum GatewayInstaller {
         static let wheel: TimeInterval = 180
         static let dependencies: TimeInterval = 900
         static let imports: TimeInterval = 60
+        static let snapshot: TimeInterval = 60
+        static let restore: TimeInterval = 300
     }
 
     /// Ensure the venv holds the wheel; `completion` runs on the main queue.
@@ -155,7 +158,12 @@ enum GatewayInstaller {
             return false
         }
 
+        let snapshot = dependencyFreeze(python: python)
+        if snapshot == nil {
+            progress("[Gateway] ⚠️ cannot snapshot dependencies; rollback unavailable")
+        }
         guard installDependencies(python: python, wheel: wheel, progress: progress) else {
+            restoreDependencies(python: python, snapshot: snapshot, progress: progress)
             markBroken(broken)
             return false
         }
@@ -166,9 +174,11 @@ enum GatewayInstaller {
         )
         guard imports.ok else {
             progress("[Gateway] ❌ extras installed but not importable")
+            restoreDependencies(python: python, snapshot: snapshot, progress: progress)
             markBroken(broken)
             return false
         }
+        logDependencyDiff(python: python, snapshot: snapshot, progress: progress)
 
         try? stampValue.write(toFile: stamp, atomically: true, encoding: .utf8)
         try? FileManager.default.removeItem(atPath: broken)
@@ -224,6 +234,95 @@ enum GatewayInstaller {
             return false
         }
         return true
+    }
+
+    private static func dependencyFreeze(python: String) -> [String]? {
+        let result = ProcessRunner.runSync(
+            [python, "-m", "pip", "freeze"],
+            timeout: Timeout.snapshot,
+            environment: EnvironmentProbe.probeEnvironment,
+        )
+        guard result.ok else { return nil }
+        return result.stdout
+            .split(whereSeparator: \.isNewline)
+            .map(String.init)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("-") && normalizedPackageName($0) != packageName }
+    }
+
+    private static let packageName = "agent-gateway"
+
+    private static func normalizedPackageName(_ line: String) -> String {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("-"), !trimmed.hasPrefix("#") else {
+            return ""
+        }
+        let name =
+            trimmed.split(whereSeparator: { "=<>@~!".contains($0) }).first
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        return name.replacingOccurrences(of: "_", with: "-")
+    }
+
+    /// Restore pre-install dependency versions and remove packages the failed attempt added.
+    private static func restoreDependencies(
+        python: String,
+        snapshot: [String]?,
+        progress: @escaping (String) -> Void,
+    ) {
+        guard let snapshot else { return }
+        let beforeNames = Set(snapshot.map(normalizedPackageName).filter { !$0.isEmpty })
+        guard let after = dependencyFreeze(python: python) else {
+            progress("[Gateway] ⚠️ cannot read installed packages; rollback incomplete")
+            return
+        }
+        let added = Set(
+            after
+                .map(normalizedPackageName)
+                .filter { !$0.isEmpty && !beforeNames.contains($0) })
+        let path = "\(PythonScriptRunner.venvDir)/\(snapshotName)"
+        do {
+            try snapshot.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8)
+        } catch {
+            progress("[Gateway] ⚠️ cannot write dependency snapshot; rollback incomplete")
+            return
+        }
+        var uninstallOK = true
+        if !added.isEmpty {
+            let uninstall = run(
+                [python, "-m", "pip", "uninstall", "--quiet", "-y"] + added.sorted(),
+                timeout: Timeout.restore,
+                progress: progress,
+            )
+            uninstallOK = uninstall.ok
+            if !uninstallOK {
+                progress("[Gateway] ❌ dependency rollback failed to remove added packages")
+            }
+        }
+        let restore = run(
+            [python, "-m", "pip", "install", "--quiet", "-r", path],
+            timeout: Timeout.restore,
+            progress: progress,
+        )
+        try? FileManager.default.removeItem(atPath: path)
+        progress(
+            restore.ok && uninstallOK
+                ? "[Gateway] ⚠️ dependency rollback complete"
+                : "[Gateway] ❌ dependency rollback failed"
+        )
+    }
+
+    private static func logDependencyDiff(
+        python: String,
+        snapshot: [String]?,
+        progress: @escaping (String) -> Void,
+    ) {
+        guard let snapshot else { return }
+        let before = Set(snapshot)
+        let after = dependencyFreeze(python: python) ?? []
+        let changed = after.filter { !before.contains($0) }
+        if !changed.isEmpty {
+            progress("[Gateway] dependency changes: " + changed.joined(separator: "; "))
+        }
     }
 
     private static func run(

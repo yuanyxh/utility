@@ -19,17 +19,19 @@
 - item 级日期优先；item 缺日期或格式解析不了时回退到 channel 级 `pubDate` / `lastBuildDate` / `updated`（GitHub Trending 只在 channel 上给日期）。channel 值按「第一个能解析且晚于 `RSSItem.unknownDate` 的」取，空白、未知格式与占位日期都不会挡住后面的 `lastBuildDate`；item 原始串仍照常记 `unparseable pubDate` 日志
 - 解析成功但早于或等于 1970 的占位日期（如 `0001-01-01`）同样按未知处理，避免新旧数据判定不一致
 - `unread(maxAgeDays:)` 的发布时间窗把未知日期放行：`pub_date >= cutoff OR date_known = 0`
-- 入库去重按 `id` 或非空 `link`：同一条目经不同 feed（如 HN 与原文源）以不同 guid 出现时只保留首次入库行
+- 入库去重按 `id` 或 `normalizeURL` 归一化后的非空 `link`：仅 scheme/host 小写、去 fragment 与路径尾斜杠，path/query 大小写保持敏感
 - 迁移 v3 一次性清理历史重复链接：同一 link 保留未读行，全部已读时保留最早行
 - 迁移 v4 新增 `date_known` 列，并一次性把既有 `pub_date <= 1970-01-01` 的行标记为 0
 - 历史未知日期条目无法回溯真实日期，仅以哨兵存储；判定统一看 `date_known = 0`
 - 迁移 v5 新增 `created_at` 列记录插入时间：`date_known = 1` 的旧行回填为 `pub_date`，未知日期行保持 NULL；`RSSItem.createdAt` 为可选 `Date?`，读取 NULL 解回 `nil`，不改变 `unread()` 的日期窗判定
+- 迁移 v6 按 `normalizeURL` 清理重复链接（保留未读行，全部已读保留最早行，空 link 不参与）；迁移 v7 按同 feed 最早 `created_at` 回填 NULL 值
 
 ## 抓取失败与空内容（2026-12-07）
 
 - `RSSManager.fetchAll()` 返回 `RSSFetchReport`（`inserted` / `succeeded` / `failedFeeds`），单 feed 失败重试 1 次、间隔 1 s，仍失败则计入 `failedFeeds`，不再静默丢弃
-- 全部 feed 失败（`isTotalFailure`）时 `RSSDigestService.run` 抛 `RSSDigestError.fetchFailed`，命令退出 1，任务记 failed；只有部分失败时照常出报，首行标注失败数并记 WARNING
-- 判据只看「成功数为 0」，不设失败率阈值，避免把日波动固化成常量
+- 全部 feed 失败（`isTotalFailure`）时 `RSSDigestService.run` 抛 `RSSDigestError.fetchFailed`，命令退出 1，任务记 failed；部分失败仍写日报并在标题下方提示块标注失败数，写完后抛 `partialFetchFailed`，命令退出 1，任务记 failed 并触发通知
+- 不设失败率阈值：只要有 feed 失败就上报，避免把日波动固化成常量
+- RSS 抓取与日报日志写 `~/.cache/utility/rss_daily.log`（与 debug.log 相同的轮转策略）；任务调度器记录的任务成功/失败摘要仍写 `debug.log`
 - 文案键 `rss.digest_fetch_failed`（`{failed:d}` / `{total:d}`）随 `gen-l10n.py` 生成，禁止手写
 
 ## 抓取阶梯与失败条目（2026-12-11）

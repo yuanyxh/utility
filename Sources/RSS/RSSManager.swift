@@ -29,7 +29,7 @@ public final class RSSManager {
                 return Set(rows.compactMap { $0["feed_name"] as String? })
             }
         } catch {
-            debugLog("[RSS] cleanupStaleFeeds read failed: \(error)")
+            rssLog("[RSS] cleanupStaleFeeds read failed: \(error)")
             return
         }
         let stale = dbFeedNames.filter { !configuredNames.contains($0) }
@@ -39,7 +39,7 @@ public final class RSSManager {
                     try db.execute(literal: "DELETE FROM rss_item WHERE feed_name = \(name)")
                 }
             } catch {
-                debugLog("[RSS] cleanupStaleFeeds delete '\(name)' failed: \(error)")
+                rssLog("[RSS] cleanupStaleFeeds delete '\(name)' failed: \(error)")
             }
         }
     }
@@ -97,12 +97,12 @@ public final class RSSManager {
                 let resp = try await HTTP.get(url: url)
                 guard let parsed = RSSParser().parseStrict(data: resp.data, feedName: feed.name)
                 else {
-                    debugLog("[RSS] Unparseable feed \(feed.name)")
+                    rssLog("[RSS] Unparseable feed \(feed.name)")
                     return nil
                 }
                 return try addIfNew(parsed)
             } catch {
-                debugLog("[RSS] Failed to fetch \(feed.name) (attempt \(attempt + 1)): \(error)")
+                rssLog("[RSS] Failed to fetch \(feed.name) (attempt \(attempt + 1)): \(error)")
                 if attempt == 0 {
                     try? await Task.sleep(nanoseconds: 1_000_000_000)
                 }
@@ -118,26 +118,35 @@ public final class RSSManager {
         var markedRead = 0
         var inserted: [RSSItem] = []
         try db.write { db in
+            var existingIds = Set(
+                try String.fetchAll(db, sql: "SELECT id FROM rss_item")
+            )
+            var existingLinks = Set(
+                try String.fetchAll(
+                    db, sql: "SELECT link FROM rss_item WHERE link <> ''"
+                ).map(RSSDigestRender.normalizeURL)
+            )
             for item in items {
+                let normalizedLink = RSSDigestRender.normalizeURL(item.link)
                 let exists =
-                    try Int.fetchOne(
-                        db,
-                        sql: "SELECT COUNT(*) FROM rss_item WHERE id = ? OR (? <> '' AND link = ?)",
-                        arguments: [item.id, item.link, item.link],
-                    ) ?? 0
-                if exists == 0 {
-                    var item = item
-                    if Self.isOutsideDigestWindow(item, maxAgeDays: maxAgeDays, now: now) {
-                        item.isRead = true
-                        markedRead += 1
-                    }
-                    try item.insert(db)
-                    inserted.append(item)
+                    existingIds.contains(item.id)
+                    || (!normalizedLink.isEmpty && existingLinks.contains(normalizedLink))
+                if exists { continue }
+                var item = item
+                if Self.isOutsideDigestWindow(item, maxAgeDays: maxAgeDays, now: now) {
+                    item.isRead = true
+                    markedRead += 1
+                }
+                try item.insert(db)
+                inserted.append(item)
+                existingIds.insert(item.id)
+                if !normalizedLink.isEmpty {
+                    existingLinks.insert(normalizedLink)
                 }
             }
         }
         if markedRead > 0 {
-            debugLog(
+            rssLog(
                 "[RSS] marked \(markedRead) fetched items read (outside \(maxAgeDays)-day window)"
             )
         }

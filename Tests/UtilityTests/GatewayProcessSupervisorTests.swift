@@ -211,6 +211,19 @@ final class GatewayProcessSupervisorTests: XCTestCase {
         )
     }
 
+    func testHealthyBodyAcceptsDegradedEdgeService() {
+        let service = GatewayRuntimeContract.gatewayEdgeExpectedService
+        let degraded = Data(
+            "{\"status\":\"degraded\",\"service\":\"\(service)\",\"ready\":true}".utf8
+        )
+        let otherService = Data(
+            "{\"status\":\"degraded\",\"service\":\"memory-worker\",\"ready\":true}".utf8
+        )
+        XCTAssertTrue(isHealthyBody(degraded, service: service))
+        XCTAssertFalse(isHealthyBody(otherService, service: service))
+        XCTAssertFalse(isHealthyBody(degraded, service: "memory-worker"))
+    }
+
     func testHealthWatchStartupFailureAndSteadyThreshold() {
         let startup = HealthWatch(steady: false, startupLimit: 2)
         XCTAssertFalse(startup.recordFailure())
