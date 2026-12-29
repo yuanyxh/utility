@@ -164,6 +164,7 @@ See the [Model proxy guide](guides/model-proxy.md) for full usage and routing ru
 | `mcp.memoryMaxContentChars` | `0` | Soft character limit per memory; `0` unlimited |
 | `mcp.memoryMaxSummaries` | `0` | Cap on active summaries before folding; `0` never folds |
 | `mcp.memoryMaxSummariesPerEpisode` | `0` | Cap on summaries per episode; `0` never folds |
+| `mcp.backupRetentionDays` | `5` | Days to keep program-created database backups before moving them to trash daily; `0` moves all on the next cleanup |
 | `mcp.rankSignalRecency` | `0` | Recency ranking weight (0–1); `0` off |
 | `mcp.rankSignalAccess` | `0` | Access-frequency ranking weight (0–1) |
 | `mcp.rankSignalQuality` | `0` | Quality ranking weight (0–1) |

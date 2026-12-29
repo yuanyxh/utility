@@ -164,6 +164,7 @@ modelProxy:
 | `mcp.memoryMaxContentChars` | `0` | 单条记忆软长度上限（字符）；`0` 不限 |
 | `mcp.memoryMaxSummaries` | `0` | 活跃总结折叠上限；`0` 不折叠 |
 | `mcp.memoryMaxSummariesPerEpisode` | `0` | 单个 episode 的总结上限；`0` 不折叠 |
+| `mcp.backupRetentionDays` | `5` | 程序创建的数据库备份保留天数，超过后每日移入废纸篓；`0` 在下一次清理时全部移走 |
 | `mcp.rankSignalRecency` | `0` | 检索排序的时近性权重（0–1）；`0` 关闭 |
 | `mcp.rankSignalAccess` | `0` | 检索排序的访问频率权重（0–1） |
 | `mcp.rankSignalQuality` | `0` | 检索排序的质量权重（0–1） |

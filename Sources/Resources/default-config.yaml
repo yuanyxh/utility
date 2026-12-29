@@ -215,6 +215,9 @@ mcp:
   # folded originals are archived, never deleted, and stay linked via derived_from.
   memoryMaxSummaries: 0
   memoryMaxSummariesPerEpisode: 0
+  # Days to keep program-created database snapshot backups before moving them to trash.
+  # 0 = remove expired backups on the next daily cleanup.
+  backupRetentionDays: 5
 
   # Optional ranking signals blended into retrieval order, each 0-1. All 0 = plain score order.
   # Enable one at a time and compare hit@1 against the evaluator first; the defaults stay off

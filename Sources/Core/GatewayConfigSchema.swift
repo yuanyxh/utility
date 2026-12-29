@@ -41,6 +41,7 @@ public enum GatewayConfigSchema {
         "memory.anchors.score.mentionsWeight",
         "memory.archive.days",
         "memory.archive.intervalHours",
+        "memory.backup.retentionDays",
         "memory.brain.attractor",
         "memory.brain.buffer",
         "memory.brain.forgetting",

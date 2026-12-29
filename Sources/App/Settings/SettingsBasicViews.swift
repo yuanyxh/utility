@@ -58,6 +58,11 @@ struct GeneralSettingsView: View {
                     value: $model.config.general.logBackupCount,
                     help: L10n.Settings.helpLogBackupCount,
                 )
+                SettingsIntField(
+                    title: L10n.Settings.fieldMcpBackupRetentionDays,
+                    value: model.mcpBinding(\.backupRetentionDays),
+                    help: L10n.Settings.helpMcpBackupRetentionDays,
+                )
             }
             Section(L10n.Settings.groupAi) {
                 SettingsTextField(

@@ -316,6 +316,7 @@ enum SettingsCheckSample {
         model.mcpBinding(\.rankSignalRecency).wrappedValue = 0.1
         model.mcpBinding(\.rankSignalAccess).wrappedValue = 0.2
         model.mcpBinding(\.rankSignalQuality).wrappedValue = 0.3
+        model.mcpBinding(\.backupRetentionDays).wrappedValue = 7
         model.mcpBinding(\.neuron.enabled).wrappedValue = true
         model.mcpBinding(\.neuron.build).wrappedValue = false
         model.mcpBinding(\.neuron.maintenance).wrappedValue = false

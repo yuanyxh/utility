@@ -50,6 +50,7 @@ enum SettingsCatalog {
         "mcp.memoryMaxContentChars",
         "mcp.memoryMaxSummaries",
         "mcp.memoryMaxSummariesPerEpisode",
+        "mcp.backupRetentionDays",
         "mcp.rankSignalRecency",
         "mcp.rankSignalAccess",
         "mcp.rankSignalQuality",

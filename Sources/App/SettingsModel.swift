@@ -343,6 +343,7 @@ final class SettingsModel: ObservableObject {
                 Double(mcp.memoryProtectImportance), 0, 10,
             )
             nonNegative(L10n.Settings.fieldMcpMaxContentChars, mcp.memoryMaxContentChars)
+            nonNegative(L10n.Settings.fieldMcpBackupRetentionDays, mcp.backupRetentionDays)
             nonNegative(L10n.Settings.fieldMcpMaxSummaries, mcp.memoryMaxSummaries)
             nonNegative(
                 L10n.Settings.fieldMcpMaxSummariesPerEpisode,

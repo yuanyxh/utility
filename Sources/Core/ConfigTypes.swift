@@ -187,6 +187,8 @@ public struct MCPConfig: Codable {
     var memoryMaxSummaries: Int = 0
     /// Per-episode cap on active consolidation summaries (0 = no folding)
     var memoryMaxSummariesPerEpisode: Int = 0
+    /// Days to keep program-created snapshot backups before moving them to trash (0 = clean on next run)
+    var backupRetentionDays: Int = 5
 
     /// Optional ranking signals blended into retrieval order; all zero = plain score order
     var rankSignalRecency: Double = 0
@@ -234,6 +236,7 @@ public struct MCPConfig: Codable {
         memoryMaxContentChars = decodeOr(c, .memoryMaxContentChars, 0)
         memoryMaxSummaries = decodeOr(c, .memoryMaxSummaries, 0)
         memoryMaxSummariesPerEpisode = decodeOr(c, .memoryMaxSummariesPerEpisode, 0)
+        backupRetentionDays = decodeOr(c, .backupRetentionDays, 5)
         rankSignalRecency = decodeOr(c, .rankSignalRecency, 0)
         rankSignalAccess = decodeOr(c, .rankSignalAccess, 0)
         rankSignalQuality = decodeOr(c, .rankSignalQuality, 0)

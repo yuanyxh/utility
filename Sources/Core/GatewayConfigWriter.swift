@@ -148,6 +148,10 @@ enum GatewayConfigWriter {
         payload["maxContentChars"] = .int(mcp.memoryMaxContentChars)
         payload["maxSummaries"] = .int(mcp.memoryMaxSummaries)
         payload["maxSummariesPerEpisode"] = .int(mcp.memoryMaxSummariesPerEpisode)
+        payload["backup"] = merge(
+            existing?["backup"],
+            .object(["retentionDays": .int(mcp.backupRetentionDays)])
+        )
         payload["rankSignal"] = merge(
             existing?["rankSignal"],
             .object([
