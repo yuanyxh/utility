@@ -51,7 +51,7 @@
 - 打分是**位次分** `1/(rank+1)`（`score_kind="rank"`），不引入拟合权重；图查询本身已按精确/路径优先级排序
 - `kind` / `file_path` 固定在 arm 构造器，不走 filters
 - 空 query overview、目录缺失、图库缺失在 handler 短路，保持原响应
-- 响应条目仍是 `name/kind/file/startLine/endLine/callerCount/topCallers/resolver`；文件命中的 locator 为整文件 `startLine=1`、`endLine=line_count`；`trace_id` 前缀由 `gl_` 变为 Pipeline 的 `rt_`
+- 响应条目是 `name/kind/file/startLine/endLine/callerCount/resolver`，`include_callers=true` 时额外返回 `topCallers`；文件命中的 locator 为整文件 `startLine=1`、`endLine=line_count`；`trace_id` 前缀由 `gl_` 变为 Pipeline 的 `rt_`
 - `project_impact` 仍是确定性图遍历，不接 Pipeline
 
 ## 未解决引用分类（2026-11-19）

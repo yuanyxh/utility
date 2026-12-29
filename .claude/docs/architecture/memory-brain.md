@@ -110,9 +110,9 @@
   的 fact 级向量（按 `EMBEDDER_MODEL` 身份/维度与文本哈希校验，缺失或失效时懒回填）计算余弦粗筛，
   取融合分前 20 条送本地 CrossEncoder `bge-reranker-base-int8` 重排，保留正分至多 `recall.maxFacts` 条；
   reranker 不可用或异常时降级为本地字面/画像/向量融合排序（`relevance_degraded=True`），空查询保持画像顺序。
-  可观测：响应 `anchors_relevance`（engine、degraded、每锚点 pool/kept/filtered、vector_ready/missing/embedded、
-  每候选 edge_id 与 lexical/vector/profile/pre/rerank 分数及 stage、latency_ms）与 `[anchors] relevance`
-  日志摘要，均不包含查询与事实正文。
+  可观测：`[anchors] relevance` 日志摘要
+  （engine、degraded、facts_total、pool_size、kept、filtered、vector_ready/missing/embedded、rerank_scored、latency_ms），
+  不包含查询与事实正文。
 - v9→v10 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v10-<stamp>.sqlite`（同日一次），
   建 `anchor_summaries(anchor_id, lang, content, facts_snapshot, facts_hash, model, prompt_sha256,
   fact_count, status, last_error, attempts, next_retry_at, updated_at)`，主键 `(anchor_id, lang)`。
