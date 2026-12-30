@@ -62,6 +62,7 @@ final class WorkspaceCoordinator {
     private let workspaceConfigProvider: () -> WorkspaceConfig
     private let projectRegistry: WorkspaceProjectRegistry
     private var didSyncProjectRegistry = false
+    private var lastOnlineWorkspaceIDs: Set<String> = []
 
     init(
         documentController: WorkspaceDocumentController? = nil,
@@ -127,12 +128,39 @@ final class WorkspaceCoordinator {
                 summaries.append(summary(id: sub, role: .sub, workspace: workspace))
             }
         }
+        let online = onlineWorkspaceIDs()
+        lastOnlineWorkspaceIDs = online
         return WorkspaceState(
             document: documentController.document,
             sessions: summaries,
             mainView: sessionRuntime.mountedMainSession?.view,
             subView: sessionRuntime.mountedSubSession?.view,
+            onlineWorkspaceIDs: online,
         )
+    }
+
+    private func onlineWorkspaceIDs() -> Set<String> {
+        let foreground = sessionRuntime.foregroundCommands()
+        guard !foreground.isEmpty else { return [] }
+        let live = Set(foreground.keys)
+        return Set(
+            documentController.workspaces.compactMap { workspace in
+                let running = MeshAgentState.isRunning(
+                    startCommand: effectiveStartCommand(for: workspace),
+                    mainSessionID: workspace.mainSessionID,
+                    live: live,
+                    foreground: foreground,
+                )
+                return running ? workspace.id : nil
+            },
+        )
+    }
+
+    private func refreshOnlineStateIfChanged() {
+        let current = onlineWorkspaceIDs()
+        guard current != lastOnlineWorkspaceIDs else { return }
+        lastOnlineWorkspaceIDs = current
+        notifyObserver()
     }
 
     func showWindow() {
@@ -181,20 +209,46 @@ final class WorkspaceCoordinator {
 
     @discardableResult
     func createWorkspace(path: String) -> Workspace? {
+        createWorkspaces(paths: [path]).first
+    }
+
+    @discardableResult
+    func createWorkspaces(paths: [String]) -> [Workspace] {
         ensureLoaded()
-        let standardized = Workspace.standardizedPath(path)
-        guard let workspace = documentController.createWorkspace(path: path) else {
-            debugLog("[Workspace] duplicate path rejected path=\(standardized)")
+        var created: [Workspace] = []
+        var rejected = 0
+        for path in paths {
+            if let workspace = documentController.createWorkspace(path: path) {
+                created.append(workspace)
+            } else {
+                rejected += 1
+                debugLog(
+                    "[Workspace] duplicate path rejected path=\(Workspace.standardizedPath(path))",
+                )
+            }
+        }
+        if rejected > 0 {
             notificationPresenter.notify(
                 title: L10n.Workspace.create, body: L10n.Workspace.duplicatePath,
             )
-            return nil
         }
+        guard !created.isEmpty else { return [] }
         persist()
-        registerProject(for: workspace)
+        for workspace in created {
+            registerProject(for: workspace)
+        }
         sessionRuntime.mountSelectedWorkspace()
         meshService.refreshMesh()
-        return workspace
+        return created
+    }
+
+    @discardableResult
+    func reorderWorkspaces(ids: [String]) -> Bool {
+        ensureLoaded()
+        guard documentController.reorderWorkspaces(ids: ids) else { return false }
+        persist()
+        notifyObserver()
+        return true
     }
 
     @discardableResult
@@ -361,13 +415,17 @@ final class WorkspaceCoordinator {
             self?.sessionRuntime.mountSelectedWorkspace()
         }
         windowRouter.onSelectWorkspace = { [weak self] id in self?.selectWorkspace(id: id) }
-        windowRouter.onCreateWorkspace = { [weak self] path in
-            _ = self?.createWorkspace(path: path)
+        windowRouter.onCreateWorkspace = { [weak self] paths in
+            _ = self?.createWorkspaces(paths: paths)
         }
         windowRouter.onRenameWorkspace = { [weak self] id, name in
             _ = self?.renameWorkspace(id: id, name: name)
         }
         windowRouter.onRemoveWorkspace = { [weak self] id in self?.removeWorkspace(id: id) }
+        windowRouter.onReorderWorkspace = { [weak self] ids in
+            _ = self?.reorderWorkspaces(ids: ids)
+        }
+        windowRouter.onRefreshRequested = { [weak self] in self?.notifyObserver() }
         windowRouter.onAddSubSession = { [weak self] in _ = self?.addSubSession() }
         windowRouter.onSelectSubSession = { [weak self] id in self?.selectSubSession(id: id) }
         windowRouter.onCloseSubSession = { [weak self] id in self?.closeSubSession(id: id) }
@@ -394,6 +452,7 @@ final class WorkspaceCoordinator {
             self?.meshService.environment(for: workspace) ?? [:]
         }
         sessionRuntime.onStateChanged = { [weak self] in self?.notifyObserver() }
+        sessionRuntime.onPoll = { [weak self] in self?.refreshOnlineStateIfChanged() }
         meshService.onMessage = { [weak self] serviceID, text in
             self?.meshCommandRouter.handleMeshMessage(serviceID: serviceID, text: text)
         }

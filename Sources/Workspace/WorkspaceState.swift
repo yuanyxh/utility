@@ -17,6 +17,21 @@ struct WorkspaceState {
     let sessions: [WorkspaceSessionSummary]
     let mainView: NSView?
     let subView: NSView?
+    let onlineWorkspaceIDs: Set<String>
+
+    init(
+        document: WorkspaceDocument,
+        sessions: [WorkspaceSessionSummary],
+        mainView: NSView?,
+        subView: NSView?,
+        onlineWorkspaceIDs: Set<String> = [],
+    ) {
+        self.document = document
+        self.sessions = sessions
+        self.mainView = mainView
+        self.subView = subView
+        self.onlineWorkspaceIDs = onlineWorkspaceIDs
+    }
 
     var workspaces: [Workspace] { document.workspaces }
     var selectedWorkspaceID: String? { document.selectedWorkspaceID }

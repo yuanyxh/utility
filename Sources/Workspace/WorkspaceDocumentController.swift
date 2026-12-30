@@ -155,6 +155,24 @@ final class WorkspaceDocumentController {
         return true
     }
 
+    @discardableResult
+    func reorderWorkspaces(ids: [String]) -> Bool {
+        loadIfNeeded()
+        let byID = Dictionary(
+            uniqueKeysWithValues: document.workspaces.map { ($0.id, $0) },
+        )
+        var ordered: [Workspace] = []
+        var seen: Set<String> = []
+        for id in ids {
+            guard let workspace = byID[id], seen.insert(id).inserted else { continue }
+            ordered.append(workspace)
+        }
+        ordered += document.workspaces.filter { !seen.contains($0.id) }
+        guard ordered.map(\.id) != document.workspaces.map(\.id) else { return false }
+        document.workspaces = ordered
+        return true
+    }
+
     func updateLayout(_ layout: WindowLayout) {
         loadIfNeeded()
         document.layout = layout.clamped()

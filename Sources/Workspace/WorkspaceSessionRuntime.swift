@@ -18,6 +18,7 @@ final class WorkspaceSessionRuntime {
     var isShuttingDown = false
     var environmentProvider: (Workspace) -> [String: String] = { _ in [:] }
     var onStateChanged: (() -> Void)?
+    var onPoll: (() -> Void)?
 
     init(
         documentController: WorkspaceDocumentController,
@@ -119,6 +120,7 @@ final class WorkspaceSessionRuntime {
             session.cwd = path
             onStateChanged?()
         }
+        onPoll?()
     }
 
     func mountSelectedWorkspace(initialCommand: String? = nil) {

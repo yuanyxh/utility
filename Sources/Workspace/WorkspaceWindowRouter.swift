@@ -3,9 +3,11 @@ import Cocoa
 @MainActor
 final class WorkspaceWindowRouter {
     var onSelectWorkspace: ((String) -> Void)?
-    var onCreateWorkspace: ((String) -> Void)?
+    var onCreateWorkspace: (([String]) -> Void)?
     var onRenameWorkspace: ((String, String) -> Void)?
     var onRemoveWorkspace: ((String) -> Void)?
+    var onReorderWorkspace: (([String]) -> Void)?
+    var onRefreshRequested: (() -> Void)?
     var onAddSubSession: (() -> Void)?
     var onSelectSubSession: ((String) -> Void)?
     var onCloseSubSession: ((String) -> Void)?
@@ -27,11 +29,13 @@ final class WorkspaceWindowRouter {
         if let windowController { return windowController }
         let controller = WorkspaceWindowController()
         controller.onSelectWorkspace = { [weak self] id in self?.onSelectWorkspace?(id) }
-        controller.onCreateWorkspace = { [weak self] path in self?.onCreateWorkspace?(path) }
+        controller.onCreateWorkspace = { [weak self] paths in self?.onCreateWorkspace?(paths) }
         controller.onRenameWorkspace = { [weak self] id, name in
             self?.onRenameWorkspace?(id, name)
         }
         controller.onRemoveWorkspace = { [weak self] id in self?.onRemoveWorkspace?(id) }
+        controller.onReorderWorkspace = { [weak self] ids in self?.onReorderWorkspace?(ids) }
+        controller.onRefreshRequested = { [weak self] in self?.onRefreshRequested?() }
         controller.onAddSubSession = { [weak self] in self?.onAddSubSession?() }
         controller.onSelectSubSession = { [weak self] id in self?.onSelectSubSession?(id) }
         controller.onCloseSubSession = { [weak self] id in self?.onCloseSubSession?(id) }

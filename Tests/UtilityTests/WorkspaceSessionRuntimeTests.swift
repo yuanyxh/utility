@@ -154,17 +154,21 @@ final class WorkspaceSessionRuntimeTests: XCTestCase {
         backend.paths["s1"] = "/new"
         runtime.isWindowVisible = { true }
         var changes = 0
+        var polls = 0
         runtime.onStateChanged = { changes += 1 }
+        runtime.onPoll = { polls += 1 }
 
         runtime.refreshWorkingDirectories()
         XCTAssertEqual(session.cwd, "/new")
         XCTAssertEqual(changes, 1)
+        XCTAssertEqual(polls, 1)
 
         backend.paths["s1"] = "/newer"
         runtime.isWindowVisible = { false }
         runtime.refreshWorkingDirectories()
         XCTAssertEqual(session.cwd, "/new")
         XCTAssertEqual(changes, 1)
+        XCTAssertEqual(polls, 1)
     }
 
     func testSessionExitKillsRemovesAndPersists() {

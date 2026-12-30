@@ -26,9 +26,11 @@ A workspace groups terminal sessions and has its own working directory.
 | Action | How |
 | --- | --- |
 | Switch workspace | Click in the workspace list on the left |
-| Create workspace | "New Workspace" at the bottom of the list, then pick a directory |
+| Create workspace | "New Workspace" at the bottom of the list; you can pick several directories at once |
 | Rename | Choose Rename in the workspace list |
 | Remove | Choose Remove; ends that workspace's terminal sessions without deleting files on disk |
+| Reorder | Drag items in the workspace list |
+| Online status | A green dot appears on the right of a workspace row while its main terminal foreground process is the configured Agent CLI command |
 | New sub-terminal | `+` in the sub-terminal area |
 | Close sub-terminal | `×` on a sub-terminal row; ends its process |
 

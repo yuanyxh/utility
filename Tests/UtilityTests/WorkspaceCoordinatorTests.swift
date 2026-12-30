@@ -196,4 +196,115 @@ final class WorkspaceCoordinatorTests: XCTestCase {
         XCTAssertEqual(try registryEntries(in: dir), [second.id])
         coordinator.shutdown()
     }
+
+    func testCreateWorkspacesAddsMultipleAndSkipsDuplicates() throws {
+        let dir = makeDir()
+        let projectA = dir.appendingPathComponent("alpha")
+        let projectB = dir.appendingPathComponent("beta")
+        for project in [projectA, projectB] {
+            try FileManager.default.createDirectory(
+                at: project, withIntermediateDirectories: true,
+            )
+        }
+        let box = BackendBox()
+        let config = WorkspaceTestSupport.terminalConfig()
+        let (coordinator, _) = try makeCoordinator(
+            dir: dir, backendBox: box, config: config,
+        )
+
+        let expectedIDs = [
+            Workspace.identifier(forPath: projectA.path),
+            Workspace.identifier(forPath: projectB.path),
+        ]
+        let observer = RecordingWorkspaceStateObserver()
+        coordinator.observer = observer
+        let created = coordinator.createWorkspaces(
+            paths: [projectA.path, projectA.path, projectB.path],
+        )
+        XCTAssertEqual(created.map(\.id), expectedIDs)
+        XCTAssertEqual(created.map(\.path), [projectA.path, projectB.path])
+        XCTAssertEqual(coordinator.state.workspaces.map(\.id), expectedIDs)
+        XCTAssertEqual(coordinator.state.selectedWorkspaceID, expectedIDs.last)
+        XCTAssertEqual(try registryEntries(in: dir), expectedIDs)
+        XCTAssertEqual(observer.changes, 1)
+        coordinator.shutdown()
+    }
+
+    func testReorderWorkspacesPersistsOrderAndNotifiesObserver() throws {
+        let dir = makeDir()
+        let names = ["one", "two", "three"]
+        var paths: [String] = []
+        for name in names {
+            let project = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(
+                at: project, withIntermediateDirectories: true,
+            )
+            paths.append(project.path)
+        }
+        let workspaces = zip(names, paths).enumerated().map { index, item in
+            Workspace(id: "ws-\(index)", name: item.0, path: item.1)
+        }
+        let document = WorkspaceDocument(
+            selectedWorkspaceID: "ws-1", workspaces: workspaces,
+        )
+        let box = BackendBox()
+        let config = WorkspaceTestSupport.terminalConfig()
+        let (coordinator, _) = try makeCoordinator(
+            dir: dir, backendBox: box, config: config, document: document,
+        )
+        let observer = RecordingWorkspaceStateObserver()
+        coordinator.observer = observer
+        _ = coordinator.state
+
+        XCTAssertTrue(coordinator.reorderWorkspaces(ids: ["ws-2", "ws-0", "ws-1"]))
+        XCTAssertEqual(coordinator.state.workspaces.map(\.id), ["ws-2", "ws-0", "ws-1"])
+        XCTAssertEqual(observer.changes, 1)
+        let saved = try WorkspaceTestSupport.store(in: dir).load()
+        XCTAssertEqual(saved?.workspaces.map(\.id), ["ws-2", "ws-0", "ws-1"])
+
+        XCTAssertFalse(coordinator.reorderWorkspaces(ids: ["ws-2", "ws-0", "ws-1"]))
+        XCTAssertEqual(observer.changes, 1)
+        coordinator.shutdown()
+    }
+
+    func testStateReportsOnlineOnlyForRunningAgentCommand() throws {
+        let dir = makeDir()
+        var workspaces: [Workspace] = []
+        let entries: [(String?, String)] = [("m1", "ws-0"), ("m2", "ws-1"), (nil, "ws-2")]
+        for (index, entry) in entries.enumerated() {
+            let project = dir.appendingPathComponent("p\(index)")
+            try FileManager.default.createDirectory(
+                at: project, withIntermediateDirectories: true,
+            )
+            workspaces.append(
+                Workspace(
+                    id: entry.1, name: "w\(index)", path: project.path,
+                    mainSessionID: entry.0,
+                    protocolConfig: WorkspaceProtocolConfig(
+                        startCommand: "/opt/homebrew/bin/claude",
+                    ),
+                ),
+            )
+        }
+        let document = WorkspaceDocument(
+            selectedWorkspaceID: "ws-0", workspaces: workspaces,
+        )
+        let box = BackendBox()
+        let backend = FakeWorkspaceTerminalBackend(logDirectory: dir)
+        backend.live = ["m1", "m2"]
+        backend.foreground = ["m1": "claude", "m2": "zsh"]
+        box.backend = backend
+        let config = WorkspaceTestSupport.terminalConfig()
+        let (coordinator, _) = try makeCoordinator(
+            dir: dir, backendBox: box, config: config, document: document,
+        )
+
+        XCTAssertEqual(coordinator.state.onlineWorkspaceIDs, ["ws-0"])
+        backend.foreground["m2"] = "claude"
+        XCTAssertEqual(coordinator.state.onlineWorkspaceIDs, ["ws-0", "ws-1"])
+        backend.foreground.removeValue(forKey: "m1")
+        backend.live.remove("m1")
+        XCTAssertEqual(coordinator.state.onlineWorkspaceIDs, ["ws-1"])
+        coordinator.shutdown()
+    }
 }

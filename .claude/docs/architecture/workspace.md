@@ -18,7 +18,7 @@
 | `WorkspaceDocument` / `Workspace` / `WorkspaceStore` | `Sources/Workspace/` | 工作区数据模型；`WorkspaceStore` 持文件锁串行读写并在保存时合并 `protocol` |
 | `WorkspaceRestorePlan` | `Sources/Workspace/` | 按 live session id 计算恢复计划（主终端缺失才重建） |
 | `WorkspaceWindowController` | `Sources/Workspace/` | 窗口与三栏布局接线 |
-| `WorkspaceSidebarView` | `Sources/Workspace/` | 工作区列表：切换 / 新建 / 重命名 / 移除 |
+| `WorkspaceSidebarView` | `Sources/Workspace/` | 工作区列表：切换 / 多选新建 / 重命名 / 移除 / 拖拽排序 / 在线标记 |
 | `TerminalHostView` / `SubTerminalPane` | `Sources/Workspace/` | 主终端；子终端内容 + 竖向列表 + 分支状态栏 |
 | `GitService` | `Sources/Workspace/` | 只读 `branch()`，供状态栏使用 |
 
@@ -39,8 +39,11 @@
 
 ## 列表交互（工作区列表 / 子终端列表）
 
-- 列表空白点击忽略：`allowsEmptySelection = true` 时点空白会清掉选中，但快照状态不变；`PersistentSelectionTableView` 在 `clickedRow < 0` 时直接 return。
-- 选中底色由行视图自己画（`PointerRowView.drawSelection`）：点列表后焦点交给终端，列表失去 first responder，用 AppKit 默认绘制会立刻从强调蓝变灰。窗口不是 key 时才用 `selectionInactive`。选中行的文字、图标与行内 `NSButton`（子终端关闭 x）同时转 `selectionText`，取消时按记录的基色还原。
+- 工作区列表选中样式绑定 `selectedWorkspaceID` 状态：`selectionHighlightStyle = .none`，行视图在 `drawBackground` 按绑定状态绘制，不依赖 AppKit 行选中；`allowsEmptySelection = false`，选中变化仍通过 delegate 上报，空选中会恢复状态选中行。子终端列表继续用 `allowsEmptySelection = true` + `PersistentSelectionTableView`（`clickedRow < 0` 直接 return）忽略空白点击。
+- 选中底色由行视图自己画：点列表后焦点交给终端，列表失去 first responder，用 AppKit 默认绘制会立刻从强调蓝变灰。窗口不是 key 时才用 `selectionInactive`，key 状态变化时重绘行。选中行的文字、图标与行内 `NSButton`（子终端关闭 x）同时转 `selectionText`，取消时按记录的基色还原。
+- 工作区在线标记：`WorkspaceState.onlineWorkspaceIDs` 由 `WorkspaceCoordinator` 用 `MeshAgentState.isRunning` 判定——主 tmux 会话存活且前台进程等于工作区有效启动命令（`protocol.startCommand` → `workspace.agentCli`）的可执行名才在线，仅会话存活不算；在线时行右侧垂直居中显示 8pt 绿色实心圆点。状态变化、窗口重新成为 key 以及窗口可见时 2 s 轮询（`WorkspaceSessionRuntime.onPoll`，仅集合变化才通知）时刷新。
+- 拖拽排序：工作区列表注册私有 pasteboard 类型，`WorkspaceSidebarView` 提供 `dragImageBuilder`，`PersistentSelectionTableView.dragImageForRows` 按行数据绘制拖拽图片并在透明画布上以初始点击点为中心对齐光标；`tableView(_:draggingSession:willBeginAt:forRowIndexes:)` 再按当前光标坐标显式重设 `NSDraggingItem` 的 `draggingFrame`，避免 AppKit 默认偏移；`acceptDrop` 回调 `WorkspaceCoordinator.reorderWorkspaces(ids:)`，经 `WorkspaceDocumentController.reorderWorkspaces` 重排并持久化 `workspaces.json`；未知或缺失 id 忽略，未列出的条目按原顺序追加。
+- 新建工作区支持 `NSOpenPanel` 多选目录，`WorkspaceCoordinator.createWorkspaces(paths:)` 批量创建并只挂载最终选中的工作区；重复目录跳过并通知。
 - 所有 `NSScrollView` 使用 `OverlayScrollView`，避免列表常驻滚动轨道。
 - 列表作为 `NSScrollView` 的 documentView 必须用 autoresizing（`autoresizingMask = [.width]`，不关闭 `translatesAutoresizingMaskIntoConstraints`），否则「能显示但滚不动」。
 

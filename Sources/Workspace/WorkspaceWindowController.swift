@@ -6,9 +6,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
     NSSplitViewDelegate, WorkspaceStateObserving
 {
     var onSelectWorkspace: ((String) -> Void)?
-    var onCreateWorkspace: ((String) -> Void)?
+    var onCreateWorkspace: (([String]) -> Void)?
     var onRenameWorkspace: ((String, String) -> Void)?
     var onRemoveWorkspace: ((String) -> Void)?
+    var onReorderWorkspace: (([String]) -> Void)?
+    var onRefreshRequested: (() -> Void)?
     var onAddSubSession: (() -> Void)?
     var onSelectSubSession: ((String) -> Void)?
     var onCloseSubSession: ((String) -> Void)?
@@ -88,7 +90,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
         }
         applyLayoutIfNeeded(lastLayout)
 
-        sidebar.reload(workspaces: state.workspaces, selectedID: state.selectedWorkspaceID)
+        sidebar.reload(
+            workspaces: state.workspaces,
+            selectedID: state.selectedWorkspaceID,
+            onlineWorkspaceIDs: state.onlineWorkspaceIDs,
+        )
 
         let workspace = state.selectedWorkspace
         let workspaceChanged = workspace?.id != lastWorkspaceID
@@ -170,6 +176,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
         sidebar.onCreate = { [weak self] in self?.presentNewWorkspace() }
         sidebar.onRename = { [weak self] id, name in self?.onRenameWorkspace?(id, name) }
         sidebar.onRemove = { [weak self] id in self?.onRemoveWorkspace?(id) }
+        sidebar.onReorder = { [weak self] ids in self?.onReorderWorkspace?(ids) }
 
         subPane.onAdd = { [weak self] in self?.onAddSubSession?() }
         subPane.onSelect = { [weak self] id in self?.onSelectSubSession?(id) }
@@ -197,10 +204,12 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = true
         panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        onCreateWorkspace?(url.path)
+        guard panel.runModal() == .OK else { return }
+        let paths = panel.urls.map(\.path)
+        guard !paths.isEmpty else { return }
+        onCreateWorkspace?(paths)
     }
 
     private func layoutSkeleton(_ size: NSSize) {
@@ -310,6 +319,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate,
         let responder = window?.firstResponder.map { "\(type(of: $0))" } ?? "nil"
         debugLog("[Workspace] became key responder=\(responder)")
         refreshBranch()
+        onRefreshRequested?()
     }
 
     @objc private func didResignActive() {

@@ -76,6 +76,14 @@ class PointerRowView: NSTableRowView, PointerClickable {
         didSet { applySelectionStyle() }
     }
 
+    /// Subclasses may bind the visual selection to external state instead of
+    /// AppKit's row selection, which can briefly diverge during reloads.
+    var isSelectionHighlighted: Bool { isSelected }
+
+    func reapplySelectionStyle() {
+        applySelectionStyle()
+    }
+
     override func layout() {
         super.layout()
         applySelectionStyle()
@@ -88,42 +96,49 @@ class PointerRowView: NSTableRowView, PointerClickable {
     /// Selected rows turn text and icons white; unselected rows restore the base color
     /// recorded while the cell was configured.
     private func applySelectionStyle(in view: NSView) {
+        let highlighted = isSelectionHighlighted
         if let label = view as? NSTextField {
             let id = ObjectIdentifier(label)
-            if isSelected {
+            if highlighted {
                 if let current = label.textColor, current != VSTheme.selectionText {
                     baseTextColors[id] = current
                 }
                 if label.textColor != VSTheme.selectionText {
                     label.textColor = VSTheme.selectionText
                 }
-            } else if let base = baseTextColors[id], label.textColor != base {
+            } else if label.textColor == VSTheme.selectionText,
+                let base = baseTextColors[id]
+            {
                 label.textColor = base
             }
         }
         if let image = view as? NSImageView {
             let id = ObjectIdentifier(image)
-            if isSelected {
+            if highlighted {
                 if let current = image.contentTintColor, current != VSTheme.selectionText {
                     baseTintColors[id] = current
                 }
                 if image.contentTintColor != VSTheme.selectionText {
                     image.contentTintColor = VSTheme.selectionText
                 }
-            } else if let base = baseTintColors[id], image.contentTintColor != base {
+            } else if image.contentTintColor == VSTheme.selectionText,
+                let base = baseTintColors[id]
+            {
                 image.contentTintColor = base
             }
         }
         if let button = view as? NSButton {
             let id = ObjectIdentifier(button)
-            if isSelected {
+            if highlighted {
                 if let current = button.contentTintColor, current != VSTheme.selectionText {
                     baseTintColors[id] = current
                 }
                 if button.contentTintColor != VSTheme.selectionText {
                     button.contentTintColor = VSTheme.selectionText
                 }
-            } else if let base = baseTintColors[id], button.contentTintColor != base {
+            } else if button.contentTintColor == VSTheme.selectionText,
+                let base = baseTintColors[id]
+            {
                 button.contentTintColor = base
             }
         }

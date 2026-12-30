@@ -132,6 +132,23 @@ final class WorkspaceDocumentControllerTests: XCTestCase {
         XCTAssertNil(controller.workspace(id: first.id))
     }
 
+    func testReorderWorkspacesKeepsOmittedEntriesAndIgnoresUnknownIDs() throws {
+        let dir = makeDir()
+        let controller = try WorkspaceTestSupport.controller(in: dir)
+        let first = try XCTUnwrap(controller.createWorkspace(path: "/tmp/one"))
+        let second = try XCTUnwrap(controller.createWorkspace(path: "/tmp/two"))
+        let third = try XCTUnwrap(controller.createWorkspace(path: "/tmp/three"))
+
+        XCTAssertTrue(
+            controller.reorderWorkspaces(ids: ["missing", third.id, third.id, first.id]),
+        )
+        XCTAssertEqual(controller.workspaces.map(\.id), [third.id, first.id, second.id])
+        XCTAssertEqual(controller.document.selectedWorkspaceID, third.id)
+        XCTAssertFalse(
+            controller.reorderWorkspaces(ids: [third.id, first.id, second.id]),
+        )
+    }
+
     func testStoredSessionMetadataLookupAndTitleUpdate() throws {
         let dir = makeDir()
         let document = WorkspaceDocument(
