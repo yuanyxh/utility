@@ -361,6 +361,12 @@ public struct AIConfig: Codable {
 public enum ProxyAPIFormat: String, Codable {
     case anthropic
     case openai
+    case responses
+}
+
+public enum ClassifierAPIFormat: String, Codable {
+    case anthropic
+    case openai
 }
 
 /// A single upstream provider. The model name list is what the /model selector
@@ -368,7 +374,7 @@ public enum ProxyAPIFormat: String, Codable {
 public struct ProviderConfig: Codable {
     var name: String = ""
     var url: String = ""  // Upstream API address (the provider's own format endpoint)
-    var apiFormat: ProxyAPIFormat = .anthropic  // anthropic | openai
+    var apiFormat: ProxyAPIFormat = .anthropic  // anthropic | openai | responses
     var apiKey: String = ""  // Provider key substituted when forwarding; if empty, pass through the client key
     var models: [String] = []
     /// Optional `alias -> real model` mappings served by this provider.
@@ -564,7 +570,7 @@ public struct ClassifierAdapterConfig: Codable {
     var name: String = ""
     var builtin: Bool = false
     var enabled: Bool = true
-    var apiFormat: ProxyAPIFormat = .anthropic
+    var apiFormat: ClassifierAPIFormat = .anthropic
     var clients: [ClientMatcherConfig] = []
     var request: AdapterRequestConfig = AdapterRequestConfig()
     var extract: AdapterExtractConfig = AdapterExtractConfig()
@@ -578,7 +584,7 @@ public struct ClassifierAdapterConfig: Codable {
         name = decodeOr(c, .name, "")
         builtin = decodeOr(c, .builtin, false)
         enabled = decodeOr(c, .enabled, true)
-        apiFormat = decodeOr(c, .apiFormat, ProxyAPIFormat.anthropic)
+        apiFormat = decodeOr(c, .apiFormat, ClassifierAPIFormat.anthropic)
         clients = decodeOr(c, .clients, [ClientMatcherConfig]())
         request = decodeOr(c, .request, AdapterRequestConfig())
         extract = decodeOr(c, .extract, AdapterExtractConfig())

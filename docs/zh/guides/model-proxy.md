@@ -59,7 +59,9 @@ curl 'http://127.0.0.1:8613/usage/summary?days=7'
 
 ## 协议转换与入口
 
-- 客户端协议与提供方 `apiFormat` 不一致时自动双向转换请求与响应（含 SSE 流）
+- 客户端协议与提供方 `apiFormat` 不一致时自动双向转换请求与响应（含 SSE 流）；上游 HTTP ≥400 原样透传不参与转换，OpenAI 上游因工具调用与推理强度参数不兼容而拒绝时，单次重试并将推理强度降为 none
+- 跨协议转换时，工具结果中的非文本内容（如延迟加载工具引用）降级为文本说明，图片按目标协议映射，生成上限与思考配置按目标协议字段转换，目标协议无等价能力的内容在转换中省略
+- 支持 `responses`（OpenAI Responses API）协议：路径在 `v1/responses` 与 `v1/messages`、`v1/chat/completions` 间互转，文本、图片、工具调用/结果、思考内容与流式事件按协议互转，停止序列等无等价字段省略
 - 请求路径按提供方协议映射：`v1/messages` ↔ `v1/chat/completions`，`v1/completions` → `v1/messages`；`v1/messages/count_tokens` 无 OpenAI 等价路径，原样转发
 - 协议判据优先取入口路径（`/v1/messages*` 为 Anthropic，`/v1/chat/completions`、`/v1/completions` 为 OpenAI），路径不表明协议时再根据请求体判断
 - `/v1/*`、`/open/*`、`/raw/*` 共用同一处理器。`/raw` 只跳过内容改写，路由、协议转换、记录与 profile 照常

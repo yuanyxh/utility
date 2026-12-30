@@ -101,7 +101,7 @@ ai:
 | --- | --- |
 | `name` | 提供方名称 |
 | `url` | 上游地址前缀 |
-| `apiFormat` | `anthropic` 或 `openai` |
+| `apiFormat` | `anthropic`、`openai` 或 `responses`（OpenAI Responses API） |
 | `apiKey` | 转发时替换的密钥；留空则透传客户端密钥 |
 | `models` | 该提供方支持的模型列表 |
 | `aliases` | 可选，别名到真实模型名的映射，真实模型必须在 `models` 中 |

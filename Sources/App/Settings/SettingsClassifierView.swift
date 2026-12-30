@@ -348,7 +348,7 @@ private struct ClassifierAdapterCard: View {
                 selection: Binding(
                     get: { adapter.apiFormat.rawValue },
                     set: {
-                        let newFormat = ProxyAPIFormat(rawValue: $0) ?? .anthropic
+                        let newFormat = ClassifierAPIFormat(rawValue: $0) ?? .anthropic
                         guard newFormat != adapter.apiFormat else { return }
                         adapter.apiFormat = newFormat
                         if newFormat == .openai {

@@ -101,7 +101,7 @@ Each entry in `modelProxy.providers` has these fields:
 | --- | --- |
 | `name` | Provider name |
 | `url` | Upstream base URL |
-| `apiFormat` | `anthropic` or `openai` |
+| `apiFormat` | `anthropic`, `openai` or `responses` (OpenAI Responses API) |
 | `apiKey` | Key substituted when forwarding; empty passes through the client key |
 | `models` | Models supported by this provider |
 | `aliases` | Optional alias → real model map; the real model must be in `models` |

@@ -59,7 +59,9 @@ In the menu bar → Model Proxy submenu, click a provider to make it the default
 
 ## Protocol conversion and entry points
 
-- When the client protocol differs from the provider's `apiFormat`, requests and responses (including SSE streams) are converted in both directions
+- When the client protocol differs from the provider's `apiFormat`, requests and responses (including SSE streams) are converted in both directions; upstream HTTP >=400 is passed through unchanged, and an OpenAI upstream rejecting function tools combined with a non-none reasoning strength is retried once with the reasoning strength set to none
+- Across protocols, non-text tool result content (such as deferred tool references) is degraded to explanatory text, images map to the target protocol, output limits and thinking settings map to target protocol fields, and capabilities without a target equivalent are omitted
+- Supports the `responses` (OpenAI Responses API) protocol: paths map between `v1/responses` and `v1/messages`/`v1/chat/completions`; text, images, tool calls/results, reasoning content and streaming events are converted both ways, while fields without an equivalent (such as stop sequences) are omitted
 - Request paths map by provider protocol: `v1/messages` ↔ `v1/chat/completions`, `v1/completions` → `v1/messages`; `v1/messages/count_tokens` has no OpenAI equivalent and is forwarded unchanged
 - Protocol detection prefers the entry path (`/v1/messages*` is Anthropic; `/v1/chat/completions` and `/v1/completions` are OpenAI) and falls back to body heuristics when the path is ambiguous
 - `/v1/*`, `/open/*`, and `/raw/*` share one handler. `/raw` skips content rewrites only; routing, protocol conversion, recording, and profiles still apply

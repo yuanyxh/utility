@@ -1,4 +1,10 @@
+2026-12-30 同步 gateway OpenAI Responses 协议适配（未提交）：`ProxyAPIFormat` 新增 `responses` 且提供方设置选择器加入该选项；分类器改用独立 `ClassifierAPIFormat`（anthropic/openai）避免接受网关拒绝的值；默认配置注释、中英文配置/代理文档与架构文档同步，`Sources/Gateway/proxy.json` 更新。验证：swift build、365 tests 0 failures、gen-contracts 8 项、check-contracts 17、check-docs 52、check-doc-contracts 67、check-overfitting 699 文件 0。未提交。
+
+2026-12-30 同步 gateway 协议转换修复文档（未提交）：上游 HTTP ≥400 错误响应原样透传不参与转换；OpenAI 上游因工具调用与推理强度参数不兼容拒绝时单次重试并将推理强度降为 none。同步 `.claude/docs/architecture/token-proxy.md` 与中英文 `docs/zh|en/guides/model-proxy.md`；check-docs 52、check-doc-contracts 67、check-overfitting 699 文件 0 均通过。gateway 改动未提交，Utility 1.3.77 仍为旧协议转换错误处理，需重新打包部署。
+
 # 项目状态
+
+2026-12-30 同步 agent-gateway 协议转换层重构文档（未提交）：gateway 将协议转换抽离为 `services/proxy/protocols/` 协议 & 适配层（协议无关 IR + `ProtocolAdapter` 注册表，旧 `proxy_protocol.py` 移除、规则注入迁至 `proxy_rule_injection.py`）并改进 OpenAI 转换（`tool_reference` 等非文本工具结果降级文本、`max_completion_tokens`、thinking↔reasoning_effort、图片/工具消息映射等）。utility 侧仅同步 `.claude/docs/architecture/token-proxy.md` 协议转换/判据/用量保真/映射常量等条目，以及 `docs/zh|en/guides/model-proxy.md` 新增跨协议转换行为说明；check-docs 52、check_overfitting 699 files 0。未提交、未部署。
 
 2026-12-26 部署版 Utility 1.3.43“除 UI 外全功能验证”完成（VM 隔离 HOME + 合成数据，未触碰生产）：真实打包 app 首启/重启/优雅退出；CLI config/settings(coverage 125/125、roundtrip、render 14)/setup/workspace/workspace-check/archive/render/graph/rss/websearch；MCP 25 工具与动态 skill、全部网关 `/api/*`（含 memory snapshot export/restore、quality、retrieval、consolidation dry-run）、mesh 生命周期；token-proxy 直通/双向协议转换/流式/分类器/去重/过滤/注记/剥离/`/raw`/`/open`/本地鉴权/usage；任务 sh/js/py 与 task_state、摘要入口写入 Extracts、RSS 全流程、agent 建图与 watcher；部署包 wheel 复跑 `MT_E2E_OK` 9 项。`VERIFY_ALL_OK` 56/56，证据落盘 `.agent/plans/2026-12-26-gateway-multitenant-hardening/evidence/all-features-20261226/`；VM 已清理并停止。限制：VM 无 tmux/shortcuts、Google 不可达（CLI websearch 返回规范 network_error）、真实 LLM 用 mock；冷启动 mcp-summary 补触发早于 edge ready 的竞态记录为观察项。已获用户授权提交推送（2026-12-26，gateway `0a0e697` / utility `2f27178`）。
 

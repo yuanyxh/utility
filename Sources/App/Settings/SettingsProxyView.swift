@@ -235,6 +235,7 @@ private struct ProviderCard: View {
             ) {
                 Text("anthropic").tag("anthropic")
                 Text("openai").tag("openai")
+                Text("responses").tag("responses")
             }
             SettingsSecureField(
                 title: L10n.Settings.fieldProviderApiKey,
