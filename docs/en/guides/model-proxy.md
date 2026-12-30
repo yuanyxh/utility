@@ -59,9 +59,16 @@ In the menu bar → Model Proxy submenu, click a provider to make it the default
 
 ## Protocol conversion and entry points
 
-- When the client protocol differs from the provider's `apiFormat`, requests and responses (including SSE streams) are converted in both directions; upstream HTTP >=400 is passed through unchanged, and an OpenAI upstream rejecting function tools combined with a non-none reasoning strength is retried once with the reasoning strength set to none
-- Across protocols, non-text tool result content (such as deferred tool references) is degraded to explanatory text, images map to the target protocol, output limits and thinking settings map to target protocol fields, and capabilities without a target equivalent are omitted
-- Supports the `responses` (OpenAI Responses API) protocol: paths map between `v1/responses` and `v1/messages`/`v1/chat/completions`; text, images, tool calls/results, reasoning content and streaming events are converted both ways, while fields without an equivalent (such as stop sequences) are omitted
+- When the client protocol differs from the provider's `apiFormat`, requests and responses (including SSE streams) are converted in both directions.
+
+  - Upstream HTTP >=400 is passed through unchanged.
+  - An OpenAI upstream rejecting function tools combined with a non-none reasoning strength is retried once with the reasoning strength set to none.
+- Across protocols, non-text tool result content (such as deferred tool references) is degraded to explanatory text and images map to the target protocol.
+
+  Output limits and thinking settings map to target protocol fields; capabilities without a target equivalent are omitted.
+- Supports the `responses` (OpenAI Responses API) protocol: paths map between `v1/responses` and `v1/messages`/`v1/chat/completions`.
+
+  Text, images, tool calls/results, reasoning content, and streaming events are converted both ways; fields without an equivalent (such as stop sequences) are omitted.
 - Request paths map by provider protocol: `v1/messages` ↔ `v1/chat/completions`, `v1/completions` → `v1/messages`; `v1/messages/count_tokens` has no OpenAI equivalent and is forwarded unchanged
 - Protocol detection prefers the entry path (`/v1/messages*` is Anthropic; `/v1/chat/completions` and `/v1/completions` are OpenAI) and falls back to body heuristics when the path is ambiguous
 - `/v1/*`, `/open/*`, and `/raw/*` share one handler. `/raw` skips content rewrites only; routing, protocol conversion, recording, and profiles still apply
@@ -99,22 +106,34 @@ modelProxy:
 
 ## Safety classifier requests
 
-Safety-classifier requests are identified by adapters in `modelProxy.classifierAdapters`, with a built-in Claude Code adapter by default. A request must match the adapter's client matchers (`clients`: any `userAgentContains` and all `headerPresent`) and request shape (`request`: non-streaming, no tools, at most two messages by default):
+Safety-classifier requests are identified by adapters in `modelProxy.classifierAdapters`, with a built-in Claude Code adapter by default.
+
+A request must match the adapter's client matchers (`clients`: any `userAgentContains` and all `headerPresent`) and request shape (`request`: non-streaming, no tools, at most two messages by default):
 
 - Matched requests skip all content rewrites (rule injection, output slimming, dedup, note stripping, response annotation); only protocol conversion and recording remain
-- Shared local rules are evaluated first: clearly safe read-only actions return an allow verdict locally and clearly dangerous actions return a block verdict with a category, with no upstream request and no token usage; everything else is rewritten into a compact prompt for the upstream model with `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start), unless the adapter sets `request.rewritePrompt: false`, which sends the client's original request instead
+- Shared local rules are evaluated first: clearly safe read-only actions return an allow verdict locally and clearly dangerous actions return a block verdict with a category, with no upstream request and no token usage.
+
+  Everything else is rewritten into a compact prompt for the upstream model with `modelProxy.classifierModel` (required when the proxy is enabled; empty refuses to start). If the adapter sets `request.rewritePrompt: false`, the client's original request is sent instead.
 - If local rules or plugins fail, the original request is forwarded unchanged
-- The adapter `request` settings control thinking, sampling temperature, the `max_tokens` floor, and shape checks; `extract` controls action extraction from the transcript; `response` controls verdict parsing, repair, and the one-time retry; when an Anthropic reply includes native `thinking` blocks alongside a single `text` block the verdict is parsed from the `text` block while a severity above threshold inside thinking stays unrepairable; when no valid verdict can be obtained, the gateway falls back to a blocking verdict and replaces missing or invalid block categories with the default block category
+- The adapter `request` settings control thinking, sampling temperature, the `max_tokens` floor, and shape checks; `extract` controls action extraction from the transcript; `response` controls verdict parsing, repair, and the one-time retry.
+
+  When an Anthropic reply includes native `thinking` blocks alongside a single `text` block, the verdict is parsed from the `text` block while a severity above threshold inside thinking stays unrepairable.
+
+  When no valid verdict can be obtained, the gateway falls back to a blocking verdict and replaces missing or invalid block categories with the default block category.
 - The local response format follows the adapter `apiFormat` (`anthropic` or `openai`)
 
-All adapters share generic rules under `~/.config/utility/classifier/`, which can override or extend the built-in rules and reload automatically. See [Safety classifier rules](local-classifier.md) for the directory layout, conditions, and adapter fields. Enable or disable built-in adapters and add custom ones under Settings → Safety Classifier → Adapters.
+All adapters share generic rules under `~/.config/utility/classifier/`, which can override or extend the built-in rules and reload automatically.
+
+Enable or disable built-in adapters and add custom ones under Settings → Safety Classifier → Adapters. See [Safety classifier rules](local-classifier.md) for the directory layout, conditions, and adapter fields.
 
 ## Usage and logs
 
 - Usage is stored in `~/.config/utility/token_usage.sqlite`, recording model, route reason, input/output tokens, tool name, output preview, and errors
 - Proxy logs: `~/.cache/utility/token_proxy-token-proxy-local.log`; service logs: `~/.cache/utility/server-token-proxy-local.log`
 - `GET /usage/summary?days=7` and `GET /usage/tools?days=7` provide read-only stats
-- The `usage_cost` MCP tool returns daily or lookback-range usage and computed cost per upstream model (defaults to today and the current system timezone; `days` counts back from the end date, `0` = that day); see [Model pricing](model-pricing.md) for configuration
+- The `usage_cost` MCP tool returns daily or lookback-range usage and computed cost per upstream model. Defaults to today and the current system timezone; `days` counts back from the end date, with `0` meaning that day only.
+
+  See [Model pricing](model-pricing.md) for configuration.
 
 ## Known limitations
 

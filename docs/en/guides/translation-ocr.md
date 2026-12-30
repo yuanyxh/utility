@@ -52,7 +52,11 @@ OCR uses the macOS Vision framework on a background thread and only reads the se
 | `translation.hotkey` | `option+d` | Text translation hotkey; restart required |
 | `translation.hotkeyOCR` | `option+s` | OCR capture hotkey; restart required |
 
-In auto mode the input language is detected first: input in `firstLang` translates to `secondLang`, and vice versa. Translation requests keep thinking enabled with low reasoning effort to improve short words and mixed-language sentences. When the target is `auto` and the result is empty or identical to the input, the request is retried once with a fixed direction; pure code, URLs, numbers, and abbreviations are not retried.
+In auto mode the input language is detected first: input in `firstLang` translates to `secondLang`, and vice versa.
+
+Translation requests keep thinking enabled with low reasoning effort to improve short words and mixed-language sentences.
+
+When the target is `auto` and the result is empty or identical to the input, the request is retried once with a fixed direction. Pure code, URLs, numbers, and abbreviations are not retried.
 
 ## Custom prompts
 

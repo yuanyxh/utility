@@ -1,6 +1,9 @@
 # Architecture
 
-Utility consists of a Swift host app and the standalone Python capability layer `agent-gateway`. The host owns the desktop experience, system integration, local storage, and process supervision; the capability layer owns model calls, the MCP service, memory and retrieval, the project graph, web reading, and proxy forwarding.
+Utility consists of a Swift host app and the standalone Python capability layer `agent-gateway`.
+
+- **Host**: desktop experience, system integration, local storage, and process supervision.
+- **Capability layer**: model calls, the MCP service, memory and retrieval, the project graph, web reading, and proxy forwarding.
 
 ```mermaid
 flowchart TD
@@ -50,7 +53,9 @@ All Python code lives in the `agent-gateway` repository, distributed as a bundle
 | `graph-indexer` | Project symbol and call graph indexing |
 | `summarize` | Daily memory summary (invoked by the scheduled task) |
 
-`GatewayProcessSupervisor` starts roles in the order `memory-worker → scheduler-worker → gateway-edge`; each role restarts independently after crashes, and app shutdown waits for all roles to exit. `PythonDaemon` handles health probes, restarts, and logs; port probing is cached and explicitly configured ports win.
+`GatewayProcessSupervisor` starts roles in the order `memory-worker → scheduler-worker → gateway-edge`. Each role restarts independently after crashes, and app shutdown waits for all roles to exit.
+
+`PythonDaemon` handles health probes, restarts, and logs. Port probing is cached, and explicitly configured ports win.
 
 ### Development vs packaged
 

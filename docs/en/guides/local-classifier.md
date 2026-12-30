@@ -1,16 +1,31 @@
 # Safety classifier rules
 
-This guide explains how to customize local decision rules for safety-classifier requests. Generic-layer rules are shared by every adapter: a Claude Code adapter is built in by default, and built-in entries can be enabled or disabled or custom adapters added in Settings → Safety Classifier → Adapters. Evaluation runs locally without an extra model; default rules ship with the bundled gateway, and you can override or extend them in the user directory.
+This guide explains how to customize local decision rules for safety-classifier requests. Rules are shared by every adapter and evaluated locally without an extra model.
 
-The rule directory is `~/.config/utility/classifier/`. Create it as needed; when it is missing, built-in rules are used. After you edit or add rule files, the proxy reloads them automatically when their content changes; no restart is needed.
+- A built-in Claude Code adapter is enabled by default. Enable or disable built-in entries, or add custom adapters, in Settings → Safety Classifier → Adapters.
+- Default rules ship with the bundled gateway. Override or extend them in the user directory `~/.config/utility/classifier/`.
+
+Create the rule directory as needed; when it is missing, built-in rules are used. After you edit or add rule files, the proxy reloads them automatically when their content changes; no restart is needed.
 
 ## Managing rules in Settings
 
-Open Settings → Safety Classifier → Rules to view the rules directory, create and edit rule files, move files to the Trash, reveal files in Finder, and validate the current rules at any time. Changes are validated before saving, and invalid rules are not written; with no user files created, you can still validate the built-in rules directly.
+Open Settings → Safety Classifier → Rules to view the rules directory, create and edit rule files, move files to the Trash, reveal files in Finder, and validate the current rules at any time. Changes are validated before saving, and invalid rules are not written.
+
+With no user files created, you can still validate the built-in rules directly.
 
 ## Adapters and the generic layer
 
-Adapters are declared under `modelProxy.classifierAdapters` (Settings → Safety Classifier → Adapters, or `~/.config/utility/config.yaml`). Each adapter decides which client requests are safety-classifier requests, how to extract the action from the transcript, how to parse verdicts, and whether local responses follow the `anthropic` or `openai` format. The default configuration includes a built-in Claude Code adapter that can be disabled, and custom adapters can be added; all adapters share the same generic rule directory. The adapter's `request.rewritePrompt` controls whether escalation uses the compact rewrite; `false` sends the client's original request directly; `request.localOnly: true` lets the local rule engine handle every matched request, returning a block verdict with the default block category for unmatched, escalate/ask, missing-action, or engine-error cases without calling an upstream model.
+Adapters are declared under `modelProxy.classifierAdapters` (Settings → Safety Classifier → Adapters, or `~/.config/utility/config.yaml`). Each adapter decides:
+
+- Which client requests are safety-classifier requests
+- How to extract the action from the transcript and parse verdicts
+- Whether local responses follow the `anthropic` or `openai` format
+
+The default configuration includes a built-in Claude Code adapter that can be disabled, and custom adapters can be added. All adapters share the same generic rule directory.
+
+`request.rewritePrompt` controls whether escalation uses the compact rewrite; `false` sends the client's original request directly.
+
+> **Local-only mode:** `request.localOnly: true` lets the local rule engine handle every matched request. Unmatched actions, escalate/ask verdicts, missing actions, and engine errors return a block verdict with the default block category, without calling an upstream model.
 
 Streaming requests matched by an adapter with `allowStream: true` skip local short-circuit and prompt rewriting; they are forwarded with only model and thinking policy applied.
 
@@ -28,7 +43,9 @@ Rules themselves are client-agnostic: the extracted tool name and action text fl
 
 Files load in filename order. `policy/` and `shapes/` may contain multiple files; use filename prefixes to keep them readable, such as `10-custom-block.yaml` and `20-custom-allow.yaml`.
 
-Invalid configuration keeps the previous valid version and logs the offending file and reason; after you fix the file, it recovers automatically. Rule files must use UTF-8 and valid YAML. Unknown fields, duplicate rule `id` values, invalid regular expressions, and missing required fields are rejected.
+Invalid configuration keeps the previous valid version and logs the offending file and reason; after you fix the file, it recovers automatically.
+
+Rule files must use UTF-8 and valid YAML. Unknown fields, duplicate rule `id` values, invalid regular expressions, and missing required fields are rejected.
 
 ## Decisions and priority
 
@@ -41,7 +58,9 @@ A `policy` rule returns one of four decisions:
 | `escalate` | Hands off to the upstream classifier; uses a compact prompt unless the request uses `/raw` |
 | `ask` | Hands off to upstream like `escalate`, but ranks below `escalate` in severity |
 
-Every rule is evaluated for an action. When several rules match, the strictest decision wins in the order `block > escalate > ask > allow`. Within the same severity, the higher `priority` wins; remaining ties break by `id`. If nothing matches, the result is `escalate`. When both `allow` and `block` match, `block` wins and a conflict warning is logged.
+Every rule is evaluated for an action. When several rules match, the strictest decision wins in the order `block > escalate > ask > allow`. Within the same severity, the higher `priority` wins; remaining ties break by `id`.
+
+If nothing matches, the result is `escalate`. When both `allow` and `block` match, `block` wins and a conflict warning is logged.
 
 ## Policy rules
 
@@ -229,7 +248,9 @@ providers:
 
 Absolute path prefixes in `allowed_write_prefixes` permit script reads and writes; relative paths must stay inside the working directory, and absolute paths outside the listed prefixes are treated as unsafe. Set `enabled` to `false` to disable the plugin.
 
-To register a custom plugin in `providers.yaml`, point `module` at a module that provides `extract(action, options)` and produces a key-value mapping; match its keys by name in a policy `provider` condition. A plugin that fails to load or run only logs a warning, and the remaining rules keep working. For example, escalate to upstream when the plugin cannot prove a heredoc safe:
+To register a custom plugin in `providers.yaml`, point `module` at a module that provides `extract(action, options)` and produces a key-value mapping. Match its keys by name in a policy `provider` condition.
+
+A plugin that fails to load or run only logs a warning; the remaining rules keep working. For example, escalate to upstream when the plugin cannot prove a heredoc safe:
 
 ```yaml
 # ~/.config/utility/classifier/policy/26-custom-provider.yaml

@@ -49,7 +49,9 @@ UTILITY_GATEWAY_USE_WHEEL=1 .build/debug/utility
 SIGNING_IDENTITY=<certificate name or SHA1> bash scripts/package-utility.sh
 ```
 
-The script runs a clean release build, syncs the gateway wheel and contract resources, signs the binary, and produces `Utility-<version>.dmg`. `VERSION` is the single version source; each package run increments the patch number. If `SIGNING_IDENTITY` is unset the script asks for a signing identity. See [Development](development.md) for packaging details and notarization.
+The script runs a clean release build, syncs the gateway wheel and contract resources, signs the binary, and produces `Utility-<version>.dmg`.
+
+`VERSION` is the single version source; each package run increments the patch number. If `SIGNING_IDENTITY` is unset the script asks for a signing identity. See [Development](development.md) for packaging details and notarization.
 
 ## First launch
 

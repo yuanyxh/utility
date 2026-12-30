@@ -83,7 +83,10 @@ Body preview (truncated by rss.daily.previewChars)...
   > paywall
 ````
 
-Failed items are grouped by reason (dead link, paywall, site rejection, network failure, too short, incomplete, etc.) and never abort the whole digest. If every feed fails, the command exits with code 1 and reports the failure in a notification. If only some feeds fail, the digest is still written, but the command also exits with code 1 and reports the failed feed count.
+Failed items are grouped by reason (dead link, paywall, site rejection, network failure, too short, incomplete, etc.) and never abort the whole digest.
+
+- **Every feed fails**: the command exits with code 1 and reports the failure in a notification.
+- **Some feeds fail**: the digest is still written, but the command exits with code 1 and reports the failed feed count.
 
 ## Configuration
 

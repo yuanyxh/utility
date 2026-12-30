@@ -39,7 +39,9 @@ The Settings sidebar has 15 categories covering every configuration key:
 
 The sidebar keeps 15 categories; long pages such as Model Proxy, Safety Classifier, MCP Service, RSS, and Prompt Templates keep primary options on the category page and move the rest into subpages under More Settings, with a back button at the top of each subpage.
 
-Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save. The Prompt Templates page writes override files and never touches `config.yaml`; the Rules subpage of Safety Classifier writes independent rule files and validates them against the gateway before saving.
+Before saving, Settings validates ranges, ports, hotkey syntax, unique task names, providers, and quality settings; invalid values block the save.
+
+Two pages write outside `config.yaml`: Prompt Templates writes override files, and the Rules subpage of Safety Classifier writes independent rule files and validates them against the gateway before saving.
 
 ## Application and general
 
@@ -131,7 +133,15 @@ modelProxy:
 | `enabled` | Whether the adapter is active |
 | `apiFormat` | `anthropic` or `openai`; controls local response and rewritten request format |
 | `clients` | Client matchers with `name`, `userAgentContains`, `headerPresent`; any UA substring and all headers must match |
-| `request` | Request shape and adjustments: `bypassRewrites`, `rewritePrompt`, `localOnly`, `disableThinking`, `minMaxTokens`, `temperature`, `maxMessages`, `allowStream`, `allowTools`; when `rewritePrompt` is `false`, escalation sends the client's original request without the compact rewrite; `temperature` sets classifier sampling temperature (0 to 1, default 0); when `localOnly` is `true`, the local rule engine handles every matched request and unmatched, escalate/ask, missing-action, or engine-error cases return a block verdict with the default block category without calling an upstream model (default `false`) |
+| `request` | Request shape and adjustments: `bypassRewrites`, `rewritePrompt`, `localOnly`, `disableThinking`, `minMaxTokens`, `temperature`, `maxMessages`, `allowStream`, `allowTools` |
+
+The `request` settings refine escalation behavior:
+
+| Setting | Behavior |
+| --- | --- |
+| `rewritePrompt` | `false` sends the client's original request without the compact rewrite |
+| `temperature` | Classifier sampling temperature (0 to 1, default `0`) |
+| `localOnly` | `true` lets the local rule engine handle every matched request; unmatched, escalate/ask, missing-action, or engine-error cases return a block verdict with the default block category without calling an upstream model (default `false`) |
 | `extract` | Action extraction: `messageRole`, `textBlockType`, `transcriptStartTag`, `transcriptEndTag`, `skipKeys` |
 | `response` | Verdict parsing: `severityTag`, `categoryTag`, `thinkingTag`, `threshold`, `maxSeverity`, `categoryPattern`, `passStopReasons`, `refusalStopReason`, `defaultBlockCategory` |
 | `rewriteInstruction` | Optional; overrides the escalation instruction, empty falls back to shared `rewrite.yaml` |
@@ -245,7 +255,16 @@ Restart the MCP service from the menu bar after changing `mcp.*`. `mcp.enabled` 
 | `enabled` | Whether enabled, default `true` |
 | `mode` | `cron` (default) or `manual` (menu-triggered only) |
 
-`exec.type` supports `sh` (`/bin/bash -c`), `js` (`osascript -l JavaScript`), `py` (`python3 -c`), and `shortcuts` (`shortcuts run <name>`). String inference rules: ending in `.sh` or containing newlines → `sh`; containing `Application(` or ending in `.js` → `js`; containing `def ` or `import ` or ending in `.py` → `py`; any other single line → `shortcuts` (shortcut name).
+`exec.type` supports `sh` (`/bin/bash -c`), `js` (`osascript -l JavaScript`), `py` (`python3 -c`), and `shortcuts` (`shortcuts run <name>`).
+
+String inference rules:
+
+| Condition | Inferred `exec.type` |
+| --- | --- |
+| Ends in `.sh` or contains newlines | `sh` |
+| Contains `Application(` or ends in `.js` | `js` |
+| Contains `def ` or `import `, or ends in `.py` | `py` |
+| Any other single line | `shortcuts` (shortcut name) |
 
 ```yaml
 tasks:

@@ -58,7 +58,9 @@ bash scripts/e2e-settings.sh
 Isolated scripts use a temporary `HOME` and `CFFIXED_USER_HOME` and never touch real config:
 
 - `bash scripts/e2e-isolated.sh`: runs `utility -a` under a temporary HOME and verifies first-time graph building, watcher increments, and `project_lookup` / `project_impact`
-- `bash scripts/e2e-settings.sh`: runs `settings-check --coverage --roundtrip --render`, asserting config coverage, save round-trip, unknown-key preservation, invalid-value rejection, and rendering all 15 categories and 20 subpages offscreen (35 PNGs), then compares production config hashes to confirm it was untouched
+- `bash scripts/e2e-settings.sh`: runs `settings-check --coverage --roundtrip --render`, asserting config coverage, save round-trip, unknown-key preservation, and invalid-value rejection.
+
+  It also renders all 15 categories and 20 subpages offscreen (35 PNGs), then compares production config hashes to confirm it was untouched.
 
 ## Contract synchronization
 
@@ -97,7 +99,9 @@ python3 scripts/check-docs.py
 python3 scripts/check-doc-contracts.py
 ```
 
-`check-docs.py` validates relative links, bilingual mirror completeness, a single H1 per file, fenced code languages, and rejects non-allowlisted underscore identifiers in human docs; `check-doc-contracts.py` validates contract counts in managed docs (prompts, groups, contracts, generators, schema version, channels).
+`check-docs.py` validates relative links, bilingual mirror completeness, a single H1 per file, and fenced code languages, and rejects non-allowlisted underscore identifiers in human docs.
+
+`check-doc-contracts.py` validates contract counts in managed docs (prompts, groups, contracts, generators, schema version, channels).
 
 ## Packaging and release
 

@@ -10,7 +10,12 @@
 
 ## 适配器与通用层
 
-适配层在 `modelProxy.classifierAdapters` 中声明（设置 → 安全分类器 → 适配器，或写入 `~/.config/utility/config.yaml`），决定哪些客户端请求属于安全分类请求、如何提取转录中的动作、如何解析模型裁决以及以 `anthropic`/`openai` 哪种协议返回本地结果。默认配置内置 Claude Code 适配项，可随时停用或新增自定义适配器；所有适配器共享同一份通用层规则目录。适配器的 `request.rewritePrompt` 控制升级到上游时是否做精简改写，设为 `false` 时直接发送客户端原始请求；`request.localOnly` 设为 `true` 时本地规则引擎全量接管，未命中、升级/询问、动作无法提取或本地引擎异常均按默认拦截分类返回拦截裁决，不请求上游模型。
+适配层在 `modelProxy.classifierAdapters` 中声明（设置 → 安全分类器 → 适配器，或写入 `~/.config/utility/config.yaml`），决定哪些客户端请求属于安全分类请求、如何提取转录中的动作、如何解析模型裁决以及以 `anthropic`/`openai` 哪种协议返回本地结果。
+
+默认配置内置 Claude Code 适配项，可随时停用或新增自定义适配器；所有适配器共享同一份通用层规则目录。
+
+- `request.rewritePrompt` 控制升级到上游时是否做精简改写，设为 `false` 时直接发送客户端原始请求。
+- `request.localOnly: true` 时本地规则引擎全量接管：未命中、升级/询问、动作无法提取或本地引擎异常均按默认拦截分类返回拦截裁决，不请求上游模型。
 
 流式请求即使被 `allowStream: true` 的适配器匹配，也不会走本地短路或提示词改写，只应用模型与思考策略后转发。
 

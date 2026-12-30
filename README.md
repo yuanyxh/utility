@@ -2,7 +2,9 @@
 
 English | [简体中文](README.zh.md)
 
-A macOS menu-bar productivity tool with a terminal workspace, clipboard history, translation and OCR, drag-and-drop staging, RSS digests, scheduled tasks, a local model proxy, and AI memory. The app is written in Swift and AppKit. Model calls, MCP memory, retrieval, the project graph, and HTTP proxying are provided by the standalone Python capability layer [agent-gateway](https://github.com/demo-user/agent-gateway), which the app supervises as role-based subprocesses.
+A macOS menu-bar productivity tool written in Swift and AppKit. It includes a terminal workspace, clipboard history, translation and OCR, drag-and-drop staging, RSS digests, scheduled tasks, a local model proxy, and AI memory.
+
+Model calls, MCP memory, retrieval, the project graph, and HTTP proxying come from the standalone Python capability layer [agent-gateway](https://github.com/demo-user/agent-gateway). The app supervises it as role-based subprocesses.
 
 ## Highlights
 

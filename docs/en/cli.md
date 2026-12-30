@@ -1,6 +1,8 @@
 # CLI reference
 
-The Utility binary serves both as the GUI app and as a CLI: launched with arguments it runs a command; launched without arguments it starts the menu-bar app. Builds live at `.build/debug/utility` or `.build/release/utility`; an installed package uses `/Applications/Utility.app/Contents/MacOS/utility`. Below, `utility` refers to that binary.
+The Utility binary serves both as the GUI app and as a CLI: launched with arguments it runs a command; launched without arguments it starts the menu-bar app.
+
+Builds live at `.build/debug/utility` or `.build/release/utility`; an installed package uses `/Applications/Utility.app/Contents/MacOS/utility`. Below, `utility` refers to that binary.
 
 ## Overview
 

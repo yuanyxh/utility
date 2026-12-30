@@ -131,7 +131,15 @@ modelProxy:
 | `enabled` | 是否启用 |
 | `apiFormat` | `anthropic` 或 `openai`，决定本地响应与改写请求格式 |
 | `clients` | 客户端匹配列表，字段 `name`、`userAgentContains`、`headerPresent`；任一 UA 子串命中且全部请求头存在 |
-| `request` | 请求形态与调整：`bypassRewrites`、`rewritePrompt`、`localOnly`、`disableThinking`、`minMaxTokens`、`temperature`、`maxMessages`、`allowStream`、`allowTools`；`rewritePrompt` 为 `false` 时升级请求不做精简改写，直接发送客户端原始请求；`temperature` 为分类请求采样温度（0 到 1，默认 0）；`localOnly` 为 `true` 时本地规则引擎全量接管，未命中、升级/询问、动作无法提取或本地引擎异常均按默认拦截分类返回拦截裁决，不请求上游模型（默认 `false`） |
+| `request` | 请求形态与调整：`bypassRewrites`、`rewritePrompt`、`localOnly`、`disableThinking`、`minMaxTokens`、`temperature`、`maxMessages`、`allowStream`、`allowTools` |
+
+`request` 的升级行为可单独调整：
+
+| 设置 | 行为 |
+| --- | --- |
+| `rewritePrompt` | 设为 `false` 时升级请求不做精简改写，直接发送客户端原始请求 |
+| `temperature` | 分类请求采样温度（0 到 1，默认 `0`） |
+| `localOnly` | 设为 `true` 时本地规则引擎全量接管，未命中、升级/询问、动作无法提取或本地引擎异常均按默认拦截分类返回拦截裁决，不请求上游模型（默认 `false`） |
 | `extract` | 动作提取：`messageRole`、`textBlockType`、`transcriptStartTag`、`transcriptEndTag`、`skipKeys` |
 | `response` | 裁决解析：`severityTag`、`categoryTag`、`thinkingTag`、`threshold`、`maxSeverity`、`categoryPattern`、`passStopReasons`、`refusalStopReason`、`defaultBlockCategory` |
 | `rewriteInstruction` | 可选；升级到上游时的指令覆盖，留空使用共享 `rewrite.yaml` |

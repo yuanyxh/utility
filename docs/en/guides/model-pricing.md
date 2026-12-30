@@ -1,6 +1,8 @@
 # Model Pricing and Cost Reporting
 
-The model proxy records token usage for every upstream request. This page explains how to configure pricing formulas per upstream model, inspect daily usage and cost, and how the response note shows today's cost. Configure it under Settings → Model Proxy → **Cost Pricing**, which maps to `modelProxy.pricing` in `config.yaml`.
+The model proxy records token usage for every upstream request. This page explains how to configure pricing formulas per upstream model, inspect daily usage and cost, and how the response note shows today's cost.
+
+Configure it under Settings → Model Proxy → **Cost Pricing**, which maps to `modelProxy.pricing` in `config.yaml`.
 
 ## Configuration
 
@@ -68,7 +70,9 @@ Notes:
 - Formulas may use only the variables, functions, and constants above, with arithmetic, comparisons, logic, and conditional expressions; assignment, indexing, attribute access, loops, imports, and function definitions are not supported.
 - Input token semantics differ by API: Anthropic-style input excludes cache reads and cache writes; OpenAI-style input includes cache reads, so uncached input is `max(input_tokens - cache_read_tokens, 0)`. Write the formula to match the actual provider semantics.
 - Time functions use the request timestamp and the given IANA timezone; there is no built-in public holiday calendar.
-- The engine only computes from recorded usage and cannot tell whether a request used a batch or priority channel; fold batch discounts and similar multipliers into the formula rates for the channel in use. Costs not present in request usage, such as cache storage per token-hour or per-call web search fees, cannot be derived by the formula and must be tracked separately.
+- The engine only computes from recorded usage and cannot tell whether a request used a batch or priority channel; fold batch discounts and similar multipliers into the formula rates for the channel in use.
+
+  Costs not present in request usage, such as cache storage per token-hour or per-call web search fees, cannot be derived by the formula and must be tracked separately.
 
 ## Mainstream Model Pricing Formulas
 

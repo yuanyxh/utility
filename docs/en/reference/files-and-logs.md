@@ -93,4 +93,6 @@ tail -f ~/.cache/utility/token_proxy-token-proxy-local.log
 | `KEEP_TEMP=1` | Keep temporary directories from isolated verification scripts |
 | `PYTHON` | Python interpreter used by isolated verification scripts |
 
-Environment variables the host injects into Python subprocesses (such as `GATEWAY_HOME`, `GATEWAY_CACHE`, `GATEWAY_LANG`, `GATEWAY_TENANT_ID`, `MCP_PORT`, `MODEL_PROXY_PORT`) are managed automatically; you do not need to set them in your shell. The cross-language environment contract pins the full list.
+Environment variables the host injects into Python subprocesses (`GATEWAY_HOME`, `GATEWAY_CACHE`, `GATEWAY_LANG`, `GATEWAY_TENANT_ID`, `MCP_PORT`, `MODEL_PROXY_PORT`, and others) are managed automatically.
+
+You do not need to set them in your shell. The cross-language environment contract pins the full list.
