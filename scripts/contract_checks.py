@@ -1492,6 +1492,10 @@ def check_observability(
             "status": "status",
             "error": "error",
             "delayMs": "delay_ms",
+            "tenantId": "tenant_id",
+            "userId": "user_id",
+            "scopeId": "scope_id",
+            "agentId": "agent_id",
         }
         calls: dict[str, list[set[str]]] = {}
         cursor = 0

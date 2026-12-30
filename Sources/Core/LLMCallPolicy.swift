@@ -84,11 +84,19 @@ struct LLMCallLogEvent: Encodable {
     let error: String?
     let delayMs: Int?
     let retryable: Bool?
+    let tenantId: String
+    let userId: String
+    let scopeId: String
+    let agentId: String
 
     enum CodingKeys: String, CodingKey {
         case timestamp, msg, label, kind, attempt, attempts, status, error, retryable
         case durationMs = "duration_ms"
         case delayMs = "delay_ms"
+        case tenantId = "tenant_id"
+        case userId = "user_id"
+        case scopeId = "scope_id"
+        case agentId = "agent_id"
     }
 }
 
@@ -107,6 +115,19 @@ enum LLMCallLog {
         return formatter.string(from: date)
     }
 
+    static func currentIdentity() -> (tenant: String, user: String, scope: String, agent: String) {
+        let env = ProcessInfo.processInfo.environment
+        let tenant =
+            env[GatewayRuntimeContract.tenantIDEnv]?
+                .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? env[GatewayRuntimeContract.tenantIDEnv]!
+            : GatewayRuntimeContract.defaultTenantID
+        let user =
+            env[GatewayRuntimeContract.userIDEnv]?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return (tenant, user, "", "")
+    }
+
     static func makeEvent(
         event: String,
         label: String,
@@ -117,9 +138,13 @@ enum LLMCallLog {
         status: Int? = nil,
         error: String? = nil,
         delayMs: Int? = nil,
+        tenantId: String = LLMCallLog.currentIdentity().tenant,
+        userId: String = LLMCallLog.currentIdentity().user,
+        scopeId: String = LLMCallLog.currentIdentity().scope,
+        agentId: String = LLMCallLog.currentIdentity().agent,
         timestamp: String = LLMCallLog.timestamp(Date())
     ) -> LLMCallLogEvent {
-        LLMCallLogEvent(
+        return LLMCallLogEvent(
             timestamp: timestamp,
             msg: event,
             label: label,
@@ -130,7 +155,11 @@ enum LLMCallLog {
             status: status,
             error: error,
             delayMs: delayMs,
-            retryable: kind.map { $0.isRetryable }
+            retryable: kind.map { $0.isRetryable },
+            tenantId: tenantId,
+            userId: userId,
+            scopeId: scopeId,
+            agentId: agentId
         )
     }
 
@@ -144,6 +173,10 @@ enum LLMCallLog {
         status: Int? = nil,
         error: String? = nil,
         delayMs: Int? = nil,
+        tenantId: String = LLMCallLog.currentIdentity().tenant,
+        userId: String = LLMCallLog.currentIdentity().user,
+        scopeId: String = LLMCallLog.currentIdentity().scope,
+        agentId: String = LLMCallLog.currentIdentity().agent,
     ) {
         let payload = makeEvent(
             event: event,
@@ -154,7 +187,11 @@ enum LLMCallLog {
             durationMs: durationMs,
             status: status,
             error: error,
-            delayMs: delayMs
+            delayMs: delayMs,
+            tenantId: tenantId,
+            userId: userId,
+            scopeId: scopeId,
+            agentId: agentId
         )
         guard let data = try? encoder.encode(payload),
             let text = String(data: data, encoding: .utf8)

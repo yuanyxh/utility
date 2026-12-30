@@ -167,6 +167,10 @@ public final class OpenAIClient {
                 durationMs: 0,
                 status: failure.statusCode,
                 error: failure.logMessage,
+                tenantId: LLMCallLog.currentIdentity().tenant,
+                userId: LLMCallLog.currentIdentity().user,
+                scopeId: LLMCallLog.currentIdentity().scope,
+                agentId: LLMCallLog.currentIdentity().agent,
             )
             completion(.failure(failure))
             return nil
@@ -218,7 +222,11 @@ public final class OpenAIClient {
                     attempt: attempt,
                     attempts: retryPolicy.maxAttempts,
                     durationMs: elapsedMilliseconds(since: started),
-                )
+
+                    tenantId: LLMCallLog.currentIdentity().tenant,
+                    userId: LLMCallLog.currentIdentity().user,
+                    scopeId: LLMCallLog.currentIdentity().scope,
+                    agentId: LLMCallLog.currentIdentity().agent, )
                 completion(.success(response))
             case .failure(let failure):
                 self.handleCallbackFailure(
@@ -258,7 +266,11 @@ public final class OpenAIClient {
                 status: failure.statusCode,
                 error: failure.logMessage,
                 delayMs: Int(delay * 1000),
-            )
+
+                tenantId: LLMCallLog.currentIdentity().tenant,
+                userId: LLMCallLog.currentIdentity().user,
+                scopeId: LLMCallLog.currentIdentity().scope,
+                agentId: LLMCallLog.currentIdentity().agent, )
             let retry = { [self] in
                 _ = self.performCallback(
                     urlRequest: urlRequest,
@@ -285,6 +297,10 @@ public final class OpenAIClient {
             durationMs: duration,
             status: failure.statusCode,
             error: failure.logMessage,
+            tenantId: LLMCallLog.currentIdentity().tenant,
+            userId: LLMCallLog.currentIdentity().user,
+            scopeId: LLMCallLog.currentIdentity().scope,
+            agentId: LLMCallLog.currentIdentity().agent,
         )
         completion(.failure(failure))
     }
@@ -311,6 +327,10 @@ public final class OpenAIClient {
                 durationMs: 0,
                 status: failure.statusCode,
                 error: failure.logMessage,
+                tenantId: LLMCallLog.currentIdentity().tenant,
+                userId: LLMCallLog.currentIdentity().user,
+                scopeId: LLMCallLog.currentIdentity().scope,
+                agentId: LLMCallLog.currentIdentity().agent,
             )
             throw failure
         }
@@ -338,7 +358,11 @@ public final class OpenAIClient {
                     attempt: attempt,
                     attempts: retryPolicy.maxAttempts,
                     durationMs: elapsedMilliseconds(since: started),
-                )
+
+                    tenantId: LLMCallLog.currentIdentity().tenant,
+                    userId: LLMCallLog.currentIdentity().user,
+                    scopeId: LLMCallLog.currentIdentity().scope,
+                    agentId: LLMCallLog.currentIdentity().agent, )
                 return decoded
             } catch {
                 let failure = OpenAIError.normalize(error)
@@ -355,7 +379,11 @@ public final class OpenAIClient {
                         status: failure.statusCode,
                         error: failure.logMessage,
                         delayMs: Int(delay * 1000),
-                    )
+
+                        tenantId: LLMCallLog.currentIdentity().tenant,
+                        userId: LLMCallLog.currentIdentity().user,
+                        scopeId: LLMCallLog.currentIdentity().scope,
+                        agentId: LLMCallLog.currentIdentity().agent, )
                     if delay > 0 {
                         do {
                             try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
@@ -375,6 +403,10 @@ public final class OpenAIClient {
                     durationMs: duration,
                     status: failure.statusCode,
                     error: failure.logMessage,
+                    tenantId: LLMCallLog.currentIdentity().tenant,
+                    userId: LLMCallLog.currentIdentity().user,
+                    scopeId: LLMCallLog.currentIdentity().scope,
+                    agentId: LLMCallLog.currentIdentity().agent,
                 )
                 throw failure
             }
@@ -406,6 +438,10 @@ public final class OpenAIClient {
                 durationMs: 0,
                 status: failure.statusCode,
                 error: failure.logMessage,
+                tenantId: LLMCallLog.currentIdentity().tenant,
+                userId: LLMCallLog.currentIdentity().user,
+                scopeId: LLMCallLog.currentIdentity().scope,
+                agentId: LLMCallLog.currentIdentity().agent,
             )
             onComplete(.failure(failure))
             return nil
@@ -512,7 +548,11 @@ public final class OpenAIClient {
                     attempt: 1,
                     attempts: 1,
                     durationMs: elapsedMilliseconds(since: started),
-                )
+
+                    tenantId: LLMCallLog.currentIdentity().tenant,
+                    userId: LLMCallLog.currentIdentity().user,
+                    scopeId: LLMCallLog.currentIdentity().scope,
+                    agentId: LLMCallLog.currentIdentity().agent, )
                 onComplete(.success(()))
             case .failure(let error):
                 let failure = OpenAIError.normalize(error)
@@ -525,7 +565,11 @@ public final class OpenAIClient {
                     durationMs: elapsedMilliseconds(since: started),
                     status: failure.statusCode,
                     error: failure.logMessage,
-                )
+
+                    tenantId: LLMCallLog.currentIdentity().tenant,
+                    userId: LLMCallLog.currentIdentity().user,
+                    scopeId: LLMCallLog.currentIdentity().scope,
+                    agentId: LLMCallLog.currentIdentity().agent, )
                 onComplete(.failure(failure))
             }
             session?.invalidateAndCancel()

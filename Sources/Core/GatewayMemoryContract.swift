@@ -37,7 +37,7 @@ public enum GatewayMemoryContract {
     public static let scheduleStatuses: [String] = ["idle", "running", "ok", "timeout", "error", "skipped", "disabled"]
     public static let scheduleTaskFields: [String] = ["task", "status", "enabled", "last_started_at", "last_finished_at", "last_duration_ms", "last_error", "last_trace_id", "last_result", "next_run_at", "interval_seconds"]
     public static let scheduleLogEvent: String = "schedule_run"
-    public static let scheduleLogFields: [String] = ["msg", "trace_id", "task", "status", "started_at", "ended_at", "elapsed_ms", "error"]
+    public static let scheduleLogFields: [String] = ["msg", "trace_id", "task", "status", "started_at", "ended_at", "elapsed_ms", "error", "tenant_id", "user_id", "scope_id", "agent_id"]
     public static let snapshotStatusValues: [String] = ["incomplete", "complete", "failed"]
     public static let snapshotRestoreStatusValues: [String] = ["validated", "restored"]
     public struct EmbedderModel: Sendable, Equatable {

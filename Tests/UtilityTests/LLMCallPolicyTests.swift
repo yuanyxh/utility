@@ -162,7 +162,10 @@ final class LLMCallPolicyTests: XCTestCase {
         XCTAssertEqual(ok.msg, "llm_call_ok")
         XCTAssertEqual(
             ok.keys,
-            ["attempt", "attempts", "duration_ms", "label", "msg", "timestamp"]
+            [
+                "agent_id", "attempt", "attempts", "duration_ms", "label", "msg", "scope_id", "tenant_id", "timestamp",
+                "user_id",
+            ]
         )
         XCTAssertEqual(ok.timestamp, "2026-12-23T12:00:00.000Z")
         XCTAssertEqual(ok.label, "unit")
@@ -188,8 +191,8 @@ final class LLMCallPolicyTests: XCTestCase {
         XCTAssertEqual(
             failed.keys,
             [
-                "attempt", "attempts", "duration_ms", "error", "kind", "label",
-                "msg", "retryable", "status", "timestamp",
+                "agent_id", "attempt", "attempts", "duration_ms", "error", "kind", "label",
+                "msg", "retryable", "scope_id", "status", "tenant_id", "timestamp", "user_id",
             ]
         )
         XCTAssertEqual(failed.kind, "http_server")
@@ -213,8 +216,8 @@ final class LLMCallPolicyTests: XCTestCase {
         XCTAssertEqual(
             retry.keys,
             [
-                "attempt", "attempts", "delay_ms", "duration_ms", "error", "kind",
-                "label", "msg", "retryable", "timestamp",
+                "agent_id", "attempt", "attempts", "delay_ms", "duration_ms", "error", "kind",
+                "label", "msg", "retryable", "scope_id", "tenant_id", "timestamp", "user_id",
             ]
         )
         XCTAssertEqual(retry.delayMs, 500)
