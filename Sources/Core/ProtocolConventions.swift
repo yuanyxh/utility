@@ -178,6 +178,12 @@ public enum ProtocolConventions {
         public enum `Protocol` {
             public static let contractVersionMismatch = "contract_version_mismatch"
         }
+        public enum Storage {
+            public static let budgetExceeded = "budget_exceeded"
+            public static let capabilityUnsupported = "capability_unsupported"
+            public static let invalidRequest = "invalid_request"
+            public static let scopeInvalid = "scope_invalid"
+        }
     }
 
     public enum DomainStatus {

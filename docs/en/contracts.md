@@ -4,7 +4,7 @@ The Utility host and the Python capability layer `agent-gateway` collaborate thr
 
 ## Contract list
 
-`Sources/Gateway/` holds 17 contract files, matching `manifest.json`:
+`Sources/Gateway/` holds 18 contract files, matching `manifest.json`:
 
 | Contract | File | Host usage |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ The Utility host and the Python capability layer `agent-gateway` collaborate thr
 | `summarize` | `summarize.json` | Daily summary configuration, pipeline stages, and error fields |
 | `mesh` | `mesh.json` | Mesh cards, messages, routes, error codes, and status mapping |
 | `observability` | `observability.json` | Log channels, event fields, privacy rules, and trace vocabulary |
+| `storage` | `storage.json` | Storage domain types, capability ports, budget policy, diagnostics, and event registration |
 
 Every file carries `contract_version: 1` at the top level; the host fails immediately on a version mismatch or missing file and performs no compatibility fallback.
 

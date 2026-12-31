@@ -4,7 +4,7 @@ Utility 宿主与 Python 能力层 `agent-gateway` 之间通过 JSON 契约协�
 
 ## 契约清单
 
-`Sources/Gateway/` 下固定 17 个契约文件，与 `manifest.json` 一一对应：
+`Sources/Gateway/` 下固定 18 个契约文件，与 `manifest.json` 一一对应：
 
 | 契约 | 文件 | 宿主用途 |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ Utility 宿主与 Python 能力层 `agent-gateway` 之间通过 JSON 契约协�
 | `summarize` | `summarize.json` | 每日摘要配置、流水线阶段与错误字段 |
 | `mesh` | `mesh.json` | Mesh 卡片、消息、路由、错误码与状态映射 |
 | `observability` | `observability.json` | 日志渠道、事件字段、隐私约束与 trace 词表 |
+| `storage` | `storage.json` | 存储领域类型、按能力端口、预算策略、诊断与观测事件登记 |
 
 每个文件顶层带 `contract_version: 1`；宿主对版本不符或文件缺失直接失败，不做兼容回退。
 

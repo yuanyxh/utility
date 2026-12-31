@@ -465,6 +465,35 @@
 - 清理：VM 测试目录移入 VM 废纸篓、模拟上游与测试进程 0、端口无监听、`lume stop utility-env`；宿主临时包/脚本/日志移入宿主废纸篓。
 - 限制：隔离环境用 mock 上游，未调用真实外网模型；VM 系统代理未运行时首启 pip 需 `no_proxy='*'` 直连依赖源；生产已装应用仍为 1.3.59，需部署 1.3.60 后生效。
 
+## 2026-12-31 P0 存储领域契约生产数据副本 VM 端到端（计划）
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`，不新建 VM。
+- 授权覆盖：用户 /goal 明确「虚拟机端到端实跑 utility 验证（生产数据搬过去），允许真实调用」，覆盖 sandbox 技能默认「禁止复制生产数据/默认拒绝外联」；仅只读复制副本，不移动/删除/改写宿主原件，不触碰宿主运行进程与端口。
+- 被测：宿主真实打包 `/Applications/Utility.app` 1.3.95 + agent-gateway 当前工作树（18 契约，含 `storage.json` 与 P0 领域/端口模块）。
+- 隔离对象：
+  - 数据：宿主生产配置、SQLite、Qdrant、笔记、模型缓存只读打包复制到 VM 隔离 HOME；宿主原件前后比对 mtime/size。
+  - 端口：VM 内独立端口，宿主 8613/9001 不触达。
+  - 进程与凭据：仅在 VM 内启动真实应用与 Python 角色；生产配置随副本入 VM 仅用于真实上游调用，不写入仓库跟踪文件。
+  - 网络：VM 内允许真实上游调用；宿主侧不发起外联。
+- 验证路径：
+  1. 宿主记录生产数据 mtime/size 快照，打包只读副本并传入 VM。
+  2. VM 内以隔离 HOME 启动真实打包 app，确认首启 wheel 安装、全部 Python 角色就绪、`/health` 200。
+  3. 用当前工作树 gateway 源码覆盖隔离 venv 的 `agent_gateway` 包，重启角色，验证 `--check-contracts`（18 契约）、`--check-config-schema` 与 `storage.json` 运行时导出一致。
+  4. 通过真实 MCP/REST 调用 `recall`、`project_lookup`、`memory_get` 等，确认真实生产数据副本与真实上游可用；核对日志无 ERROR/Traceback。
+  5. 优雅退出、拆除临时目录、停止 VM、核对宿主原件与端口无残留。
+- 拆除与残留检查：VM 临时目录移入 VM 废纸篓；临时 SSH 公钥行移除；`lume stop utility-env`；宿主临时产物移入宿主废纸篓；核对无测试进程与端口监听。
+- 限制：不做真实 GUI 点击；生产原件与运行实例不改动；真实模型输出存在偶发波动。
+
+### 运行记录（2026-12-31）
+
+- VM `utility-env`（Lume 0.7.0，SSH metadata 为 no，经 `SSH_ASKPASS` 密码认证直连 `192.168.64.14`）；宿主 `/Applications/Utility.app` 1.3.95 与 gateway 工作树（18 契约）传入 VM。
+- 生产数据复制：14 个 SQLite 全部 `integrity_check=ok` 后一致 backup（4.6 GB），连同生产配置、Qdrant、notes、模型缓存只读复制到 VM 隔离 HOME；隔离副本只改端口为 19001/19002，VM 内临时关闭系统代理（直连真实上游可达，7897 未运行）。
+- 真实打包 app 首启：`GatewayInstaller` 装 wheel（261 包）、四角色就绪、`/health` 显示生产规模 `neurons=5483/synapses=14737`、`llm_configured=true`、`store_ok=true`；`debug.log` 0 ERROR/Traceback。
+- 覆盖当前工作树 gateway 到隔离 venv 与 `lib/python3.12/contracts` 后重启：`--check-contracts`（18 契约）、`--check-config-schema` 均退出码 0，`storage_contract()` 与 `contracts/storage.json` 相等，`P0_PROBE_OK capabilities=13 domain_types=9 diagnostics=attached contract=match`。
+- 真实调用：MCP `recall` 命中生产副本（`weak_match`、`results_count=1`、trace `rt_20261231_151924_13b244`）、`memory_get` 成功、`project_lookup`/`project_impact` 命中 `ConfigManager`（`status=ok`）；未登记路径按设计返回 `project_path_denied`，符号链接项目根被拒绝。优雅退出后二次重启，health ok、契约 ok、`recall` 与 `memory_get` 复跑通过、日志 0 ERROR。
+- 清理：VM 测试进程与 19001/19002 端口清零，`/tmp/p0-e2e` 与映射根移入 VM 废纸篓，系统代理恢复 Enabled: Yes，`lume stop utility-env` 成功；宿主临时目录移入宿主废纸篓；生产 `config.yaml` mtime/size 与基线一致，生产 8613/9001 PID 未变。
+- 限制：不做真实 GUI 点击；项目路径映射在 VM 内复制源码目录以验证查询成功路径；真实模型输出存在偶发波动。
+
 
 ## 2026-12-28 历史命令 LLM 结果稳定性探测（进程隔离）
 
