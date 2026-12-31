@@ -168,11 +168,21 @@ final class SettingsModelTests: XCTestCase {
               pricing:
                 currencySymbol: "$"
                 models:
-                  - model: upstream-a
+                  - provider: p-upstream
+                    model: upstream-a
                     formula: input_tokens * 1 / 1000
             """
-        let config = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        var config = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
+        config.modelProxy?.providers = ["p-upstream", "p-other", "a", "a/b", "p"].map {
+            name in
+            var provider = ProviderConfig()
+            provider.name = name
+            provider.url = "https://p"
+            return provider
+        }
         XCTAssertEqual(config.modelProxy?.pricing.currencySymbol, "$")
+        XCTAssertEqual(
+            config.modelProxy?.pricing.models.first?.provider, "p-upstream")
         XCTAssertEqual(config.modelProxy?.pricing.models.first?.model, "upstream-a")
         XCTAssertEqual(
             config.modelProxy?.pricing.models.first?.formula, "input_tokens * 1 / 1000")
@@ -186,16 +196,44 @@ final class SettingsModelTests: XCTestCase {
 
         var duplicate = config
         duplicate.modelProxy?.pricing.models.append(ModelPriceRule())
+        duplicate.modelProxy?.pricing.models[1].provider = "p-upstream"
         duplicate.modelProxy?.pricing.models[1].model = "upstream-a"
         duplicate.modelProxy?.pricing.models[1].formula = "output_tokens"
         let duplicateErrors = SettingsModel(config: duplicate).validate()
         XCTAssertTrue(
             duplicateErrors.contains(
                 L10n.Settings.errorDuplicate(
-                    field: L10n.Settings.fieldProxyPriceModel, value: "upstream-a")))
+                    field: L10n.Settings.fieldProxyPriceModel,
+                    value: "p-upstream/upstream-a")))
+
+        var otherProvider = config
+        otherProvider.modelProxy?.pricing.models.append(ModelPriceRule())
+        otherProvider.modelProxy?.pricing.models[1].provider = "p-other"
+        otherProvider.modelProxy?.pricing.models[1].model = "upstream-a"
+        otherProvider.modelProxy?.pricing.models[1].formula = "output_tokens"
+        XCTAssertEqual(SettingsModel(config: otherProvider).validate(), [])
+
+        var slashNames = config
+        slashNames.modelProxy?.pricing.models.append(ModelPriceRule())
+        slashNames.modelProxy?.pricing.models[0].provider = "a"
+        slashNames.modelProxy?.pricing.models[0].model = "b/c"
+        slashNames.modelProxy?.pricing.models[1].provider = "a/b"
+        slashNames.modelProxy?.pricing.models[1].model = "c"
+        slashNames.modelProxy?.pricing.models[1].formula = "output_tokens"
+        XCTAssertEqual(SettingsModel(config: slashNames).validate(), [])
+
+        var unknownProvider = config
+        unknownProvider.modelProxy?.pricing.models[0].provider = "missing-provider"
+        XCTAssertTrue(
+            SettingsModel(config: unknownProvider).validate().contains(
+                L10n.Settings.errorPriceProvider(
+                    field: L10n.Settings.errorItemField(
+                        field: L10n.Settings.fieldProxyPriceProvider, index: 1),
+                    value: "missing-provider")))
 
         var missingFormula = config
         missingFormula.modelProxy?.pricing.models = [ModelPriceRule()]
+        missingFormula.modelProxy?.pricing.models[0].provider = "p"
         missingFormula.modelProxy?.pricing.models[0].model = "m"
         XCTAssertTrue(
             SettingsModel(config: missingFormula).validate().contains(
@@ -204,16 +242,28 @@ final class SettingsModelTests: XCTestCase {
                         field: L10n.Settings.fieldProxyPriceFormula, index: 1))))
 
         var cleaned = config
+        var spacedProvider = ProviderConfig()
+        spacedProvider.name = " p-upstream "
+        spacedProvider.url = "https://p"
+        spacedProvider.models = [" upstream-a "]
+        cleaned.modelProxy?.providers = [spacedProvider]
         cleaned.modelProxy?.pricing.currencySymbol = " $ "
+        cleaned.modelProxy?.pricing.models[0].provider = " p-upstream "
         cleaned.modelProxy?.pricing.models[0].model = " upstream-a "
         cleaned.modelProxy?.pricing.models[0].formula = " input_tokens "
         SettingsModel.clean(&cleaned)
         XCTAssertEqual(cleaned.modelProxy?.pricing.currencySymbol, "$")
+        XCTAssertEqual(cleaned.modelProxy?.providers.first?.name, "p-upstream")
+        XCTAssertEqual(cleaned.modelProxy?.pricing.models[0].provider, "p-upstream")
         XCTAssertEqual(cleaned.modelProxy?.pricing.models[0].model, "upstream-a")
         XCTAssertEqual(cleaned.modelProxy?.pricing.models[0].formula, "input_tokens")
 
         let payload = GatewayConfigWriter.serverPayload(config)
+        XCTAssertEqual(payload["proxy"]?["strictRouting"], .bool(false))
         XCTAssertEqual(payload["proxy"]?["pricing"]?["currencySymbol"], .string("$"))
+        XCTAssertEqual(
+            payload["proxy"]?["pricing"]?["models"]?.arrayValue?.first?["provider"],
+            .string("p-upstream"))
     }
 
     func testProxyClassifierConfigGuardRejectsEnabledEmptyModel() {
@@ -782,12 +832,21 @@ final class SettingsModelTests: XCTestCase {
             field: L10n.Settings.fieldProviderAliases, index: 1)
         XCTAssertTrue(
             errors.contains(L10n.Settings.errorAliasModel(field: field, value: "other")))
-        XCTAssertTrue(
-            errors.contains(L10n.Settings.errorAliasCollision(field: field, value: "m")))
         let duplicateField = L10n.Settings.errorItemField(
             field: L10n.Settings.fieldProviderAliases, index: 2)
         XCTAssertTrue(
             errors.contains(L10n.Settings.errorDuplicate(field: duplicateField, value: "shared")))
+
+        var shadow = AppConfig()
+        var shadowProxy = ModelProxyConfig()
+        var shadowProvider = ProviderConfig()
+        shadowProvider.name = "p"
+        shadowProvider.url = "https://p"
+        shadowProvider.models = ["m"]
+        shadowProvider.aliases = ["m": "m"]
+        shadowProxy.providers = [shadowProvider]
+        shadow.modelProxy = shadowProxy
+        XCTAssertEqual(SettingsModel(config: shadow).validate(), [])
 
         var spaced = AppConfig()
         var spacedProxy = ModelProxyConfig()

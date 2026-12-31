@@ -49,9 +49,13 @@ curl 'http://127.0.0.1:8613/usage/summary?days=7'
 
 Routing uses `body.model`:
 
-1. Exact match against a provider's `models` → that provider, upstream model unchanged
-2. Otherwise match a provider's `aliases` (alias → real model) → that provider, upstream model rewritten to the real model
+1. Match a provider's `aliases` (alias → real model) → that provider, upstream model rewritten to the real model
+2. Otherwise exact match against a provider's `models` → that provider, upstream model unchanged
 3. Otherwise fall back to `providers[0]` with its `models[0]`
+
+Aliases take precedence over model names: when an alias equals a `models` entry, routing uses the alias.
+
+When `modelProxy.strictRouting` is enabled, step 3 no longer applies: the model actually routed after request-policy overrides matching no provider `aliases` or `models` returns a 400 error and is not sent to any upstream; requests answered directly by the local classifier short-circuit are unaffected. Alias and model matches still route in the order above.
 
 An empty `apiKey` passes through the client key; otherwise the key is substituted per protocol (Anthropic uses `x-api-key`, OpenAI uses `Authorization: Bearer`).
 
@@ -131,14 +135,14 @@ Enable or disable built-in adapters and add custom ones under Settings → Safet
 - Usage is stored in `~/.config/utility/token_usage.sqlite`, recording model, route reason, input/output tokens, tool name, output preview, and errors
 - Proxy logs: `~/.cache/utility/token_proxy-token-proxy-local.log`; service logs: `~/.cache/utility/server-token-proxy-local.log`
 - `GET /usage/summary?days=7` and `GET /usage/tools?days=7` provide read-only stats
-- The `usage_cost` MCP tool returns daily or lookback-range usage and computed cost per upstream model. Defaults to today and the current system timezone; `days` counts back from the end date, with `0` meaning that day only.
+- The `usage_cost` MCP tool returns daily or lookback-range usage and computed cost per provider and upstream model. Defaults to today and the current system timezone; `days` counts back from the end date, with `0` meaning that day only.
 
   See [Model pricing](model-pricing.md) for configuration.
 
 ## Known limitations
 
 - Claude Code filters `/v1/models` discovery results by `claude` / `anthropic` prefixes, so third-party models may not appear in the `/model` picker; switch by typing `/model <name>` directly
-- Cost is computed only from user-configured per-model pricing formulas; models without a formula show no cost, and daily cost and formulas are documented in [Model pricing](model-pricing.md)
+- Cost is computed only from user-configured per-provider-and-model pricing formulas; models without a formula show no cost, and daily cost and formulas are documented in [Model pricing](model-pricing.md)
 - Changing `modelProxy.*` requires restarting the model proxy from the menu bar
 
 ## Troubleshooting

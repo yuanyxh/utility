@@ -21,7 +21,7 @@
 | RSS digest | [guides/rss.md](guides/rss.md) | Feed fetching, quality scoring, summaries, archiving |
 | Model proxy | [guides/model-proxy.md](guides/model-proxy.md) | Local proxy, model routing, token governance, usage |
 | Safety classifier | [guides/local-classifier.md](guides/local-classifier.md) | Adapter configuration and generic local decision rules, conditions, and examples |
-| Model pricing | [guides/model-pricing.md](guides/model-pricing.md) | Per-model pricing formulas, daily usage and cost, response note cost |
+| Model pricing | [guides/model-pricing.md](guides/model-pricing.md) | Per-provider-and-model pricing formulas, daily usage and cost, response note cost |
 | AI memory and MCP | [guides/ai-memory.md](guides/ai-memory.md) | Connect MCP clients, memory tools, notes, daily summary |
 | Project graph | [guides/project-graph.md](guides/project-graph.md) | Agent-mode indexing and symbol query tools |
 | Workspace collaboration (Mesh) | [guides/agent-mesh.md](guides/agent-mesh.md) | Service cards, message delivery, remote agent start |

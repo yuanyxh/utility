@@ -420,6 +420,8 @@ public struct ModelProxyConfig: Codable {
     var toolOutputDedup: Bool = true
     /// Append "what the proxy rewrote this round" at the end of the response (on by default)
     var responseAnnotationEnabled: Bool = true
+    /// Strict routing: unmatched model/alias returns 400 instead of falling back to providers[0]
+    var strictRouting: Bool = false
     /// Context-size threshold in tokens: above it the appended line suggests starting a new session (0 = never suggest)
     var contextWarnTokens: Int = 0
     /// Model override for safety-classifier requests (empty = keep the requested model)
@@ -439,6 +441,7 @@ public struct ModelProxyConfig: Codable {
         restartDelayMs = decodeOr(c, .restartDelayMs, 2000)
         toolOutputDedup = decodeOr(c, .toolOutputDedup, true)
         responseAnnotationEnabled = decodeOr(c, .responseAnnotationEnabled, true)
+        strictRouting = decodeOr(c, .strictRouting, false)
         contextWarnTokens = decodeOr(c, .contextWarnTokens, 0)
         classifierModel = decodeOr(c, .classifierModel, "")
         outputFilter = decodeOr(c, .outputFilter, OutputFilterConfig())
@@ -635,8 +638,8 @@ public struct ClientTextConfig: Codable {
 
 /// Cost calculation settings (`modelProxy.pricing`).
 ///
-/// Each rule targets the actual upstream model (after alias resolution) and holds a
-/// whitelisted expression evaluated per recorded request.
+/// Each rule targets an upstream provider and the actual model sent to it (after alias
+/// resolution) and holds a whitelisted expression evaluated per recorded request.
 public struct ModelPricingConfig: Codable {
     /// Currency symbol shown next to computed costs; must be exactly one character
     var currencySymbol: String = "¥"
@@ -654,20 +657,22 @@ public struct ModelPricingConfig: Codable {
     }
 }
 
-/// One per-model pricing formula (`modelProxy.pricing.models[]`).
+/// One per-provider-model pricing formula (`modelProxy.pricing.models[]`).
 public struct ModelPriceRule: Codable {
+    var provider: String = ""
     var model: String = ""
     var formula: String = ""
 
     public init() {}
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        provider = decodeOr(c, .provider, "")
         model = decodeOr(c, .model, "")
         formula = decodeOr(c, .formula, "")
     }
 
     enum CodingKeys: String, CodingKey {
-        case model, formula
+        case provider, model, formula
     }
 }
 

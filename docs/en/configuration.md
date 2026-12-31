@@ -86,6 +86,7 @@ ai:
 | `modelProxy.restartDelayMs` | `2000` | Delay before restart in milliseconds |
 | `modelProxy.toolOutputDedup` | `true` | Collapse byte-identical repeated tool results into a short notice |
 | `modelProxy.responseAnnotationEnabled` | `true` | Append one rewrite-summary line to final text replies |
+| `modelProxy.strictRouting` | `false` | Strict routing: return a 400 error when the routed model matches no provider `aliases` or `models`, instead of falling back to `providers[0]` |
 | `modelProxy.contextWarnTokens` | `0` | Suggest a new session when context tokens exceed this value; `0` disables |
 | `modelProxy.outputFilter.enabled` | `true` | Trim long shell tool output and compress JSON |
 | `modelProxy.outputFilter.maxBytes` | `0` | Trim only outputs larger than this; `0` uses the gateway default |
@@ -95,7 +96,7 @@ ai:
 | `modelProxy.outputFilter.shellTools` | `[]` | Additional shell-like tool names |
 | `modelProxy.outputFilter.rules` | `[]` | Per-command trimming rules |
 | `modelProxy.pricing.currencySymbol` | `¥` | Currency symbol shown with costs; must be one character |
-| `modelProxy.pricing.models` | `[]` | Pricing formulas per actual upstream model with `model` and `formula` fields; see [Model pricing](guides/model-pricing.md) |
+| `modelProxy.pricing.models` | `[]` | Pricing formulas per upstream provider and actual model with `provider`, `model`, and `formula` fields; see [Model pricing](guides/model-pricing.md) |
 
 Each entry in `modelProxy.providers` has these fields:
 
@@ -106,7 +107,7 @@ Each entry in `modelProxy.providers` has these fields:
 | `apiFormat` | `anthropic`, `openai` or `responses` (OpenAI Responses API) |
 | `apiKey` | Key substituted when forwarding; empty passes through the client key |
 | `models` | Models supported by this provider |
-| `aliases` | Optional alias → real model map; the real model must be in `models` |
+| `aliases` | Optional alias → real model map; the real model must be in `models`; aliases take precedence over model names |
 
 ```yaml
 modelProxy:

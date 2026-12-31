@@ -54,6 +54,11 @@ struct ProxySettingsView: View {
                     isOn: model.proxyBinding(\.responseAnnotationEnabled),
                     help: L10n.Settings.helpProxyResponseAnnotation,
                 )
+                SettingsToggle(
+                    title: L10n.Settings.fieldProxyStrictRouting,
+                    isOn: model.proxyBinding(\.strictRouting),
+                    help: L10n.Settings.helpProxyStrictRouting,
+                )
                 SettingsIntField(
                     title: L10n.Settings.fieldProxyContextWarnTokens,
                     value: model.proxyBinding(\.contextWarnTokens),
@@ -289,12 +294,21 @@ private struct ModelPricingRuleCard: View {
     let onDelete: () -> Void
 
     private var title: String {
+        let provider = rule.provider.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = rule.model.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? "\(L10n.Settings.fieldProxyPriceModel) \(index + 1)" : name
+        let combined = [provider, name].filter { !$0.isEmpty }.joined(separator: " / ")
+        return combined.isEmpty
+            ? "\(L10n.Settings.fieldProxyPriceModel) \(index + 1)" : combined
     }
 
     var body: some View {
         SettingsCard(title: title, onDelete: onDelete) {
+            SettingsTextField(
+                title: L10n.Settings.fieldProxyPriceProvider,
+                text: $rule.provider,
+                prompt: L10n.Settings.placeholderProviderName,
+                help: L10n.Settings.helpProxyPriceProvider,
+            )
             SettingsTextField(
                 title: L10n.Settings.fieldProxyPriceModel,
                 text: $rule.model,

@@ -84,6 +84,7 @@ ai:
 | `modelProxy.restartDelayMs` | `2000` | 重启前等待时间（毫秒） |
 | `modelProxy.toolOutputDedup` | `true` | 把内容逐字节相同的重复工具结果折叠为短提示 |
 | `modelProxy.responseAnnotationEnabled` | `true` | 在最终文本回复末尾追加一行改写摘要 |
+| `modelProxy.strictRouting` | `false` | 严格路由：用于路由的模型未命中任何提供方的 `aliases` 或 `models` 时返回 400 错误，不回退 `providers[0]` |
 | `modelProxy.contextWarnTokens` | `0` | 上下文超过该 token 数时在摘要行提示新开会话；`0` 关闭 |
 | `modelProxy.outputFilter.enabled` | `true` | 裁剪过长 shell 工具输出并压缩 JSON |
 | `modelProxy.outputFilter.maxBytes` | `0` | 超过该字节数才裁剪；`0` 使用网关默认值 |
@@ -93,7 +94,7 @@ ai:
 | `modelProxy.outputFilter.shellTools` | `[]` | 额外声明的 shell 类工具名 |
 | `modelProxy.outputFilter.rules` | `[]` | 按命令定制的裁剪规则 |
 | `modelProxy.pricing.currencySymbol` | `¥` | 费用显示的币种符号，必须为单个字符 |
-| `modelProxy.pricing.models` | `[]` | 按上游真实模型配置的计费公式列表，字段为 `model` 与 `formula`；详见[模型计费](guides/model-pricing.md) |
+| `modelProxy.pricing.models` | `[]` | 按上游提供方与真实模型配置的计费公式列表，字段为 `provider`、`model` 与 `formula`；详见[模型计费](guides/model-pricing.md) |
 
 `modelProxy.providers` 是上游提供方列表，每项字段：
 
@@ -104,7 +105,7 @@ ai:
 | `apiFormat` | `anthropic`、`openai` 或 `responses`（OpenAI Responses API） |
 | `apiKey` | 转发时替换的密钥；留空则透传客户端密钥 |
 | `models` | 该提供方支持的模型列表 |
-| `aliases` | 可选，别名到真实模型名的映射，真实模型必须在 `models` 中 |
+| `aliases` | 可选，别名到真实模型名的映射，真实模型必须在 `models` 中；别名优先于模型名匹配 |
 
 ```yaml
 modelProxy:

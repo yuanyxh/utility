@@ -1,6 +1,6 @@
 # Model Pricing and Cost Reporting
 
-The model proxy records token usage for every upstream request. This page explains how to configure pricing formulas per upstream model, inspect daily usage and cost, and how the response note shows today's cost.
+The model proxy records token usage for every upstream request. This page explains how to configure pricing formulas per upstream provider and model, inspect daily usage and cost, and how the response note shows today's cost.
 
 Configure it under Settings → Model Proxy → **Cost Pricing**, which maps to `modelProxy.pricing` in `config.yaml`.
 
@@ -11,18 +11,21 @@ modelProxy:
   pricing:
     currencySymbol: '¥'
     models:
-      - model: your-upstream-model
+      - provider: your-provider
+        model: your-upstream-model
         formula: "(input_tokens * 0.30 + output_tokens * 1.20) / 1000000"
 ```
 
 | Key | Default | Description |
 | --- | --- | --- |
 | `modelProxy.pricing.currencySymbol` | `¥` | Currency symbol shown after costs; must be exactly one character |
-| `modelProxy.pricing.models` | `[]` | Per-model pricing rule list |
-| `modelProxy.pricing.models[].model` | — | Actual upstream model name after alias resolution |
+| `modelProxy.pricing.models` | `[]` | Per-provider-and-model pricing rule list |
+| `modelProxy.pricing.models[].provider` | — | Upstream provider name matching `modelProxy.providers[].name` |
+| `modelProxy.pricing.models[].model` | — | Actual model name sent to that provider after alias resolution |
 | `modelProxy.pricing.models[].formula` | — | Formula that computes the cost of one request |
 
-- The rule key is the **actual model sent upstream after alias resolution**. Requests made with a client alias are grouped and priced by the upstream model actually hit; aliases are not used as pricing keys.
+- The rule key is the **provider plus the actual model sent upstream after alias resolution**. Requests made with a client alias are grouped and priced by the provider and upstream model actually hit; providers sharing the same model name are priced separately; aliases are not used as pricing keys.
+- Upgrade note: rules in `models` without `provider` are ignored (the matching provider and model are reported as unpriced); add the provider name to each rule.
 - Costs use exact decimal arithmetic; final display and totals are rounded half-up to two decimal places.
 - Models without a formula, with a failing formula, or with a negative result are marked unpriced: the response note omits the cost, and the usage tool marks the model as unpriced rather than showing zero.
 - The currency symbol is global; there is no currency conversion.
@@ -184,7 +187,7 @@ The example prices input, cache read, and output separately; some models double 
 
 ## Daily and Lookback Usage and Cost Query
 
-The MCP server provides the `usage_cost` tool, which returns per-model usage and computed cost for the selected end date and an optional lookback range, grouped by upstream model:
+The MCP server provides the `usage_cost` tool, which returns usage and computed cost for the selected end date and an optional lookback range, grouped by provider and upstream model:
 
 | Argument | Default | Description |
 | --- | --- | --- |
@@ -214,6 +217,7 @@ Costs in the result are strings rounded to two decimals, with usage listed per m
   },
   "models": [
     {
+      "provider": "your-provider",
       "model": "your-upstream-model",
       "priced": true,
       "cost": "33.51",
@@ -248,5 +252,5 @@ deepseek-flash - 33.51¥ used today | 12K context | applied: bash filter
 
 - The cost covers **today in the system timezone** for usage already recorded for the actual upstream model; the response currently being returned has not been recorded yet and is excluded from this note, appearing on the next turn.
 - The cost segment is omitted when the current model has no formula, an invalid formula, or no recorded usage today.
-- The model name is the actual upstream model, matching the pricing group; client aliases do not change attribution.
+- Cost is grouped by the current provider and model; the model name in the note uses the originally requested model that matched (alias or model name, with no policy rewrite), falling back to the actual upstream model name when the request fell back to the default provider or the request model was rewritten by a policy.
 - Tool-call turns, error responses, `/raw`, classifier requests, and single JSON object replies still receive no note; echoes of notes with a cost segment are stripped from later requests.

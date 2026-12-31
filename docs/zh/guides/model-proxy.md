@@ -49,9 +49,13 @@ curl 'http://127.0.0.1:8613/usage/summary?days=7'
 
 请求按 `body.model` 决定去往哪个提供方：
 
-1. 精确匹配某个提供方的 `models` → 使用该提供方，上游模型名保持原值
-2. 未匹配但命中某个提供方的 `aliases`（别名 → 真实模型名）→ 使用该提供方，并把上游模型改写为真实模型
+1. 命中某个提供方的 `aliases`（别名 → 真实模型名）→ 使用该提供方，并把上游模型改写为真实模型
+2. 未命中但精确匹配某个提供方的 `models` → 使用该提供方，上游模型名保持原值
 3. 都未匹配 → 回退到 `providers[0]`，上游模型使用其 `models[0]`
+
+别名优先于模型名：别名与某个 `models` 条目同名时按别名路由。
+
+开启 `modelProxy.strictRouting` 后取消第 3 步回退：经请求策略覆盖后实际用于路由的模型未命中任何提供方的 `aliases` 或 `models` 时直接返回 400 错误，请求不会发往任何上游；本地分类器直接裁决返回的请求不受限制。别名与模型命中仍按上述顺序路由。
 
 `apiKey` 为空时透传客户端自带的密钥；否则按提供方协议替换（Anthropic 用 `x-api-key`，OpenAI 用 `Authorization: Bearer`）。
 
@@ -114,12 +118,12 @@ modelProxy:
 - 用量记录在 `~/.config/utility/token_usage.sqlite`，按请求记录模型、路由原因、输入/输出 token、工具名、输出预览与错误
 - 代理日志位于 `~/.cache/utility/token_proxy-token-proxy-local.log`，服务日志位于 `~/.cache/utility/server-token-proxy-local.log`
 - `GET /usage/summary?days=7` 与 `GET /usage/tools?days=7` 提供只读统计
-- MCP 工具 `usage_cost` 按天或回溯区间返回各上游模型的用量与计算费用（默认今天与系统当前时区，`days` 从截止日期往前回溯，`0` 为当天），配置方法见[模型计费](model-pricing.md)
+- MCP 工具 `usage_cost` 按天或回溯区间返回各提供方与上游模型的用量与计算费用（默认今天与系统当前时区，`days` 从截止日期往前回溯，`0` 为当天），配置方法见[模型计费](model-pricing.md)
 
 ## 已知限制
 
 - Claude Code 会对 `/v1/models` 的发现结果按 `claude` / `anthropic` 前缀过滤，第三方模型可能不在 `/model` 选择器中列出；切换第三方模型时直接输入 `/model <模型名>`
-- 费用只按用户配置的模型计价公式计算；未配置公式的模型不显示费用，按天费用与公式见[模型计费](model-pricing.md)
+- 费用只按用户配置的提供方与模型计价公式计算；未配置公式的模型不显示费用，按天费用与公式见[模型计费](model-pricing.md)
 - 修改 `modelProxy.*` 后需要从菜单栏重启模型代理
 
 ## 排查

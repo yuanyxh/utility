@@ -121,6 +121,7 @@ enum GatewayConfigWriter {
                 "clientText": optionalEncoded(proxy.clientText),
                 "toolOutputDedup": .bool(proxy.toolOutputDedup),
                 "responseAnnotationEnabled": .bool(proxy.responseAnnotationEnabled),
+                "strictRouting": .bool(proxy.strictRouting),
                 "contextWarnTokens": .int(proxy.contextWarnTokens),
                 "classifierModel": .string(proxy.classifierModel),
                 "outputFilter": encoded(proxy.outputFilter, fallback: .object([:])),

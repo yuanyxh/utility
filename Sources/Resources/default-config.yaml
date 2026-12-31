@@ -55,6 +55,9 @@ modelProxy:
   # e.g. `your-model | context 120K | applied: shell filter / skill short notice`. Added only to final
   # text replies, not to tool-call turns.
   responseAnnotationEnabled: true
+  # Strict routing: only route models matching a provider's aliases or models list.
+  # Unmatched models return 400 model_not_routed instead of falling back to providers[0].
+  strictRouting: false
   # That line also reports the context size and, past this many tokens, suggests starting a
   # new session (0 = never suggest). The default is a starting point; tune it for the model
   # and machine in use.
@@ -134,10 +137,11 @@ modelProxy:
     #    dropLines: ["^npm warn"]
     #    keepLines: []
     rules: []
-  # Model routing table: body.model matches a provider's models -> that provider
-  # (the upstream model keeps the original value); otherwise a provider alias match ->
-  # that provider (the upstream model becomes the alias target); no match ->
-  # providers[0] fallback (the upstream model uses its models[0]).
+  # Model routing table: a provider alias match -> that provider (the upstream model
+  # becomes the alias target; aliases win even when equal to a model name); otherwise
+  # body.model matches a provider's models -> that provider (the upstream model keeps
+  # the original value); no match -> providers[0] fallback (the upstream model uses its
+  # models[0]).
   # apiFormat: anthropic | openai | responses; protocol conversion is applied when the client format differs.
   # apiKey: provider key substituted when forwarding; if empty, the client key is passed through.
   # aliases: optional alias -> real model map; the real model must be listed in models.
@@ -152,11 +156,13 @@ modelProxy:
   #     aliases:
   #       example/your-model: your-model
 
-  # Cost calculation rules per actual upstream model (after alias resolution).
+  # Cost calculation rules per upstream provider and actual model (after alias resolution).
+  # provider must match modelProxy.providers[].name.
   # currencySymbol must be exactly one character; costs are rounded to two decimals.
   # Formula variables: input_tokens, output_tokens, cache_read_tokens, cache_write_tokens.
   # Example:
-  #   - model: your-model
+  #   - provider: your-provider
+  #     model: your-model
   #     formula: (input_tokens * 0.30 + output_tokens * 1.20) / 1000000
   pricing:
     currencySymbol: '¥'

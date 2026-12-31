@@ -218,8 +218,12 @@ struct SettingsCheckCommand: ParsableCommand {
             gateway["server"]?["proxy"]?["providers"]?.arrayValue?.first?["aliases"]?[
                 "alias"
             ] == .string("m2"),
+            gateway["server"]?["proxy"]?["strictRouting"] == .bool(true),
             gateway["server"]?["proxy"]?["pricing"]?["currencySymbol"]
                 == .string(expected.currencySymbol),
+            gateway["server"]?["proxy"]?["pricing"]?["models"]?.arrayValue?.first?[
+                "provider"
+            ] == .string(expected.providerName),
             gateway["server"]?["proxy"]?["pricing"]?["models"]?.arrayValue?.first?["model"]
                 == .string(expected.priceModel),
             gateway["server"]?["proxy"]?["pricing"]?["models"]?.arrayValue?.first?["formula"]
@@ -350,6 +354,7 @@ enum SettingsCheckSample {
         model.proxyBinding(\.restartDelayMs).wrappedValue = 1500
         model.proxyBinding(\.toolOutputDedup).wrappedValue = false
         model.proxyBinding(\.responseAnnotationEnabled).wrappedValue = false
+        model.proxyBinding(\.strictRouting).wrappedValue = true
         model.proxyBinding(\.contextWarnTokens).wrappedValue = 12345
         model.proxyBinding(\.classifierModel).wrappedValue = expected.classifierModel
         model.proxyBinding(\.outputFilter.enabled).wrappedValue = false
@@ -375,6 +380,7 @@ enum SettingsCheckSample {
         model.proxyBinding(\.providers).wrappedValue = [provider]
         model.proxyBinding(\.pricing.currencySymbol).wrappedValue = expected.currencySymbol
         var priceRule = ModelPriceRule()
+        priceRule.provider = expected.providerName
         priceRule.model = expected.priceModel
         priceRule.formula = expected.priceFormula
         model.proxyBinding(\.pricing.models).wrappedValue = [priceRule]
@@ -481,6 +487,7 @@ enum SettingsCheckSample {
             config.mcp?.toolDefaults == ["recall": ["limit": 3]],
             config.mcp?.noteExcludeDirs == ["Private"],
             config.modelProxy?.classifierModel == expected.classifierModel,
+            config.modelProxy?.strictRouting == true,
             config.modelProxy?.classifierAdapters.count == 1,
             config.modelProxy?.classifierAdapters.first?.id == expected.adapterId,
             config.modelProxy?.classifierAdapters.first?.name == expected.adapterName,
@@ -502,6 +509,7 @@ enum SettingsCheckSample {
             config.modelProxy?.providers.first?.models == ["m1", "m2"],
             config.modelProxy?.providers.first?.aliases == ["alias": "m2"],
             config.modelProxy?.pricing.currencySymbol == expected.currencySymbol,
+            config.modelProxy?.pricing.models.first?.provider == expected.providerName,
             config.modelProxy?.pricing.models.first?.model == expected.priceModel,
             config.modelProxy?.pricing.models.first?.formula == expected.priceFormula,
             config.modelProxy?.outputFilter.rules.first?.dropLines == ["^npm warn"],

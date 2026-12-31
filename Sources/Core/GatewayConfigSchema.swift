@@ -380,6 +380,7 @@ public enum GatewayConfigSchema {
         "server.proxy.pricing.models",
         "server.proxy.providers",
         "server.proxy.responseAnnotationEnabled",
+        "server.proxy.strictRouting",
         "server.proxy.toolOutputDedup",
         "summary.aggregateBatchSize",
         "summary.aggregateBatchThreshold",

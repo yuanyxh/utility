@@ -148,6 +148,7 @@ public enum ProtocolConventions {
             public static let snapshotTimeout = "snapshot_timeout"
         }
         public enum Proxy {
+            public static let modelNotRouted = "model_not_routed"
             public static let proxyNotConfigured = "proxy_not_configured"
             public static let upstreamError = "upstream_error"
         }
