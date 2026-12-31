@@ -12,7 +12,7 @@ Root: `~/.config/utility/`
 | `agent-gateway.yaml` | Gateway-native configuration generated or maintained by the host |
 | `classifier/` | Optional generic safety classifier rule directory (`commands/`, `shapes/`, `policy/`, `providers.yaml`, `rewrite.yaml`); see [Safety classifier rules](../guides/local-classifier.md) |
 | `mcp-venv/` | The `agent-gateway` wheel and Python dependencies installed on first launch |
-| `notes/` | Notes directory: `MCP/Skills/`, `MCP/Rules/`, `MCP/System_Prompts.md`, `Extracts/`, etc. |
+| `notes/` | Notes directory: `MCP/Skills/`, `MCP/Rules/`, `MCP/System_Prompts.md`, `wiki/` (daily summary output), etc.; `Extracts/` is retired |
 | `data/qdrant/` | Local Qdrant vector store (hot and cold layers); override with `mcp.qdrantPath` |
 | `data.sqlite` | Host data: clipboard, RSS, task state |
 | `memory_graph.sqlite` | Memory graph, facts, anchors, neural network synapses |
@@ -28,7 +28,7 @@ Root: `~/.config/utility/`
 | `mesh/` | Service cards and inbox data (default location) |
 | `trace/` | Retrieval and debug traces |
 
-For backup or migration, use the export feature in [Data migration](../guides/migration.md) instead of archiving `mcp-venv/` and live sockets.
+For backup or migration, use the export feature in [Data migration](../guides/migration.md) instead of archiving `mcp-venv/` and live sockets. Legacy `Extracts/` migration creates a `.bak-extracts-migration-<timestamp>-<random-suffix>` backup in the notes root and keeps source files; move them to the trash only after reviewing the validation report. To roll back, stop the service first, restore `Extracts/` from that backup, move `wiki/` and `_ports/` to the trash, and return to the currently deployed baseline (without discarding the proxy interoperability fix); see [AI memory](../guides/ai-memory.md#notes-directory).
 
 ## Project graph
 

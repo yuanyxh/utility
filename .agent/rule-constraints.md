@@ -30,6 +30,7 @@
 | code-language.md | 注释、日志与测试命名语言约定，暂无静态检查规则 | 项目维护者 | 2027-03-31 | todo-20261225-001 |
 | completion-report.md | 汇报口径约定，依赖人工审查输出质量，暂无自动化检查 | 项目维护者 | 2027-03-31 | todo-20261225-001 |
 | retrieval-no-fitted-thresholds.md | 适用范围在 agent-gateway 仓的检索与排序调参，本仓无对应代码与评测门 | 项目维护者 | 2027-03-31 | todo-20261225-001 |
+| interoperability.md (INT-01..INT-05) | 跨仓协议能力矩阵与例外决策在宿主侧无对应自动门，由 build/review 规则读取与用户决策登记约束 | 项目维护者 | 2027-03-31 | todo-20261231-001 |
 
 ## 规则
 

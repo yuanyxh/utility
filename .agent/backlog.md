@@ -5,6 +5,7 @@
 | 编号 | 事项 | 优先级与状态 | 来源与备注 |
 | --- | --- | --- | --- |
 | todo-20261225-001 | 将 `.agent/rule-constraints.md` 纯文本例外（ENG-06/ENG-07/ENG-09、verification-before-completion、code-language、completion-report、retrieval-no-fitted-thresholds）逐步转为程序化约束 | P2 待办 | 来源：2026-12-25 基座升级 1.12.0 引入规则约束登记；负责人：项目维护者，复核日期 2027-03-31 |
+| todo-20261231-001 | 为互操作性规则 INT-01..INT-05 建立跨仓协议矩阵自动门并接入规则约束检查 | P2 待办 | 2026-12-31 用户要求互操作性入两仓规则；对应 `.agent/rule-constraints.md` 纯文本例外，复核日期 2027-03-31 |
 
 ## 规则
 

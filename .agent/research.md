@@ -370,6 +370,12 @@ Memorilla 的核心做法是：文档先用冻结的 Qwen3-Embedding-4B 编码�
 - 现有 `notes` / `Extracts` / `MCP/Rules` 的不足不只是「没有索引」，而是缺少结构化 claim、证据链、状态、矛盾/过时治理、编译缓存和面向 Agent 的工具协议。
 - 仍需保留「不替换 hot/cold」的边界：wiki 是经过策展的知识/信念层，原始事实记忆与高频写入仍由 hot/cold 承载；但 wiki 必须是一等检索对象，不是旁路文件。
 
+#### 三层定义与 P1 范围对齐（2026-12-31）
+
+- 现有记忆三层是热层（mem0 + Qdrant）、冷层（Qdrant 独立集合）、笔记层（`{notes}/`）；`{notes}/Extracts` 是记忆从热/冷层沉淀到笔记层的产物，不是与 `{notes}/` 并列的一套独立目录。
+- P1 在「本地参考适配器 + wiki/claims 垂直切片」基础上明确：wiki 存放在 `{notes}/wiki/{确定性布局组织}`（sources/、entities/、concepts/、syntheses/、reports/、_attachments/、_views/、MEMORY.md、memory/YYYY-MM-DD.md、DREAMS.md，编译缓存 `.openclaw-wiki/cache/claims.jsonl`）；`{notes}/Extracts` 不再使用、存量迁移到 wiki，记忆 → 笔记层的沉淀链路改接到 wiki 并同步改 `services/summarize/` 与相关契约/提示词；热/冷层不动、不加运行时开关、不做企业适配器。
+- 企业承载边界：向量侧已有共享 Qdrant（`memory.qdrantUrl`）与租户命名空间隔离能力，可支撑少量租户隔离起步；本地单进程锁、mem0 耦合、单机 SQLite 与缺少对象存储决定规模化高可用须留到 P2。
+
 #### 睡眠原文的核心不是「记忆巩固」
 
 用户提供的原文（作者：浪漫的夏天）主旨：

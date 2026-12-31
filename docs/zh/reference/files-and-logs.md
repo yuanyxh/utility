@@ -12,7 +12,7 @@
 | `agent-gateway.yaml` | 由宿主生成或维护的网关原生配置 |
 | `classifier/` | 可选的安全分类器通用规则目录（`commands/`、`shapes/`、`policy/`、`providers.yaml`、`rewrite.yaml`），详见[安全分类器规则](../guides/local-classifier.md) |
 | `mcp-venv/` | 首次启动安装的 `agent-gateway` wheel 与 Python 依赖 |
-| `notes/` | 笔记目录：`MCP/Skills/`、`MCP/Rules/`、`MCP/System_Prompts.md`、`Extracts/` 等 |
+| `notes/` | 笔记目录：`MCP/Skills/`、`MCP/Rules/`、`MCP/System_Prompts.md`、`wiki/`（每日总结产出）等；`Extracts/` 已停用 |
 | `data/qdrant/` | 本地 Qdrant 向量库（热层与冷层），可由 `mcp.qdrantPath` 覆盖 |
 | `data.sqlite` | 剪贴板、RSS、任务状态等宿主数据 |
 | `memory_graph.sqlite` | 记忆图、事实、锚点、神经网突触 |
@@ -28,7 +28,7 @@
 | `mesh/` | 服务卡与收件箱数据（默认位置） |
 | `trace/` | 检索与调试追踪输出 |
 
-备份或迁移请使用[数据迁移](../guides/migration.md)中的导出功能，不要直接打包 `mcp-venv/` 与运行中的 socket。
+备份或迁移请使用[数据迁移](../guides/migration.md)中的导出功能，不要直接打包 `mcp-venv/` 与运行中的 socket。旧 `Extracts/` 存量迁移会在笔记目录内创建 `.bak-extracts-migration-<时间戳>-<随机后缀>` 备份并保留源文件，人工确认校验报告后再移入废纸篓；回退需先停服，从该备份恢复 `Extracts/`、把 `wiki/` 与 `_ports/` 移入废纸篓，并回退到当前已部署基线（不得丢弃代理互操作修复），详见[AI 记忆](../guides/ai-memory.md#笔记目录)。
 
 ## 项目图
 

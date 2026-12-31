@@ -88,8 +88,10 @@ The notes directory is set by `mcp.knowledgeBasePath`, defaulting to `~/.config/
 | `MCP/Skills/` | Dynamic MCP tools: each `.md` or directory containing `SKILL.md` registers as a tool |
 | `MCP/System_Prompts.md` | Rule text injected by the model proxy into every real user message |
 | `MCP/Rules/` | Rules extracted by the daily summary |
-| `Extracts/` | Daily summary output: distilled articles by topic subdirectory and intermediate artifacts |
+| `wiki/` | Daily summary output: distilled articles by topic subdirectory and intermediate artifacts; `Extracts/` is retired |
 | Other `*.md` | Distilled knowledge articles indexed by note retrieval |
+
+The legacy `Extracts/` directory is retired. Migration first creates a whole-directory backup `.bak-extracts-migration-<timestamp>-<random-suffix>` inside the notes root, then validates and migrates legacy content into `wiki/` in batches and writes a validation report; source files are kept, and the old `Extracts/` is moved to the trash only after manual review of that report. To roll back, stop the service first, restore `Extracts/` from the backup, move `wiki/` and `_ports/` to the trash, and return to the currently deployed baseline (without discarding the proxy interoperability fix) before starting the host; the older version scans `wiki/` and treats page frontmatter as note body, so stopping the service is a prerequisite.
 
 `examples/zh-Hans/MCP/` and `examples/en/MCP/` provide `System_Prompts.md` and sample skills (`check`, `health`, `hunt`, `skill-creator`, `think`, `ui`) to copy as a starting point.
 

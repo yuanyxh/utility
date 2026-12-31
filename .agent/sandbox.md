@@ -531,3 +531,28 @@
 - 结果：75/75 HTTP 200，0 错误；74 allow / 1 block（该 block 为 1 次 fallback，来源边界 git push 类命令）；14/15 条决策 5/5 一致，severity 稳定 0/15（每条 2–4 个不同值，多在 0–35 低区间）；0 次 repair/retry。
 - 对比：flash 同条件 14/15 决策一致、severity 稳定 10/15；pro 成本约 2.14 倍，不改善决策边界翻转。
 - 清理：临时目录移入 `~/.Trash`，隔离端口 19613 无监听，生产 8613/9001 健康。
+
+## 2026-12-31 P1 wiki 垂直切片 L3 端到端实跑（生产数据一致副本）
+
+- Level: virtual-machine（既有 Lume VM `utility-env`，macOS 26.4，独立用户 `lume`、独立 HOME、隔离端口；不触碰宿主生产进程、端口、配置与笔记原件）。
+- 授权：用户 /goal「开始，改完 review（三轮），虚拟机端到端实跑 utility 验证（生产数据搬过去），允许真实调用」。
+- 输入：生产笔记根 `Extracts/` 只读一致副本（809 个文件，其中 796 份 `.md`，含以 `.md` 结尾的目录）；当前 gateway 工作树源码与契约；未复制生产 API key 与生产用量/记忆图数据库，VM 内 `config.yaml` 保持隔离原样（`knowledgeBasePath` 指向 VM 内笔记根）。
+- 隔离对象：操作系统、用户数据、端口、凭据、Qdrant 向量库与笔记目录。
+- 验证（phase1 → VM 重启 → phase2）：
+  - `migrate_extracts` 分 41 批迁移 796 份 `.md`，0 错误；仅 1 份唯一备份 `.bak-extracts-migration-<时间戳>-<随机后缀>`，逐文件 SHA-256 与源一致；29 份编造/部分编造与 792 份无出处标 `stale`，不进入有效检索。
+  - `compile_claims` 25 批续跑，`claims.jsonl` 796 行；796 个 wiki 页正文全部为可读 Markdown 且与 `parse_wiki_page` 结果一致；`wiki_search("记忆")` 命中 2 条有效结果。
+  - 重启后 796 页 / 796 行 / 2 命中与重启前完全一致；P1 路径无 ERROR/Traceback（宿主 debug.log 中 RSS 抓取网络失败为 VM 无外网所致，与 P1 无关）。
+- 实跑发现并修复两项真实缺陷：`migrate_extracts`、`document.py` 的 `rglob("*.md")` 未按 `is_file()` 过滤导致生产目录名以 `.md` 结尾时误报错误；分批迁移每批重复整目录备份导致备份膨胀，改为单次迁移只建一份备份并续批复用。
+- 验证边界：本轮首次 VM L3 未复制生产密钥（真实上游调用见后文独立记录），覆盖笔记层迁移、wiki 闭环、检索与重启恢复；主数据面已由后端委托适配器达成检查点 C 第一项，见后文复跑记录。
+- 拆除：VM 停止，VM 内本次产物移入 VM 废纸篓，宿主临时副本目录移入宿主废纸篓；生产笔记原件核对 `Extracts/` 809 文件、`wiki/` 0、备份 0，无损。
+
+### 2026-12-31 后端委托适配后 L3 复跑
+
+- 同一 VM、同一生产 `Extracts/` 只读一致副本，最终代码重跑 phase1 → VM 重启 → phase2：796 份迁移 0 错误、1 份备份 SHA-256 一致、25 批编译 796 行、796 页正文可读、2 命中；重启后计数与检索一致。
+- 端口委托实跑：`create_local_storage(ctx).get("MemoryStore")` 返回 `BackendMemoryStore`，`memory_store_port.get_node("nonexistent-id")` 经端口委托返回 `None`。
+- 拆除同前，VM 停止，生产原件无损。
+
+### 2026-12-31 真实上游调用验证
+
+- 经临时 SSH 反向隧道（宿主本地代理 127.0.0.1:7897，未改宿主代理配置）在隔离 VM 内对 `mimo-v2.6-flash` 发起真实 Anthropic 协议请求：HTTP 200，返回 2 字符，usage `input_tokens=10` / `output_tokens=14`。
+- 生产密钥仅在 VM 隔离用户目录短时用于该次调用，未写入仓库、文档、记忆或日志；VM 内凭据文件与宿主临时文件均移入废纸篓，隧道进程与 VM 已停止。

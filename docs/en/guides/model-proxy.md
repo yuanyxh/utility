@@ -71,7 +71,7 @@ In the menu bar → Model Proxy submenu, click a provider to make it the default
 
   Output limits and thinking settings map to target protocol fields; capabilities without a target equivalent are omitted.
 
-  Message blocks are emitted in their original order and each tool call is immediately followed by its paired tool result to keep the upstream cache prefix stable; `system` role messages inside the message list map to the target protocol instead of being dropped; converted Responses requests carry a session-stable cache key unless rewrites are skipped.
+  Message blocks are emitted in their original order and each tool call is immediately followed by its paired tool result to keep the upstream cache prefix stable; `system` role messages inside the message list map to the target protocol instead of being dropped; Responses requests carry a session-stable cache key unless rewrites are skipped or the client already supplies one.
 - Supports the `responses` (OpenAI Responses API) protocol: paths map between `v1/responses` and `v1/messages`/`v1/chat/completions`.
 
   Text, images, tool calls/results, reasoning content, and streaming events are converted both ways; fields without an equivalent (such as stop sequences) are omitted.

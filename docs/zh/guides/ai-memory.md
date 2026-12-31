@@ -88,8 +88,10 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 | `MCP/Skills/` | 动态 MCP 工具：每个 `.md` 或包含 `SKILL.md` 的目录注册为一个工具 |
 | `MCP/System_Prompts.md` | 模型代理注入到每轮真实用户消息的规则文本 |
 | `MCP/Rules/` | 每日总结提炼出的规则 |
-| `Extracts/` | 每日总结产出：按主题子目录存放的沉淀文章与中间产物 |
+| `wiki/` | 每日总结产出：按主题分目录存放的沉淀文章与中间产物；`Extracts/` 已停用 |
 | 其他 `*.md` | 沉淀的知识文章，参与笔记检索 |
+
+旧版 `Extracts/` 已停用。存量内容迁移时先在笔记目录内创建 `.bak-extracts-migration-<时间戳>-<随机后缀>` 整目录备份，再按批校验迁入 `wiki/` 并输出校验报告；迁移不删除源文件，人工确认报告后再把旧 `Extracts/` 移入废纸篓。如需回退，先停止服务，从该备份恢复 `Extracts/`，把 `wiki/` 与 `_ports/` 移入废纸篓，并回退到当前已部署基线（不得丢弃代理互操作修复）后再启动宿主；旧版会扫描 `wiki/` 并把页面头部元信息当作笔记正文，因此停服是回退的前置条件。
 
 `examples/zh-Hans/MCP/` 与 `examples/en/MCP/` 提供 `System_Prompts.md` 与示例 skills（`check`、`health`、`hunt`、`skill-creator`、`think`、`ui`），可复制到笔记目录作为起点。
 
