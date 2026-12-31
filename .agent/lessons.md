@@ -178,3 +178,17 @@ Swift `isHealthyBody` 统一强制 `ready == true`，导致 token-proxy 的 `{"s
 事实：转换响应会按目标协议改变字段语义（Anthropic `input_tokens` 不含 cached，OpenAI `prompt_tokens` 含 cached）；Anthropic SSE 的 input/cache 在 `message_start.message.usage`，output 在 `message_delta.usage`。
 决策：成本核算统一记录上游原始响应/流转换器 `record_body()` 的原始 usage；转换响应面向客户端再做语义转换；SSE 合并所有 chunk 的 usage；解析器缓存路径全 0 时按响应标准字段兜底并防 `_ask_model` 重入。
 适用范围：token-proxy 双向协议转换、流式转换与用量/费用统计。
+
+## 「research 最近内容」指项目研究文件（2026-12-31）
+
+场景：用户问「research 最近内容」时，先返回了记忆库中的调研条目，被纠正为「错误，research.md」。
+事实：该指代指向 `utility/.agent/research.md` 的最近章节，不是记忆库 research 类记录，也不是其他仓的调研目录。
+决策：遇到该指代直接读取 `utility/.agent/research.md` 最近章节；跨仓同时存在同名目录时先按当前项目主文件确认。
+适用范围：utility 研究结论查询与状态对齐。
+
+## 缓存命中率按上游格式与总输入口径统计（2026-12-31）
+
+场景：按客户端 `api_format` 混算不同上游提供方的缓存命中率，且把响应与数据库的 `input_tokens` 相加，读数偏差 1.8–3.2 个百分点。
+事实：`api_usage.api_format` 记录客户端格式而非上游格式；Anthropic 上游按 `cache_read/input_tokens`，OpenAI/Responses 上游按 `cache_read/(input+cache_read)`；数据库 `input_tokens` 为总输入（含 cache_read），响应 `usage.input_tokens` 为未缓存部分。
+决策：先按上游提供方分组再套对应公式，禁止把数据库与响应口径相加；统计前确认 `requested_model` 与部署时间边界。
+适用范围：token-proxy 用量、缓存命中率与延迟统计。

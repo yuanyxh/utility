@@ -556,3 +556,23 @@
 
 - 经临时 SSH 反向隧道（宿主本地代理 127.0.0.1:7897，未改宿主代理配置）在隔离 VM 内对 `mimo-v2.6-flash` 发起真实 Anthropic 协议请求：HTTP 200，返回 2 字符，usage `input_tokens=10` / `output_tokens=14`。
 - 生产密钥仅在 VM 隔离用户目录短时用于该次调用，未写入仓库、文档、记忆或日志；VM 内凭据文件与宿主临时文件均移入废纸篓，隧道进程与 VM 已停止。
+
+## 2026-12-31 wiki 出处回填 L3 端到端实跑（生产 wiki 与 git 一致副本）
+
+- Level: virtual-machine（既有 Lume VM `utility-env`，macOS 26.4，独立用户 `lume`、独立 HOME、隔离端口；生产笔记原件、进程与端口只读）。
+- 授权：用户 /goal「开始，改完 review（三轮），虚拟机端到端实跑 utility 验证（生产数据搬过去），允许真实调用」。
+- 输入：生产笔记根只读一致副本（含 `.git`、796 页 `wiki`、796 行 `claims.jsonl`、`migration-report.json` 与一份 `.bak-extracts-migration-*`），当前 gateway 工作树源码；未复制生产 API key。
+- 阻塞与解决：VM 无 Xcode CLT，`/usr/bin/git` 报 `xcode-select: error: No developer tools were found`；首次演练 20 条全部 `git_error`、0 升级。将宿主 Homebrew `git 2.98.0` 及其 `pcre2`/`gettext` 动态库部署到 VM `/usr/local/bin/git` 与对应路径，全部 782 次 git 溯源使用真实 git，未用 mock 或绕过。
+
+| 阶段 | 结果 |
+| --- | --- |
+| `BEFORE` | 796 页 / 796 行，792 stale + 4 active；检索命中 `记忆` 2、`token_proxy` 1、`mimo` 0 |
+| `DRY_RUN` / `WRITE` | 40 批 796 条，0 错误；779 git + 4 显式 + 13 未入库 `Review/`，20 份历史留痕；`upgraded=779` |
+| `AFTER_WRITE` | 783 active + 13 stale；检索命中 `记忆` 5、`token_proxy` 5、`mimo` 5 |
+| `REWRITE_REUSE_BACKUP` | `unchanged=783`，复用唯一备份，备份数 1 |
+| `AFTER_ROLLBACK` | 按计划命令回滚后恢复 792 stale + 4 active，命中 2/1/0 |
+| `REWRITE_AFTER_ROLLBACK` | 40 批 779 升级，结果与首次写入一致 |
+
+- 备份布局与命令：唯一备份 `<backup>/wiki` 与 `<backup>/.wiki-cache`；回滚先把现有 `wiki`、`.wiki-cache` 移入废纸篓，再 `mv <备份>/wiki` 与 `mv <备份>/.wiki-cache` 恢复，实测可执行。
+- 真实上游调用：经临时 SSH 反向隧道把宿主本地代理映射到 VM `127.0.0.1:8613`，在 VM 内以 `mimo-v2.6-flash` 调用 `/v1/chat/completions`，HTTP 200、`choices` 有效；生产密钥未进入 VM。
+- 清理与生产核对：VM 停止，VM 内与宿主临时副本、脚本、配置均移入各自废纸篓；生产 `wiki/` 796 页、`claims.jsonl` 796 行与 stat `1798720420 4835860`、`.git/HEAD` stat `1782616349 23` 与基线逐字节一致，回填备份与报告 0，8613/9001 健康。

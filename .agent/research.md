@@ -359,7 +359,7 @@ Memorilla 的核心做法是：文档先用冻结的 Qwen3-Embedding-4B 编码�
 
 - 文件式记忆底座：`MEMORY.md`（长期事实/偏好/决策）、`memory/YYYY-MM-DD.md`（每日笔记）、`DREAMS.md`（梦境/巩固摘要）。
 - Memory Wiki 是叠加在核心记忆之上的**伴生层**，不替换核心记忆；支持 `isolated`（独立策展知识库）与 `bridge`（读取活跃记忆插件的公开 artifacts）两种模式，默认建议 isolated。
-- 确定性页面布局：`sources/`、`entities/`、`concepts/`、`syntheses/`、`reports/`、`_attachments/`、`_views/`、`.openclaw-wiki/cache/claims.jsonl`。
+- 确定性页面布局：`sources/`、`entities/`、`concepts/`、`syntheses/`、`reports/`、`_attachments/`、`_views/`；编译缓存 `{notes}/.wiki-cache/claims.jsonl`。
 - 结构化 Claim/Evidence：frontmatter 中每个 claim 带 `claim`、`confidence`、`source`、`updated`、`status`（`active` / `contested` / `resolved` / `stale`），使 wiki 成为可追踪、可质疑、可溯源的信念层，而非笔记堆。
 - Agent 检索配套：`wiki_search` 混合向量、BM25、新鲜度、置信度；`wiki_get` 按 id/path 读取；`wiki_apply` 做窄范围元数据/综合变更；`wiki_lint` 检查溯源缺口、矛盾、开放问题；编译后的 `claims.jsonl` 供运行时直接查询，避免每次解析 Markdown。
 - 矛盾聚类、过时性仪表盘、新鲜度加权；Dreaming 流程为 collect → score（得分/召回频率/查询多样性）→ promote 到 `MEMORY.md` → document 到 `DREAMS.md`，带游标检查点。
@@ -373,7 +373,7 @@ Memorilla 的核心做法是：文档先用冻结的 Qwen3-Embedding-4B 编码�
 #### 三层定义与 P1 范围对齐（2026-12-31）
 
 - 现有记忆三层是热层（mem0 + Qdrant）、冷层（Qdrant 独立集合）、笔记层（`{notes}/`）；`{notes}/Extracts` 是记忆从热/冷层沉淀到笔记层的产物，不是与 `{notes}/` 并列的一套独立目录。
-- P1 在「本地参考适配器 + wiki/claims 垂直切片」基础上明确：wiki 存放在 `{notes}/wiki/{确定性布局组织}`（sources/、entities/、concepts/、syntheses/、reports/、_attachments/、_views/、MEMORY.md、memory/YYYY-MM-DD.md、DREAMS.md，编译缓存 `.openclaw-wiki/cache/claims.jsonl`）；`{notes}/Extracts` 不再使用、存量迁移到 wiki，记忆 → 笔记层的沉淀链路改接到 wiki 并同步改 `services/summarize/` 与相关契约/提示词；热/冷层不动、不加运行时开关、不做企业适配器。
+- P1 在「本地参考适配器 + wiki/claims 垂直切片」基础上明确：wiki 存放在 `{notes}/wiki/{确定性布局组织}`（sources/、entities/、concepts/、syntheses/、reports/、_attachments/、_views/、MEMORY.md、memory/YYYY-MM-DD.md、DREAMS.md，编译缓存 `{notes}/.wiki-cache/claims.jsonl`）；`{notes}/Extracts` 不再使用、存量迁移到 wiki，记忆 → 笔记层的沉淀链路改接到 wiki 并同步改 `services/summarize/` 与相关契约/提示词；热/冷层不动、不加运行时开关、不做企业适配器。
 - 企业承载边界：向量侧已有共享 Qdrant（`memory.qdrantUrl`）与租户命名空间隔离能力，可支撑少量租户隔离起步；本地单进程锁、mem0 耦合、单机 SQLite 与缺少对象存储决定规模化高可用须留到 P2。
 
 #### 睡眠原文的核心不是「记忆巩固」
