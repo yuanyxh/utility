@@ -80,13 +80,13 @@ curl 'http://127.0.0.1:8613/usage/summary?days=7'
 | 规则注入 | 备注目录 `MCP/System_Prompts.md` | 文件存在即生效 | 把规则文本注入每一条真实用户消息 |
 | 重复工具结果去重 | `modelProxy.toolOutputDedup` | 开启 | 同一会话中内容逐字节相同的工具结果，第二份起替换为短提示，保留第一份 |
 | Shell 输出瘦身 | `modelProxy.outputFilter.enabled` | 开启 | 仅对 shell 类工具（`input` 含字符串 `command`）生效：超长输出保留头尾并插入截断标记，JSON 无损压缩；`maxBytes`、`bypassTools`、`shellTools`、`rules` 可细调 |
-| 响应注记 | `modelProxy.responseAnnotationEnabled` | 开启 | 在最终文本回复末尾追加一行改写摘要与模型名，例如 `your-model \| 上下文 120K \| 已执行: shell 过滤 / 短提示`；无改写时显示「无改写」；配置模型计价后在首段模型名后追加当天费用，例如 `deepseek-flash - 已使用 33.51¥`，详见[模型计费](model-pricing.md) |
+| 响应注记 | `modelProxy.responseAnnotationEnabled` | 开启 | 在最终文本回复末尾追加一行改写摘要与模型名（直通与协议转换的 Anthropic、OpenAI、Responses 响应均支持），例如 `your-model \| 上下文 120K \| 已执行: shell 过滤 / 短提示`；无改写时显示「无改写」；配置模型计价后在首段模型名后追加当天费用，例如 `deepseek-flash - 已使用 33.51¥`，详见[模型计费](model-pricing.md) |
 | 上下文提示 | `modelProxy.contextWarnTokens` | 关闭 | 注记行同时显示从上游 usage 读取的上下文 token 数，超过该值时追加「建议新开会话」 |
 
 内容改写的约束：
 
 - 响应注记只追加在**最终文本回复**，工具调用轮、错误响应、`/raw` 与分类器请求不追加；回复本身是单个 JSON 对象时也不追加，避免破坏结构化输出
-- 注记行会在后续请求中从 assistant 消息剥离，避免模型复述导致重复
+- 注记行会在后续请求中从 assistant 消息剥离（含 Responses `input` 历史），避免模型复述导致重复
 - Shell 输出瘦身的命令规则默认空，按需在 `modelProxy.outputFilter.rules` 中声明：
 
 ```yaml

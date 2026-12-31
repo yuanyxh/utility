@@ -87,13 +87,13 @@ All capabilities are toggleable in Settings → Model Proxy and its subpages:
 | Rule injection | Notes file `MCP/System_Prompts.md` | Active when the file exists | Injects the rule text into every real user message |
 | Duplicate tool output dedup | `modelProxy.toolOutputDedup` | On | Byte-identical tool results in a session are replaced from the second copy onward with a short notice; the first is kept |
 | Shell output slimming | `modelProxy.outputFilter.enabled` | On | Applies only to shell-like tools (`input` has a string `command`): trims long output head/tail with a marker and losslessly compresses JSON; tune with `maxBytes`, `bypassTools`, `shellTools`, `rules` |
-| Response annotation | `modelProxy.responseAnnotationEnabled` | On | Appends one line with rewrite summary and model name to final text replies, e.g. `your-model \| context 120K \| applied: shell filter / short notice`; shows "no rewrites" when nothing changed; appends today's cost after the model name in the first segment when the model has pricing configured, e.g. `deepseek-flash - 33.51¥ used today`; see [Model pricing](model-pricing.md) |
+| Response annotation | `modelProxy.responseAnnotationEnabled` | On | Appends one line with rewrite summary and model name to final text replies for direct and protocol-converted Anthropic, OpenAI, and Responses responses, e.g. `your-model \| context 120K \| applied: shell filter / short notice`; shows "no rewrites" when nothing changed; appends today's cost after the model name in the first segment when the model has pricing configured, e.g. `deepseek-flash - 33.51¥ used today`; see [Model pricing](model-pricing.md) |
 | Context warning | `modelProxy.contextWarnTokens` | Off | The annotation includes upstream usage context tokens; past this value it appends a suggestion to start a new session |
 
 Rewrite constraints:
 
 - Annotations are appended only to **final text replies**; tool-call turns, errors, `/raw`, and classifier requests skip them; replies that are a single JSON object skip them too so structured output stays valid
-- Annotation lines are stripped from assistant messages in later requests so the model does not echo them
+- Annotation lines are stripped from assistant messages in later requests (including Responses `input` history) so the model does not echo them
 - Shell filter command rules are empty by default; declare them under `modelProxy.outputFilter.rules`:
 
 ```yaml
