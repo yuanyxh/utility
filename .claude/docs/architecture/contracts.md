@@ -4,7 +4,7 @@
 
 ## 所有权与边界
 
-- 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 18 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`、`observability`、`storage`。
+- 协议权威源是 agent-gateway 仓的 `contracts/*.json`，固定 19 个并写入 `manifest.json`：`env`、`entries`、`graph`、`data`、`prompts`、`conventions`、`config`、`api`、`tools`、`graph-protocol`、`runtime`、`memory`、`proxy`、`quality`、`summarize`、`mesh`、`observability`、`storage`、`maintenance`。
 - 本仓 `Sources/Gateway/*.json` 是 byte-for-byte 副本，`Sources/Gateway/README.md` 说明来源与拷贝流程；生成物与副本禁止手改。
 - 契约字段、错误码、枚举、服务名、端点、默认值与文件名常量由 gateway 定义；本仓不反向修改契约。需要变更时先在 gateway 仓登记并导出，再同步副本、重新生成 Swift 常量并跑校验。
 - 阶段 3 新增契约面：`config.json` 的 `projects` 键与 provider `aliases` 字段，`tools.json` 的 `project_lookup`/`project_impact` `project_id` 参数；宿主同步后运行 `gen-config-schema.py`、`gen-contracts.py --check` 与 `check-contracts.py`。
@@ -30,7 +30,7 @@
 | `proxy.json`、`quality.json`、`summarize.json`、`mesh.json` | `Sources/Core/GatewayDomainContracts.swift` 的域常量 | `scripts/gen-domain-contracts.py` |
 | `observability.json` | `Sources/Core/LLMCallPolicy.swift`、`Sources/Core/OpenAIClient.swift` 的 `[llm]` JSON 事件与失败分类 | `contract_checks.check_observability`（渠道/事件/隐私策略、旧 logging 字段派生、摘要错误码、Swift `LLMCallLogEvent` 字段与 `LLMFailureKind` 枚举一致性） |
 
-生成器统一入口是 `scripts/gen-contracts.py`，当前 8 个生成器（含 `gen-prompt-groups.py` 从 `group_metadata` 生成 `PromptGroups.generated.swift`）；`--check` 校验已生成文件与契约一致。`scripts/check-contracts.py` 覆盖现有消费端契约校验（第 18 个 `storage.json` 为消费端无直接校验的领域契约）；`scripts/check-doc-contracts.py` 校验受管文档中的提示词/分组/契约/生成器计数、schema 版本与渠道数。
+生成器统一入口是 `scripts/gen-contracts.py`，当前 8 个生成器（含 `gen-prompt-groups.py` 从 `group_metadata` 生成 `PromptGroups.generated.swift`）；`--check` 校验已生成文件与契约一致。`scripts/check-contracts.py` 覆盖现有消费端契约校验（第 18 个 `storage.json` 与第 19 个 `maintenance.json` 为消费端无直接校验的领域契约）；`scripts/check-doc-contracts.py` 校验受管文档中的提示词/分组/契约/生成器计数、schema 版本与渠道数。
 
 ## 修改协议时的同步清单
 

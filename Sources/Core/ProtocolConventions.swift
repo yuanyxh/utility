@@ -184,6 +184,13 @@ public enum ProtocolConventions {
             public static let invalidRequest = "invalid_request"
             public static let scopeInvalid = "scope_invalid"
         }
+        public enum Maintenance {
+            public static let budgetExceeded = "budget_exceeded"
+            public static let cursorInvalid = "cursor_invalid"
+            public static let lockBusy = "lock_busy"
+            public static let phaseFailed = "phase_failed"
+            public static let stateCorrupt = "state_corrupt"
+        }
     }
 
     public enum DomainStatus {

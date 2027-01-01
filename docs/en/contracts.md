@@ -4,7 +4,7 @@ The Utility host and the Python capability layer `agent-gateway` collaborate thr
 
 ## Contract list
 
-`Sources/Gateway/` holds 18 contract files, matching `manifest.json`:
+`Sources/Gateway/` holds 19 contract files, matching `manifest.json`:
 
 | Contract | File | Host usage |
 | --- | --- | --- |

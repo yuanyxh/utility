@@ -87,7 +87,7 @@ The notes directory is set by `mcp.knowledgeBasePath`, defaulting to `~/.config/
 | --- | --- |
 | `MCP/Skills/` | Dynamic MCP tools: each `.md` or directory containing `SKILL.md` registers as a tool |
 | `MCP/System_Prompts.md` | Rule text injected by the model proxy into every real user message |
-| `MCP/Rules/` | Rules extracted by the daily summary |
+| `wiki/Rules/` | Rule sources `norms_*.rules` and compiled rule pages `norms_*.md` from the daily summary; legacy `MCP/Rules/` is retired |
 | `wiki/` | Daily summary output: distilled articles by topic subdirectory and intermediate artifacts; `Extracts/` is retired |
 | Other `*.md` | Distilled knowledge articles indexed by note retrieval |
 
@@ -103,7 +103,7 @@ With `mcp.enabled` and `mcp.summaryEnabled` both true, the built-in `mcp-summary
 
 1. Clusters recent memories
 2. Filters low-quality content and distills Markdown articles into the notes directory
-3. Extracts lasting rules into `MCP/Rules/`
+3. Extracts lasting rules into `wiki/Rules/norms_*.rules` and compiles rule pages
 4. Records the last run time and status; logs go to `~/.cache/utility/summarize.log`
 
 Memories carrying tags in `mcp.excludeTags` (default `consolidated`) are not sedimented again, avoiding summary-of-summary loops. Repeated triggers on the same day respect a 6-hour gap. Manual trigger: menu bar → Tasks → `mcp-summary`.

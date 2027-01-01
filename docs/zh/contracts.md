@@ -4,7 +4,7 @@ Utility 宿主与 Python 能力层 `agent-gateway` 之间通过 JSON 契约协�
 
 ## 契约清单
 
-`Sources/Gateway/` 下固定 18 个契约文件，与 `manifest.json` 一一对应：
+`Sources/Gateway/` 下固定 19 个契约文件，与 `manifest.json` 一一对应：
 
 | 契约 | 文件 | 宿主用途 |
 | --- | --- | --- |

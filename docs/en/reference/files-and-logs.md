@@ -12,7 +12,7 @@ Root: `~/.config/utility/`
 | `agent-gateway.yaml` | Gateway-native configuration generated or maintained by the host |
 | `classifier/` | Optional generic safety classifier rule directory (`commands/`, `shapes/`, `policy/`, `providers.yaml`, `rewrite.yaml`); see [Safety classifier rules](../guides/local-classifier.md) |
 | `mcp-venv/` | The `agent-gateway` wheel and Python dependencies installed on first launch |
-| `notes/` | Notes directory: `MCP/Skills/`, `MCP/Rules/`, `MCP/System_Prompts.md`, `wiki/` (daily summary output), etc.; `Extracts/` is retired |
+| `notes/` | Notes directory: `MCP/Skills/`, `MCP/System_Prompts.md`, `wiki/` (daily summary output and `Rules/` rule sources), etc.; `Extracts/` and `MCP/Rules/` are retired |
 | `data/qdrant/` | Local Qdrant vector store (hot and cold layers); override with `mcp.qdrantPath` |
 | `data.sqlite` | Host data: clipboard, RSS, task state |
 | `memory_graph.sqlite` | Memory graph, facts, anchors, neural network synapses |

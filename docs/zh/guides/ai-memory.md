@@ -87,7 +87,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 | --- | --- |
 | `MCP/Skills/` | 动态 MCP 工具：每个 `.md` 或包含 `SKILL.md` 的目录注册为一个工具 |
 | `MCP/System_Prompts.md` | 模型代理注入到每轮真实用户消息的规则文本 |
-| `MCP/Rules/` | 每日总结提炼出的规则 |
+| `wiki/Rules/` | 每日总结提炼出的规则源 `norms_*.rules` 与编译规则页 `norms_*.md`；旧 `MCP/Rules/` 已停用 |
 | `wiki/` | 每日总结产出：按主题分目录存放的沉淀文章与中间产物；`Extracts/` 已停用 |
 | 其他 `*.md` | 沉淀的知识文章，参与笔记检索 |
 
@@ -103,7 +103,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 
 1. 聚类近期记忆
 2. 过滤低质量内容，提炼为笔记目录下的 Markdown 文章
-3. 抽取持久规则写入 `MCP/Rules/`
+3. 抽取持久规则写入 `wiki/Rules/norms_*.rules` 并编译为规则页
 4. 记录最近一次运行时间与状态，日志在 `~/.cache/utility/summarize.log`
 
 带有 `mcp.excludeTags`（默认 `consolidated`）标签的记忆不会再次沉淀，避免对总结做总结。同一天重复触发有 6 小时间隔限制。手动触发方式：菜单栏 → 任务 → `mcp-summary`。
