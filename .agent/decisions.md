@@ -250,3 +250,19 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：用户指出「没有一套冷层、热层到 wiki 层的链路，包括记忆迭代更新、失效、不可信等等」，并逐条定性硬编码词表为严重架构错误。猜词判断错了不报错、悄悄压掉好内容或放行坏内容，且网关不耦合 agent，不能把语义判断交给 agent 或模型。
 
 **影响与回退**：尚未改业务代码；生产 50 条 stale 由猜词判出，需保留 `.bak-wiki-provenance-*` 与 `.bak-wiki-claim-split-*` 可回滚。回退依据为 `agent-gateway/.agent/decisions.md:175` 与本条；恢复词表判据并重跑回填/拆分，或按本条落地链路后从备份恢复 wiki 与 `.wiki-cache` 重算状态。
+
+## 2027-01-01 基座升级至 agent-vibe 1.13.0（融合增量，保留定制）
+
+**决策**：`seed_version` 1.12.0 → 1.13.0；`.agent/rules/collaboration.md` 追加 COL-10 干净隔离审查；`.agent/skills/review/SKILL.md` 融合干净输入、收敛、轮次隔离三节与 description/目标/完成条件/禁止项增补。保留项目既有定制：review 规则读取含 `interoperability.md`、步骤与完成条件裁剪了分支基点与上报下界段；因上报下界段已裁剪，上游「同一上报下界」在收敛与轮次隔离中按本仓口径写为「同一判定口径」。跳过种子 frontmatter、协议层与适配器层，未改业务代码。
+
+**理由**：1.13.0 上游仅改中英 collaboration 与 review 两个种子文件，按 `protocols/zh/upgrade-seeds.md` 项目已定制文件只融合增量、不覆盖；用户确认升级清单后执行。
+
+**影响与回退**：回退依据为本轮 diff 与升级前清单，恢复 `.agent/rules/collaboration.md`、`.agent/skills/review/SKILL.md`、`.agent/profile.yaml` 的 `seed_version: 1.12.0` 与 `.agent/status.md` 对应记录；`verify-instantiation.sh` 1 warning 为版本提示，升级后消失。未提交推送。
+
+## 2027-01-01 P3 分层规则与 wiki 三种检索模式收口
+
+**决策**：规则仍由 `summary_rules.py` 从记忆沉淀，不改 LLM 抽取逻辑与 `MCP/Rules/*.md` 产物格式；规则文件、wiki 页与检索按 `authority`/`valid_from`/`valid_until` 三字段对齐，存量按固定默认值补齐；生产 `agent-gateway.yaml` 的 `memory.scopes` 显式配置 9 个层级并导入 7 份规则文件，检索支持 personal/authorized/global 三模式。代码未提交。
+
+**理由**：用户拍板「全做 / 只接现有分层规则文件 / 存量按固定默认值补齐」，并追加「可观测、稳定、可调试、可扩展」四项硬性要求；生产规则层级原本只由 scope 表派生 3 档，与 7 份场景规则文件命名对不上，规则页无法生成，导入阶段用户明确指令「导进去！！」。该缺口不影响存量记忆检索与迁移，但规则本身在生产搜不到、不参与权威排序。
+
+**影响与回退**：796 页存量迁移 0 错误、pending=0，新增 7 页 310 条规则 claim，缓存 7438 条，`wiki_lint` 0 冲突 0 过期；回退依据为 `.bak-p3-claim-authority-20270101204015-ada47ef1`、`.bak-p3-rules-scopes-20270101210535` 与两仓本轮 diff（utility 侧仅文档/status/decisions 记录，不改业务代码）。

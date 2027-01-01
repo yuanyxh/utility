@@ -1,3 +1,7 @@
+2027-01-01 21:20 CST P3 分层规则与 wiki 三种检索模式收口（已提交推送）：T1–T7 与检查点 A/B 全部勾选，计划状态、10 倍数据口径（71600 claims）与迁移脚本路径已同步；VM 隔离端到端输出 `P3_RULES_E2E_OK`（证据 `agent-gateway/.agent/plans/2027-01-01-p3-layered-rules-wiki/evidence/P3_RULES_E2E_OK.md`），生产 Utility.app 1.3.107 部署核验通过，796 页存量迁移 0 错误、pending=0、唯一备份 `.bak-p3-claim-authority-20270101204015-ada47ef1`；生产配置补齐 9 个规则层级后导入 7 份规则文件（7 页 310 条规则 claim，缓存 7438 条），`wiki_lint` 0 冲突 0 过期。规则仍由记忆沉淀，抽取逻辑未改。
+
+2027-01-01 18:01 CST 基座升级至 agent-vibe 1.13.0（已提交推送、未部署）：`seed_version` 1.12.0 → 1.13.0；`.agent/rules/collaboration.md` 追加 COL-10 干净隔离审查，`.agent/skills/review/SKILL.md` 融合干净输入、收敛、轮次隔离三节与 description/目标/完成条件/禁止项增补。跳过种子 frontmatter、协议层与适配器层；保留项目定制（`interoperability.md` 读取、裁剪上报下界段，上游「同一上报下界」按本仓口径写为「同一判定口径」），冲突登记见 `.agent/decisions.md`。`verify-instantiation.sh` 0 errors / 0 warnings（升级前 1 条版本 warning 已消失）；两仓 `check_docs.py`、`check_overfitting.py` 通过。待办：OBS/DBG 约束登记缺口由 `.agent/backlog.md` 跟踪，未提交推送。
+
 2026-12-31 同步 gateway Responses 客户端互操作性修复文档（未提交）：`docs/zh|en/guides/model-proxy.md` 中 Responses 上游会话级稳定缓存键的适用范围由「非透明转换请求」改为「发往 Responses 上游的请求」；gateway 侧移除 `api_format == "responses"` 的 `skip_rewrites`、补齐 Responses `input` 去重/瘦身/规则注入并加缓存前缀稳定性回归测试，未部署。utility docs 52、overfitting 702 files 0 均通过。
 
 2026-12-31 两仓新增互操作性规则 INT-01..INT-05（未提交）：用户追问 Responses 客户端 `skip_rewrites` 静默关闭去重/注入/瘦身的决策来源后要求落规则；新增 `.agent/rules/interoperability.md` 与 `.claude/rules/interoperability.md` 薄指针，并接入 `AGENTS.md` 核心约束、build/review 规则读取、规则约束登记、`todo-20261231-001` 与 `decisions.md`；未改业务代码。
