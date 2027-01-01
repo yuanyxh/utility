@@ -576,3 +576,25 @@
 - 备份布局与命令：唯一备份 `<backup>/wiki` 与 `<backup>/.wiki-cache`；回滚先把现有 `wiki`、`.wiki-cache` 移入废纸篓，再 `mv <备份>/wiki` 与 `mv <备份>/.wiki-cache` 恢复，实测可执行。
 - 真实上游调用：经临时 SSH 反向隧道把宿主本地代理映射到 VM `127.0.0.1:8613`，在 VM 内以 `mimo-v2.6-flash` 调用 `/v1/chat/completions`，HTTP 200、`choices` 有效；生产密钥未进入 VM。
 - 清理与生产核对：VM 停止，VM 内与宿主临时副本、脚本、配置均移入各自废纸篓；生产 `wiki/` 796 页、`claims.jsonl` 796 行与 stat `1798720420 4835860`、`.git/HEAD` stat `1782616349 23` 与基线逐字节一致，回填备份与报告 0，8613/9001 健康。
+
+## 2027-01-01 P3 分层规则与 wiki 检索模式虚拟机隔离端到端（计划）
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`，不新建 VM；用户 /goal 明确「开始 p3，改完 review(三轮)，虚拟机隔离端到端验证，允许调用真实 LLM」。
+- 被测：agent-gateway 当前工作树 `src/`、`scripts/migrate_claim_authority.py`、`contracts/`。
+- 隔离对象：
+  - 数据：宿主生产笔记根（由配置 `knowledgeBasePath` 解析）只读一致副本（796 页 wiki、7 个 `norms_*.md`、7128 行 `claims.jsonl`）传入 VM 独立 `/tmp/p3-e2e/notes`；宿主原件前后比对 mtime/size，不改写、不删除。
+  - 凭据：VM 内不复制生产 `apiKey`；真实 LLM 由宿主内存桥接持有密钥，经临时 SSH 反向隧道映射到 VM `127.0.0.1:19199`，VM 内仅 dummy key。
+  - 端口与进程：VM 内独立隔离 HOME，不触达宿主 8613/9001 进程。
+  - 网络：VM 默认拒绝外联，仅本地回环与隧道；宿主侧代理发起真实上游请求。
+- 合成数据：自定义层级 `order=25` 配置、六类故障注入样本、10 倍 claims 缓存副本（796 页 × 90 claims = 71640 行）。
+- 验证路径：规则编译与存量迁移（0 错误、0 丢弃）→ 三种模式与权威裁决/有效期 → 同一 `trace_id` 全链路 → 六类故障注入与 `reason_code` → 10 倍数据 P95 < 2s 与游标续跑 → 自定义层级热生效 → 备份恢复 → 真实 LLM 调用。
+- 拆除与残留检查：VM 临时目录移入 VM `~/.Trash`，临时 SSH 公钥行移除，`lume stop utility-env`；宿主临时产物移入宿主废纸篓；核对生产原件与端口无残留。
+- 限制：不做真实 GUI 点击；真实模型输出存在偶发波动。
+
+### 运行记录（2027-01-01）
+
+- VM `utility-env`（Lume 0.7.0，SSH metadata 为 no，经 `SSH_ASKPASS` 密码认证直连 `192.168.64.14`）；宿主生产笔记根只读副本（`wiki/` 796 页、`MCP/Rules/` 7 个规则文件、`.wiki-cache/claims.jsonl` 7128 行）与 gateway 工作树传入 VM `/tmp/p3-e2e`。
+- 实跑输出 `P3_RULES_E2E_OK`（驱动 `evidence/vm-e2e.py` 退出码 0）：规则编译 1 页 32 条；存量迁移 7 批 796 页、0 错误、备份 799 文件 SHA-256 一致；三种模式与权威/有效期裁决符合预期；六类故障 `reason_code` 全对且 6 条失败上下文字段齐全；10 倍数据 71600 行 P95 1529.7 ms < 2 s；编译 25 批续跑 797 页 7160 行；隔离配置 `order=25` 自定义层级不改业务代码生效；备份恢复命中与迁移前一致；全链路 `trace_id=rt_20270101_190000_a1b2c3`。
+- 真实 LLM：VM 内 127.0.0.1:8613 已被 VM 自身 token_proxy 占用，改用临时 SSH 反向隧道把宿主内存桥接映射到 VM `127.0.0.1:19199`；VM 内以 `sk-dummy` 调用 `mimo-v2.6-flash` `/v1/messages` HTTP 200、`input_tokens=9`/`output_tokens=13`，生产密钥未进入 VM、仓库、日志与记忆。
+- 实跑发现并修复两项真实缺陷：`summary_rules._configured_levels` 无法解析字符串化的 dict 层级配置（自定义 order 失效）；`wiki_tools` 缓存路径在 71640 行下 VM 原 7.6 s 超时，改为行级权威分桶预筛、流式读缓存与词元哈希/分词 LRU 缓存后降至 1487.7 ms。
+- 清理：VM `/tmp/p3-e2e` 与宿主 `/tmp/p3-e2e-host` 均移入各自废纸篓，桥接与隧道进程停止，`lume stop utility-env` 成功，宿主生产笔记原件未改写。证据见 `agent-gateway/.agent/plans/2027-01-01-p3-layered-rules-wiki/evidence/P3_RULES_E2E_OK.md`。
