@@ -242,3 +242,11 @@ tmux 未安装时窗口内提示 + 一次系统通知，不降级。
 **理由**：用户追问 Responses 客户端路径去重等 token 治理被 `skip_rewrites` 静默关闭的决策来源，确认无用户授权记录后要求把互操作性写入两仓规则。
 
 **影响与回退**：新增规则文件、薄指针、约束登记与 backlog 待办 `todo-20261231-001`，不改业务代码；回退依据为本轮两仓 diff。
+
+## 2027-01-01 推翻 wiki 猜词判据，改补热层/冷层到 wiki 的链路
+
+**决策**：中转网关不靠硬编码词表猜内容语义，禁止按样本追加词表，只认明确状态字段与可机械核对的事实。根因是热层/冷层到 wiki 只有单向生成、没有迭代更新与失效/不可信传播：`agent-gateway/services/summarize/writer.py:_wiki_page_for` 把 `source=rel`、`confidence=1.0`、`status=ACTIVE` 写死，不传源记忆 ID 与上游状态，`services/memory/` 不写 wiki；热层 `superseded_by`/`disputed_by`/`processed` bit1 与冷层 `stale`/`source_memory_ids` 都传不到 wiki。推进顺序：现在补 P1 沉淀链路（写入带源记忆 ID 与明确状态、网关只认明确状态、删掉 `provenance.py:13-51,112,120,124,140`、`migrate_extracts.py:73-76,235`、`wiki_tools.py:43,46,448,625,672` 的猜词、`wiki_lint` 只报可机械核对的冲突、存量 796 页无源记忆 ID 标「来源不明」或仅用 git 提交补出处）；上游失效/争议/不可信的批量传播留到 P4 睡眠维护（周期扫描、可续跑、幂等）。`research.md:242` 双向流转与 `agent-gateway/.agent/decisions.md:168` 沉淀链路改接此前只落地了目录指向 `summarize/constants.py:29-30`，状态传播未做。
+
+**理由**：用户指出「没有一套冷层、热层到 wiki 层的链路，包括记忆迭代更新、失效、不可信等等」，并逐条定性硬编码词表为严重架构错误。猜词判断错了不报错、悄悄压掉好内容或放行坏内容，且网关不耦合 agent，不能把语义判断交给 agent 或模型。
+
+**影响与回退**：尚未改业务代码；生产 50 条 stale 由猜词判出，需保留 `.bak-wiki-provenance-*` 与 `.bak-wiki-claim-split-*` 可回滚。回退依据为 `agent-gateway/.agent/decisions.md:175` 与本条；恢复词表判据并重跑回填/拆分，或按本条落地链路后从备份恢复 wiki 与 `.wiki-cache` 重算状态。

@@ -562,6 +562,12 @@ enum MemorySnapshotService {
         configDir: URL,
         log: @escaping (String) -> Void,
     ) throws {
+        if try StorageAdminClient.isEnterprise(config: config, configDir: configDir) {
+            try StorageAdminClient.exportSnapshot(
+                to: target, config: config, configDir: configDir, log: log
+            )
+            return
+        }
         let coldRoot = ArchiveScope.qdrantRoot(config: config, configDir: configDir)
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: coldRoot.path, isDirectory: &isDirectory),
@@ -608,7 +614,13 @@ enum MemorySnapshotService {
         config: AppConfig,
         configDir: URL,
         log: @escaping (String) -> Void,
-    ) throws -> MemorySnapshotManifest {
+    ) throws {
+        if try StorageAdminClient.isEnterprise(config: config, configDir: configDir) {
+            try StorageAdminClient.restoreSnapshot(
+                from: source, config: config, configDir: configDir, log: log
+            )
+            return
+        }
         let manifest = try MemorySnapshotValidator.validate(
             directory: source, config: config, configDir: configDir
         )
@@ -639,7 +651,6 @@ enum MemorySnapshotService {
                 failureCode: "snapshot_restore_failed"
             )
         }
-        return manifest
     }
 
     static func markPending(configDir: URL) {
@@ -666,7 +677,7 @@ enum MemorySnapshotService {
     ) throws -> Bool {
         guard hasPending(configDir: configDir), gatewayCLIAvailable else { return false }
         let source = snapshotDirectory(configDir: configDir)
-        _ = try restore(from: source, config: config, configDir: configDir, log: log)
+        try restore(from: source, config: config, configDir: configDir, log: log)
         clearPending(configDir: configDir)
         return true
     }
@@ -745,7 +756,7 @@ enum MemorySnapshotService {
         }
     }
 
-    private static func serverPort(config: AppConfig?, configDir: URL) -> Int? {
+    static func serverPort(config: AppConfig?, configDir: URL) -> Int? {
         let state =
             configDir
             .appendingPathComponent(GatewayRuntimeContract.runtimeDir)

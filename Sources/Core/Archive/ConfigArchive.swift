@@ -221,12 +221,16 @@ enum ConfigArchive {
             let hasStagedGatewayConfig = FileManager.default.fileExists(
                 atPath: stagedGatewayConfig.path
             )
-            _ = try MemorySnapshotValidator.validate(
-                directory: snapshot,
-                config: stagedConfig(staging: staging, configDir: configDir),
-                configDir: hasStagedGatewayConfig ? staging : configDir,
-                gatewayConfigFile: hasStagedGatewayConfig ? stagedGatewayConfig : nil
-            )
+            if StorageAdminClient.hasSnapshot(directory: snapshot) {
+                _ = try StorageAdminClient.validateSnapshot(directory: snapshot)
+            } else {
+                _ = try MemorySnapshotValidator.validate(
+                    directory: snapshot,
+                    config: stagedConfig(staging: staging, configDir: configDir),
+                    configDir: hasStagedGatewayConfig ? staging : configDir,
+                    gatewayConfigFile: hasStagedGatewayConfig ? stagedGatewayConfig : nil
+                )
+            }
         }
         for file in manifest.files {
             try validateArchivePath(file.path)

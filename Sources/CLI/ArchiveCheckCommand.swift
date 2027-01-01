@@ -43,9 +43,16 @@ struct ArchiveCheckCommand: ParsableCommand {
     @Flag(help: ArgumentHelp(L10n.CLI.archiveRoundtripHelp))
     var roundtrip = false
 
+    @Flag(help: ArgumentHelp("Check enterprise storage backend health through gateway REST"))
+    var storageHealth = false
+
     func run() throws {
         if roundtrip {
             try runRoundtrip()
+            return
+        }
+        if storageHealth {
+            try runStorageHealth()
             return
         }
         if scopes {
@@ -61,6 +68,16 @@ struct ArchiveCheckCommand: ParsableCommand {
             return
         }
         throw CleanExit.helpRequest()
+    }
+
+    private func runStorageHealth() throws {
+        let directory = try configDirectory()
+        let config = try loadConfig(directory)
+        let health = try StorageAdminClient.health(config: config, configDir: directory)
+        guard let data = try? health.jsonData(pretty: false, sortedKeys: true) else {
+            throw ArchiveError.snapshotInvalid("storage health response invalid")
+        }
+        print(String(decoding: data, as: UTF8.self))
     }
 
     private func printScopes() throws {
@@ -188,7 +205,7 @@ struct ArchiveCheckCommand: ParsableCommand {
             {
                 if MemorySnapshotService.gatewayCLIAvailable {
                     let applied = try loadConfig(directory)
-                    _ = try MemorySnapshotService.restore(
+                    try MemorySnapshotService.restore(
                         from: snapshotDir,
                         config: applied,
                         configDir: directory,

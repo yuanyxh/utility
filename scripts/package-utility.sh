@@ -75,7 +75,24 @@ python3 scripts/gen-contracts.py --check --contracts-dir Sources/Gateway
 python3 scripts/check-api-paths.py --contract Sources/Gateway/api.json
 python3 scripts/check-architecture.py
 # 依赖快照：首启按这份 constraints 装，上游发新版也不会改掉已发布 app 的依赖树
-"$PYTHON" -m pip freeze --exclude-editable | grep -vi '^agent[-_]gateway' > Sources/Gateway/constraints.txt
+"$PYTHON" -m pip freeze --exclude-editable | grep -vi '^agent[-_]gateway' | python3 -c '
+import re
+import sys
+from pathlib import Path
+
+lock, out = (Path(arg) for arg in sys.argv[1:])
+pattern = re.compile(r"^([A-Za-z0-9_.-]+)==([^;\s]+)")
+merged: dict[str, str] = {}
+for line in sys.stdin.read().splitlines() + lock.read_text(encoding="utf-8").splitlines():
+    match = pattern.match(line.strip())
+    if match is None:
+        continue
+    name = match.group(1).lower().replace("_", "-")
+    if name == "agent-gateway":
+        continue
+    merged[name] = line.strip()
+out.write_text("\n".join(sorted(merged.values())) + "\n", encoding="utf-8")
+' "$GATEWAY_REPO/requirements.lock" Sources/Gateway/constraints.txt
 [ -s Sources/Gateway/constraints.txt ] || { echo "错误: constraints 快照为空"; exit 1; }
 echo "wheel: $(ls Sources/Gateway/*.whl | xargs -n1 basename) / constraints: $(wc -l < Sources/Gateway/constraints.txt) 行"
 
