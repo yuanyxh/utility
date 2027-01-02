@@ -202,11 +202,6 @@ public struct MCPConfig: Codable {
     var qdrantPath: String = ""
     var knowledgeBasePath: String = ""
 
-    /// Note scanning: directory names skipped at any depth. Empty = skip nothing (no built-in list).
-    var noteExcludeDirs: [String] = []
-    /// Note scanning: file extensions. Empty = the built-in generic set.
-    var noteExtensions: [String] = []
-
     /// fastembed model cache (empty string = not configured, uses ~/.cache/utility/fastembed/)
     var fastembedCacheDir: String = ""
     /// Empty string = use the built-in default model
@@ -262,8 +257,6 @@ public struct MCPConfig: Codable {
         port = decodeOr(c, .port, 0)
         qdrantPath = decodeOr(c, .qdrantPath, "")
         knowledgeBasePath = decodeOr(c, .knowledgeBasePath, "")
-        noteExcludeDirs = decodeOr(c, .noteExcludeDirs, [String]())
-        noteExtensions = decodeOr(c, .noteExtensions, [String]())
         fastembedCacheDir = decodeOr(c, .fastembedCacheDir, "")
         embedderModel = decodeOr(c, .embedderModel, "")
         embedderIdleUnloadSeconds = decodeOr(c, .embedderIdleUnloadSeconds, 600)

@@ -164,8 +164,6 @@ modelProxy:
 | `mcp.port` | `0` | 服务端口；`0` 自动选择空闲端口，实际端口见 `~/.config/utility/runtime/gateway-edge.json` |
 | `mcp.qdrantPath` | `''` | 本地 Qdrant 数据目录；空串使用 `~/.config/utility/data/qdrant/` |
 | `mcp.knowledgeBasePath` | `''` | 笔记目录；空串使用 `~/.config/utility/notes/` |
-| `mcp.noteExcludeDirs` | `[]` | 不扫描的笔记目录名或路径片段 |
-| `mcp.noteExtensions` | `[]` | 笔记扩展名；空列表使用内置通用集合 |
 | `mcp.fastembedCacheDir` | `''` | 嵌入模型缓存目录；空串使用 `~/.cache/utility/fastembed/` |
 | `mcp.embedderModel` | `''` | 嵌入模型名称；空串使用网关内置默认模型，换模型后需重建向量数据 |
 | `mcp.embedderIdleUnloadSeconds` | `600` | 空闲卸载模型的时间（秒）；`0` 常驻 |

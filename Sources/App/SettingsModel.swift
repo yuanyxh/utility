@@ -570,8 +570,6 @@ final class SettingsModel: ObservableObject {
             config.rss.feeds[index].tags.removeAll(where: Self.isBlank)
         }
         if var mcp = config.mcp {
-            mcp.noteExcludeDirs.removeAll(where: Self.isBlank)
-            mcp.noteExtensions.removeAll(where: Self.isBlank)
             mcp.excludeTags.removeAll(where: Self.isBlank)
             config.mcp = mcp
         }

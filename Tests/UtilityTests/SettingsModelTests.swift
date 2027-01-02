@@ -456,8 +456,6 @@ final class SettingsModelTests: XCTestCase {
         config.rss.daily.filterTypes = ["", "advertisement"]
         config.rss.feeds = [RSSFeedConfig(name: "a", url: "https://a", tags: ["x", ""])]
         var mcp = MCPConfig()
-        mcp.noteExcludeDirs = ["Private", ""]
-        mcp.noteExtensions = ["", "md"]
         mcp.excludeTags = ["consolidated", ""]
         config.mcp = mcp
         var proxy = ModelProxyConfig()
@@ -494,8 +492,6 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(config.graph.languages, ["swift"])
         XCTAssertEqual(config.rss.daily.filterTypes, ["advertisement"])
         XCTAssertEqual(config.rss.feeds[0].tags, ["x"])
-        XCTAssertEqual(config.mcp?.noteExcludeDirs, ["Private"])
-        XCTAssertEqual(config.mcp?.noteExtensions, ["md"])
         XCTAssertEqual(config.mcp?.excludeTags, ["consolidated"])
         XCTAssertEqual(config.modelProxy?.outputFilter.bypassTools, ["Read"])
         XCTAssertEqual(config.modelProxy?.outputFilter.shellTools, ["Bash"])

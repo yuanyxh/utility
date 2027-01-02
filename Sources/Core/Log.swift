@@ -75,7 +75,10 @@ private func rotateIfNeeded(logPath: String) {
     let size = (try? fm.attributesOfItem(atPath: logPath)[.size] as? UInt64) ?? 0
     guard size >= DebugLogRotate.maxSize else { return }
 
-    try? fm.removeItem(atPath: backupPath(DebugLogRotate.backupCount, logPath: logPath))
+    let oldest = URL(fileURLWithPath: backupPath(DebugLogRotate.backupCount, logPath: logPath))
+    if fm.fileExists(atPath: oldest.path) {
+        try? fm.trashItem(at: oldest, resultingItemURL: nil)
+    }
 
     for i in stride(from: DebugLogRotate.backupCount - 1, through: 1, by: -1) {
         let from = backupPath(i, logPath: logPath)

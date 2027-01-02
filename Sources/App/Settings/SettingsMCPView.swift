@@ -59,22 +59,6 @@ struct MCPSettingsView: View {
                 SettingsHint(L10n.Settings.hintRestartRequired)
             }
 
-            Section(L10n.Settings.groupMcpNotes) {
-                SettingsHint(L10n.Settings.hintMcpNotes)
-                SettingsStringList(
-                    title: L10n.Settings.fieldMcpNoteExcludeDirs,
-                    items: model.mcpBinding(\.noteExcludeDirs),
-                    prompt: "Private",
-                    help: L10n.Settings.helpMcpNoteExcludeDirs,
-                )
-                SettingsStringList(
-                    title: L10n.Settings.fieldMcpNoteExtensions,
-                    items: model.mcpBinding(\.noteExtensions),
-                    prompt: "md",
-                    help: L10n.Settings.helpMcpNoteExtensions,
-                )
-            }
-
             Section(L10n.Settings.groupMoreSettings) {
                 ForEach(SettingsSubpage.mcpPages, id: \.self) { page in
                     SettingsNavigationRow(title: page.title) {

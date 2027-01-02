@@ -95,7 +95,7 @@ The legacy `Extracts/` directory is retired. Migration first creates a whole-dir
 
 `examples/zh-Hans/MCP/` and `examples/en/MCP/` provide `System_Prompts.md` and sample skills (`check`, `health`, `hunt`, `skill-creator`, `think`, `ui`) to copy as a starting point.
 
-Directory skills may contain `references/`, `agents/`, and `scripts/`, read by agents through `tool_resource`. Scan scope and extensions are controlled by `mcp.noteExcludeDirs` and `mcp.noteExtensions`.
+Directory skills may contain `references/`, `agents/`, and `scripts/`, read by agents through `tool_resource`. Memory recall reads only `{notes}/wiki`.
 
 ## Daily memory summary
 

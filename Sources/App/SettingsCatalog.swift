@@ -43,8 +43,6 @@ enum SettingsCatalog {
         "mcp.port",
         "mcp.qdrantPath",
         "mcp.knowledgeBasePath",
-        "mcp.noteExcludeDirs",
-        "mcp.noteExtensions",
         "mcp.fastembedCacheDir",
         "mcp.embedderModel",
         "mcp.embedderIdleUnloadSeconds",

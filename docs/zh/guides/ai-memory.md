@@ -95,7 +95,7 @@ claude mcp add --transport http utility-memory http://127.0.0.1:9001/mcp
 
 `examples/zh-Hans/MCP/` 与 `examples/en/MCP/` 提供 `System_Prompts.md` 与示例 skills（`check`、`health`、`hunt`、`skill-creator`、`think`、`ui`），可复制到笔记目录作为起点。
 
-目录型 skill 可包含 `references/`、`agents/`、`scripts/`，Agent 通过 `tool_resource` 读取其附属文件。笔记扫描范围与扩展名由 `mcp.noteExcludeDirs`、`mcp.noteExtensions` 控制。
+目录型 skill 可包含 `references/`、`agents/`、`scripts/`，Agent 通过 `tool_resource` 读取其附属文件。记忆检索只通过 `{notes}/wiki`。
 
 ## 每日记忆总结
 

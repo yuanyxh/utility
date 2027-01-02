@@ -638,3 +638,14 @@
 - 隔离对象：VM 独立 HOME 与隔离端口（MCP 19051），真实 LLM 经单会话 SSH 反向隧道 `-R 19199:127.0.0.1:8613` 指向宿主 token-proxy，VM 内 `sk-dummy`，`mimo-v2.6-flash` HTTP 200。
 - 验证路径与结果：`vm_e2e.py` 输出 `MEMORY_REMEDIATION_E2E_OK`（冷层 alive_source 0→1868、回滚再恢复 1868、anchors 3×384→265×768 维、`content_sha256` 不变）；`vm_service_e2e.py` 输出 `VM_SERVICE_E2E_OK`（`/health` ok、MCP recall 命中、`associated_detail` 实测 `soft_seeds 284.21ms` + `buffer_writeback 289.51ms`）。实跑中发现并修复 `repair_mixed_anchor_embeddings.py` 未配置模型回退 384 维的缺陷（`embedder_model_configured()` fail-closed）。
 - 清理：VM 与宿主临时目录移入各自废纸篓、隧道进程停止，`lume stop utility-env` 后 `utility-env`/`macos-base-clean` 均 stopped 且保留。证据：`agent-gateway/.agent/plans/2027-01-02-memory-root-cause-remediation/evidence/vm-e2e.md`。
+
+## 2027-01-02 缓存率预警、Wiki 检索与归档保留隔离端到端
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`（macOS 26.4、独立 HOME、隔离端口 18613/19198），未新建或删除镜像；无生产密钥、无外联、全合成数据。
+- 隔离对象：操作系统、用户数据、`GATEWAY_HOME`、`GATEWAY_CACHE`、`NOTES_DIR`、`server.mesh.dataDir`、端口与用量/归档/笔记数据。
+- 被测：当前工作树打包源码以 `PYTHONPATH` 注入 VM 与代理子进程（已断言加载路径），本地桩上游返回 Anthropic 消息。
+- 验证结果：`vm_e2e.py` 输出 `VM_E2E_OK`——真实代理响应第二段含 `e2e-flash(缓存率<=90%)` 且无计价因子时不出现费用段；Mesh 收件箱 `MeshMessage` 与 Swift `MeshEnvelope` 结构一致、同日 `dedup_key` 唯一；WikiArm 仅命中 wiki 页、忽略笔记根普通文件；到期 `gateway_log` 生成 tar.gz + SHA-256 账本，`restore_archive.py --dry-run` rc=0，365 天到期移废纸篓；`pipeline_error_log.jsonl` 落 `GATEWAY_CACHE`。
+- 手动触发：`manual_trigger.py` 输出 `MANUAL_TRIGGER_OK`（AlertRegistry → macOS 适配器投递嵌套 payload、归档 meta 含 365 天保留与 15 列、恢复预演 rc=0、账本修剪）。
+- 实跑发现并修复：`MeshNotificationBridge` 原按扁平字段解析，与 Python `MeshMessage` 嵌套 `payload` 不匹配，会导致真实通知被当作损坏文件移废纸篓；已改为类型化 `Codable` 解码，Swift 测试夹具同步更新，宿主 372 个 Swift 测试 0 失败、`check-dynamic-access.py` 退出码 0。
+- 清理：VM 与宿主临时目录、认证脚本均移入各自废纸篓，VM 端口 18613/19198 无监听；`lume stop utility-env` 成功，两 VM 均 stopped 保留。未覆盖真实 macOS 通知中心弹窗渲染与 GUI 点击。
+- 证据：`agent-gateway/.agent/plans/2027-01-02-cache-alert-notes-wiki-archive/evidence/vm-e2e.md`。

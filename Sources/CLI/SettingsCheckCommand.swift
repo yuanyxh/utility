@@ -308,8 +308,6 @@ enum SettingsCheckSample {
         model.mcpBinding(\.port).wrappedValue = 19123
         model.mcpBinding(\.qdrantPath).wrappedValue = "/tmp/qdrant"
         model.mcpBinding(\.knowledgeBasePath).wrappedValue = "/tmp/notes"
-        model.mcpBinding(\.noteExcludeDirs).wrappedValue = ["Private", ""]
-        model.mcpBinding(\.noteExtensions).wrappedValue = ["md"]
         model.mcpBinding(\.fastembedCacheDir).wrappedValue = "/tmp/fastembed"
         model.mcpBinding(\.embedderModel).wrappedValue = "embed-model"
         model.mcpBinding(\.embedderIdleUnloadSeconds).wrappedValue = 30
@@ -485,7 +483,6 @@ enum SettingsCheckSample {
             config.mcp?.excludeTags == ["consolidated"],
             config.mcp?.synonyms == ["部署": "deploy"],
             config.mcp?.toolDefaults == ["recall": ["limit": 3]],
-            config.mcp?.noteExcludeDirs == ["Private"],
             config.modelProxy?.classifierModel == expected.classifierModel,
             config.modelProxy?.strictRouting == true,
             config.modelProxy?.classifierAdapters.count == 1,

@@ -166,8 +166,6 @@ See the [Model proxy guide](guides/model-proxy.md) for full usage and routing ru
 | `mcp.port` | `0` | Service port; `0` picks a free port, see `~/.config/utility/runtime/gateway-edge.json` |
 | `mcp.qdrantPath` | `''` | Local Qdrant data directory; empty uses `~/.config/utility/data/qdrant/` |
 | `mcp.knowledgeBasePath` | `''` | Notes directory; empty uses `~/.config/utility/notes/` |
-| `mcp.noteExcludeDirs` | `[]` | Directory names or path fragments skipped during note scanning |
-| `mcp.noteExtensions` | `[]` | Note extensions; empty uses the built-in generic set |
 | `mcp.fastembedCacheDir` | `''` | Embedding model cache; empty uses `~/.cache/utility/fastembed/` |
 | `mcp.embedderModel` | `''` | Embedding model name; empty uses the gateway default; changing it requires rebuilding vector data |
 | `mcp.embedderIdleUnloadSeconds` | `600` | Unload the embedding model after this many idle seconds; `0` keeps it resident |

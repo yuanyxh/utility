@@ -3,6 +3,7 @@ import Cocoa
 
 final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
     private let menuBar = MenuBarManager()
+    private let meshNotificationBridge = MeshNotificationBridge()
     private let hotkeyManager = HotkeyManager.shared
     let clipboardPanel = ClipboardPanelController()
     lazy var translationPanel = TranslationPanelController()
@@ -57,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         }
 
         NotificationManager.shared.requestAuthorization()
+        meshNotificationBridge.start()
 
         // Force-initialize PanelManager (registers EventBus subscriptions)
         _ = PanelManager.shared
@@ -173,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
 
     func applicationWillTerminate(_: Notification) {
         debugLog("[Shutdown] willTerminate")
+        meshNotificationBridge.stop()
         menuBar.terminateAllTasks()
         debugLog("[Shutdown] menu tasks terminated")
         MainActor.assumeIsolated {

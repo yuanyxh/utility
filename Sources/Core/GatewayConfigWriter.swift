@@ -212,8 +212,6 @@ enum GatewayConfigWriter {
     private static func notes(_ mcp: MCPConfig) -> ConfigValue {
         .object([
             "dir": .string(mcp.knowledgeBasePath),
-            "excludeDirs": .array(mcp.noteExcludeDirs.map { .string($0) }),
-            "extensions": .array(mcp.noteExtensions.map { .string($0) }),
             "excludeTags": .array(mcp.excludeTags.map { .string($0) }),
         ])
     }
