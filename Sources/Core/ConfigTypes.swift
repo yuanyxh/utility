@@ -41,6 +41,7 @@ public struct AppConfig: Codable, @unchecked Sendable {
     var graph: GraphConfig = .init()
     var app: AppBehaviorConfig = .init()
     var search: SearchConfig = .init()
+    var read: ReadConfig = .init()
 
     public init() {}
 
@@ -61,6 +62,20 @@ public struct AppConfig: Codable, @unchecked Sendable {
         graph = (try? c.decodeIfPresent(GraphConfig.self, forKey: .graph)) ?? .init()
         app = (try? c.decodeIfPresent(AppBehaviorConfig.self, forKey: .app)) ?? .init()
         search = (try? c.decodeIfPresent(SearchConfig.self, forKey: .search)) ?? .init()
+        read = (try? c.decodeIfPresent(ReadConfig.self, forKey: .read)) ?? .init()
+    }
+}
+
+// MARK: - Web read
+
+public struct ReadConfig: Codable {
+    var minChars: Int = 200
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        minChars = decodeOr(c, .minChars, 200)
     }
 }
 
@@ -68,12 +83,32 @@ public struct AppConfig: Codable, @unchecked Sendable {
 
 public struct SearchConfig: Codable {
     var runtime: SearchRuntimeConfig = .init()
+    var engines: SearchEnginesConfig = .init()
 
     public init() {}
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         runtime = (try? c.decodeIfPresent(SearchRuntimeConfig.self, forKey: .runtime)) ?? .init()
+        engines = (try? c.decodeIfPresent(SearchEnginesConfig.self, forKey: .engines)) ?? .init()
+    }
+}
+
+public struct SearchEnginesConfig: Codable {
+    var adFilters: [String] = SearchEnginesConfig.defaultAdFilters
+
+    static let defaultAdFilters = [
+        #"baidu\.php"#,
+        #"e\.baidu\.com"#,
+        #"nourl\.ubs\.baidu\.com"#,
+        #"recommend_list\.baidu\.com"#,
+    ]
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        adFilters = decodeOr(c, .adFilters, Self.defaultAdFilters)
     }
 }
 

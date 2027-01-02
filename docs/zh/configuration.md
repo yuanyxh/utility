@@ -221,6 +221,8 @@ modelProxy:
 | 配置键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `search.runtime.timeoutSeconds` | `25` | 一轮搜索的总时间上限（秒） |
+| `search.engines.adFilters` | 4 条默认广告域名正则 | 通用 URL 过滤正则数组，对所有搜索引擎生效 |
+| `read.minChars` | `200` | 网页读取正文最短字符数，短于该值丢弃 |
 | `search.runtime.parallel` | `false` | 是否并行调度多个搜索引擎 |
 | `search.runtime.concurrency` | `4` | 并行时的最大并发数（1–8） |
 | `graph.enabled` | `true` | 在 Agent 模式与工作区中建立项目图 |

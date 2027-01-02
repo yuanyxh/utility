@@ -223,6 +223,8 @@ Restart the MCP service from the menu bar after changing `mcp.*`. `mcp.enabled` 
 | Key | Default | Description |
 | --- | --- | --- |
 | `search.runtime.timeoutSeconds` | `25` | Total time limit for one search cascade, in seconds |
+| `search.engines.adFilters` | 4 default ad-domain regexes | General URL filter regex array applied to all search engines |
+| `read.minChars` | `200` | Minimum converted article characters; shorter bodies are discarded |
 | `search.runtime.parallel` | `false` | Run search engines concurrently |
 | `search.runtime.concurrency` | `4` | Maximum concurrent engines when parallel (1–8) |
 | `graph.enabled` | `true` | Build the project graph in agent mode and workspaces |

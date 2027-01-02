@@ -37,6 +37,8 @@ enum SettingsCatalog {
         "search.runtime.timeoutSeconds",
         "search.runtime.parallel",
         "search.runtime.concurrency",
+        "search.engines.adFilters",
+        "read.minChars",
         "mcp.enabled",
         "mcp.port",
         "mcp.qdrantPath",

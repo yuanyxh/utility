@@ -283,6 +283,16 @@ struct SearchSettingsView: View {
                     value: $model.config.search.runtime.concurrency,
                     help: L10n.Settings.helpSearchConcurrency,
                 )
+                SettingsStringList(
+                    title: L10n.Settings.fieldSearchAdFilters,
+                    items: $model.config.search.engines.adFilters,
+                    help: L10n.Settings.helpSearchAdFilters,
+                )
+                SettingsIntField(
+                    title: L10n.Settings.fieldReadMinChars,
+                    value: $model.config.read.minChars,
+                    help: L10n.Settings.helpReadMinChars,
+                )
             }
         }
         .formStyle(.grouped)

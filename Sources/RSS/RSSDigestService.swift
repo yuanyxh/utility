@@ -859,7 +859,6 @@ final class RSSDigestService {
                             client: client,
                             url: url,
                             timeout: timeout,
-                            useProxy: false,
                             render: false
                         )
                         var firstRejection: FetchFailure?
@@ -877,7 +876,6 @@ final class RSSDigestService {
                             client: client,
                             url: url,
                             timeout: max(timeout, 120),
-                            useProxy: true,
                             render: true
                         )
                         switch fallback {
@@ -925,14 +923,12 @@ final class RSSDigestService {
         client: MCPClient,
         url: String,
         timeout: TimeInterval,
-        useProxy: Bool,
         render: Bool
     ) async -> Result<(String, ReadResult), FetchFailure> {
         do {
             let page = try await client.readMarkdown(
                 url: url,
                 maxChars: 0,
-                useProxy: useProxy,
                 render: render,
                 timeout: timeout
             )

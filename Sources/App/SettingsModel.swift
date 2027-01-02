@@ -244,6 +244,16 @@ final class SettingsModel: ObservableObject {
             L10n.Settings.fieldSearchConcurrency,
             Double(config.search.runtime.concurrency), 1, 8,
         )
+        nonNegative(L10n.Settings.fieldReadMinChars, config.read.minChars)
+        for pattern in config.search.engines.adFilters {
+            if pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || (try? NSRegularExpression(pattern: pattern)) == nil
+            {
+                errors.append(
+                    L10n.Settings.errorInvalidFormat(field: L10n.Settings.fieldSearchAdFilters)
+                )
+            }
+        }
 
         nonNegative(L10n.Settings.fieldRssMaxConcurrency, config.rss.daily.maxConcurrency)
         nonNegative(L10n.Settings.fieldRssArticleMaxChars, config.rss.daily.articleMaxChars)

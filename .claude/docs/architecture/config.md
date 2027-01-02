@@ -20,7 +20,7 @@
 ## 设置窗口（Settings）
 
 - 设置窗口左侧分类覆盖 `default-config.yaml` 全部叶子键；路径清单在 `Sources/App/SettingsCatalog.swift`，新增或修改配置键必须在同一次改动内同步默认模板、`ConfigTypes` 模型/解码、清单与表单、中英文 i18n 及文档契约（面向人的配置参考在 `docs/zh/configuration.md` 与 `docs/en/configuration.md`），否则 `SettingsModelTests` 的覆盖断言与 `utility settings-check --coverage` 失败，规则见 `.claude/rules/config-settings-sync.md`
-- `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
+- `search.runtime`（`timeoutSeconds` / `parallel` / `concurrency`）与 `search.engines.adFilters` 由 `SearchConfig` 模型承接并随 `agent-gateway.yaml` 写入；`read.minChars` 由 `ReadConfig` 承接写入；`GatewayConfigWriter` 写前按 `config.json` schema 校验叶子路径，并保留 YAML 中已存在的网关未知子键
 - `mcp.backupRetentionDays`（默认 5）写入 `agent-gateway.yaml` 的 `memory.backup.retentionDays`，控制程序创建的数据库快照备份每日清理的保留天数（`0` = 下一次清理全部移走）；设置表单放在「通用」页与 `general.logBackupCount` 相邻
 - `modelProxy.pricing` 配置每上游提供方与模型的计价公式（`provider`、`model`、`formula`）与全局单字符币种符号（`currencySymbol`，默认 `¥`）；宿主校验符号恰为一个 Unicode 标量、提供方与模型非空且组合不重复、公式非空，gateway `core.config.proxy_pricing` 为唯一读取入口（默认值集中 `PROXY_PRICING_DEFAULTS`），公式语法与未计价行为见 `services/usage/pricing.py`
 - 可选段 `mcp` / `modelProxy` 缺失或解码失败时为 `nil`：设置界面按默认值展示，绑定（`mcpBinding` / `proxyBinding`）仅在用户修改该段字段时才物化，未编辑的 `nil` 段由 `ConfigManager.apply` 的顶层未知键合并保留，避免覆盖原文件

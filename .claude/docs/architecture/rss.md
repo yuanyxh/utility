@@ -36,12 +36,12 @@
 
 ## 抓取阶梯与失败条目（2026-12-11）
 
-- 正文抓取两轮：第一轮 `read_url(use_proxy:false, render:false)`；失败或 thin（正文 <200 字或该页最终 `attempts` 的 `status=thin`）时第二轮 `read_url(use_proxy:true, render:true)`
-- `read_url` 的 tier 顺序固定为 local → defuddle/jina → 宿主渲染；代理返回 thin 时继续渲染，渲染失败再回退代理结果
+- 正文抓取两轮：第一轮 `read_url(render:false)`；失败或正文短于 `read.minChars`（默认 200）时第二轮 `read_url(render:true)`
+- `read_url` 的 tier 顺序固定为 local → 宿主渲染；短正文在所有层级都失败时丢弃，不再保留短页
 - 渲染由 `utility render` 子命令执行（隐藏 WKWebView，`Sources/Render/OffscreenPageRenderer.swift`），命令经 `GATEWAY_RENDER_PROVIDER` 注入 gateway，不接受模型直接调用
-- 第二轮仍失败写入「失败条目」，按 failure_kind/error_code 归类：404/410 链接失效；paywall 付费墙限制（gateway 识别订阅/登录壳与 HTTP 402）；401/403/429/登录壳 站点拒绝；network_* 网络失败；too_short/empty/thin 内容过短；truncated 内容不完整；其余内容无法获取
+- 第二轮仍失败写入「失败条目」，按 failure_kind/error_code 归类：404/410 链接失效；paywall 付费墙限制（gateway 识别订阅/登录壳与 HTTP 402）；401/403/429/202 站点拒绝；network_* 网络失败；too_short/empty 内容过短；truncated 内容不完整；其余内容无法获取
 - 历史已收录、feed 内重复、索引页拆解出的重复链接直接跳过，不进入任何输出段落；只按 URL 去重，不做同事件语义去重
-- LWN 403 响应体为「Subscription required / subscribers only」，gateway `http._request` 读取 403 响应体命中付费墙标记后抛 `Paywall`，归类为 paywall 而非 TLS/反爬；TLS/网络错误仍由 `http.get_text` 重试与代理/渲染兜底处理
+- HTTP 402 由 gateway `http._request` 直接抛 `Paywall`，归类为 paywall；TLS/网络错误仍由 `http.get_text` 重试与渲染兜底处理
 
 ## 输出格式（2026-12-11）
 

@@ -57,6 +57,10 @@ enum GatewayConfigWriter {
         )
         root["server"] = serverPayload(config, existing: root["server"])
         root["graph"] = graph(config.graph, existing: root["graph"])
+        root["read"] = merge(
+            root["read"],
+            .object(["minChars": .int(config.read.minChars)])
+        )
         if let search = try? ConfigValue.fromEncodable(config.search) {
             root["search"] = merge(root["search"], search)
         }

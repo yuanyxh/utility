@@ -292,6 +292,11 @@ mcp:
   maxRestarts: 3
   restartDelayMs: 2000
 
+# ---------- Web read ----------
+read:
+  # Converted article shorter than this many characters is discarded.
+  minChars: 200
+
 # ---------- Web search ----------
 search:
   # Cascade-wide limits. Every engine and provider obeys the same deadline;
@@ -304,6 +309,13 @@ search:
     parallel: false
     # Maximum engines running at once when parallel is true (1-8).
     concurrency: 4
+  engines:
+    # General URL filter regexes applied to every engine's result links.
+    adFilters:
+    - 'baidu\.php'
+    - 'e\.baidu\.com'
+    - 'nourl\.ubs\.baidu\.com'
+    - 'recommend_list\.baidu\.com'
 
 # ---------- Project graph ----------
 # Dependency graph built into <tenant_root>/projects/<sha256(realpath(project_root))[:16]>/graph.sqlite in `utility -a` mode.

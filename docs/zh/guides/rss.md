@@ -42,7 +42,7 @@ utility rss --dry-run               # 只做筛选预演，不写文件
 启用 `rss.daily.enabled` 后，应用注册内置任务 `rss-daily`，按 `rss.daily.cron` 运行。一次运行依次执行：
 
 1. 抓取全部订阅源，按归一化 URL 去重入库；只处理最近 `rss.daily.maxAgeDays` 天内发布的条目
-2. 正文抓取采用阶梯策略：本地抓取优先；内容过短或失败时再尝试代理与离屏渲染
+2. 正文抓取采用阶梯策略：本地抓取优先；内容过短或失败时再尝试离屏渲染
 3. 调用 gateway 质量评分（`/api/quality/score_batch`）判断条目去留：
    - 返回 `kind=digest` 的索引页会拆出外链，作为独立条目重新抓取并评分
    - `score >= rss.daily.quality.threshold` 的条目保留

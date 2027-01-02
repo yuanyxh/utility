@@ -27,7 +27,7 @@ public enum GatewayRuntimeContract {
     public static let healthURLTemplate = "http://127.0.0.1:{port}/health"
     public static let healthStatusOk = "ok"
     public static let healthStatusDegraded = "degraded"
-    public static let gatewayEdgeExpectedService = "demo-mcp"
+    public static let gatewayEdgeExpectedService = "mino-brain"
     public static let gatewayEdgeReadySignals: [String] = ["Application startup complete", "Uvicorn running on"]
     public static let gatewayEdgeStopTimeoutSeconds = 5.0
     public static let memoryWorkerSocketRelativePath = "run/memory-worker.sock"

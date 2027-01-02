@@ -25,14 +25,13 @@ final class MCPClient {
     func readMarkdown(
         url: String,
         maxChars: Int = 0,
-        useProxy: Bool = false,
         render: Bool = false,
         timeout: TimeInterval = 60
     ) async throws -> ReadResult {
         try await postJSON(
             "/api/read",
             body: ReadRequest(
-                url: url, maxChars: maxChars, useProxy: useProxy, render: render
+                url: url, maxChars: maxChars, render: render
             ),
             timeout: timeout
         )
@@ -184,13 +183,11 @@ private struct EmptyRequest: Encodable {}
 private struct ReadRequest: Encodable {
     let url: String
     let maxChars: Int
-    let useProxy: Bool
     let render: Bool
 
     enum CodingKeys: String, CodingKey {
         case url, render
         case maxChars = "max_chars"
-        case useProxy = "use_proxy"
     }
 }
 

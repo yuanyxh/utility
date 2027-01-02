@@ -179,6 +179,12 @@
   `memory_brain_backfill.py --sparse --force` → 重建边 → `memory_brain_eval.py` 复核。
 - 建边入口发现混维会告警；批量向量查询失败会降级为逐条查询，不再整批丢候选。
 - 冷层向量与热层质心只有在同一模型下才可比较；跨模型禁止直接算余弦。
+- `core/models.py` 的 `DEFAULT_MODEL_ID`（`sentence-transformers/all-MiniLM-L6-v2`）与
+  `LEGACY_TAG`（`minilm384`）保留：生产 Qdrant 集合名（`mem0` / `mem0_archive`）与
+  `contracts/memory.json`、`contracts/data.json` 的 `embedder.models` 目录都依赖该 tag；
+  改名会让现有集合与契约目录失配。
+- `Qdrant/bm25` 稀疏编码器保留：`services/memory/hot.py` 用 mem0 集合的 `bm25` sparse slot
+  与企业共享 Qdrant 的混合检索，移除会导致既有集合的稀疏向量无法读写。
 
 ## 写入一致性自动取代（2026-12-27）
 

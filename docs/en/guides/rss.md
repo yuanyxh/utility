@@ -42,7 +42,7 @@ The menu bar RSS submenu offers "Fetch" and "All Read", and the title shows the 
 With `rss.daily.enabled`, the app registers the built-in `rss-daily` task on `rss.daily.cron`. One run:
 
 1. Fetches all feeds, deduplicates by normalized URL, and only keeps items published within `rss.daily.maxAgeDays`
-2. Reads article bodies in tiers: local fetch first, then proxy and offscreen render when content is thin or fetching fails
+2. Reads article bodies in tiers: local fetch first, then offscreen render when content is short or fetching fails
 3. Calls gateway quality scoring (`/api/quality/score_batch`) to decide keep/filter:
    - Index pages returned as `kind=digest` are expanded into linked articles, fetched, and scored individually
    - Items with `score >= rss.daily.quality.threshold` are kept
