@@ -236,6 +236,8 @@ final class GatewayProcessSupervisorTests: XCTestCase {
         XCTAssertFalse(steady.markHealthy())
         XCTAssertFalse(steady.recordFailure())
         XCTAssertFalse(steady.recordFailure())
+        XCTAssertFalse(steady.recordFailure())
+        XCTAssertFalse(steady.recordFailure())
         XCTAssertTrue(steady.recordFailure())
         XCTAssertFalse(steady.markHealthy())
         XCTAssertFalse(steady.recordFailure())

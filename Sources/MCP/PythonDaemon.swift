@@ -1,6 +1,7 @@
 import Foundation
 
 final class HealthWatch: @unchecked Sendable {
+    static let steadyFailureLimit = 5
     private let lock = NSLock()
     private var failures = 0
     private var steady: Bool
@@ -24,7 +25,7 @@ final class HealthWatch: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         failures += 1
-        return steady ? failures >= 3 : failures > startupLimit
+        return steady ? failures >= Self.steadyFailureLimit : failures > startupLimit
     }
 }
 

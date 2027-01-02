@@ -630,3 +630,11 @@
 - 真实服务隔离 HOME 启动 memory-worker / scheduler-worker / edge（19051）：`/health` ready，MCP `recall` 命中 4 条生产副本结果，`retrieval_trace` 实测 `expand_breakdown={"hot":155.95,"cold":8.36,"edges":0.0,"associated":78.16,"embed":1.69}`；`web_search.websearch` 返回 3 条真实结果且诊断日志为合法 JSON（≤4096 字符）。
 - 清理：VM 与宿主测试进程停止、桥接与隧道关闭，VM `/tmp/proj-perf-e2e` 与宿主临时目录分别移入各自废纸篓，`lume stop utility-env` 成功且 `utility-env`/`macos-base-clean` 均 stopped 保留；宿主 19199 无监听，8613/9001 为验证前既有进程。宿主生产 `agent-gateway.yaml` 哈希未变；生产 `memory_sync.sqlite` 在验证期间由运行中 gateway 自身扫描正常增长，本轮只读 backup 未写生产（state 中无本轮游标键）。
 - 证据：`.agent/plans/2027-01-02-projection-scan-prune-perf/evidence/vm-e2e.md`。
+
+## 2027-01-02 记忆体根因治理隔离端到端（计划）
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`，未新建或删除镜像；生产只读一致副本（Qdrant 冷/热层、图库 324 MB、notes/wiki 与 `.wiki-cache`、脱敏配置），无生产密钥落 VM。
+- 授权：用户 /goal「开始，改完 review(两轮)，虚拟机端到端，实跑，允许调用真实 LLM」与「授权」，覆盖 sandbox 默认「禁止复制生产数据/默认拒绝外联」；复制与 `--apply` 仅作用于 VM 副本，生产原件只读。
+- 隔离对象：VM 独立 HOME 与隔离端口（MCP 19051），真实 LLM 经单会话 SSH 反向隧道 `-R 19199:127.0.0.1:8613` 指向宿主 token-proxy，VM 内 `sk-dummy`，`mimo-v2.6-flash` HTTP 200。
+- 验证路径与结果：`vm_e2e.py` 输出 `MEMORY_REMEDIATION_E2E_OK`（冷层 alive_source 0→1868、回滚再恢复 1868、anchors 3×384→265×768 维、`content_sha256` 不变）；`vm_service_e2e.py` 输出 `VM_SERVICE_E2E_OK`（`/health` ok、MCP recall 命中、`associated_detail` 实测 `soft_seeds 284.21ms` + `buffer_writeback 289.51ms`）。实跑中发现并修复 `repair_mixed_anchor_embeddings.py` 未配置模型回退 384 维的缺陷（`embedder_model_configured()` fail-closed）。
+- 清理：VM 与宿主临时目录移入各自废纸篓、隧道进程停止，`lume stop utility-env` 后 `utility-env`/`macos-base-clean` 均 stopped 且保留。证据：`agent-gateway/.agent/plans/2027-01-02-memory-root-cause-remediation/evidence/vm-e2e.md`。
