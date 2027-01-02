@@ -382,6 +382,8 @@ public enum GatewayConfigSchema {
         "server.proxy.responseAnnotationEnabled",
         "server.proxy.strictRouting",
         "server.proxy.toolOutputDedup",
+        "sqlite.busyTimeoutMs",
+        "sqlite.openAttempts",
         "storage.backend.bucket",
         "storage.backend.driver",
         "storage.backend.pgDsn",

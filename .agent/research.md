@@ -461,19 +461,24 @@ Memorilla 的核心做法是：文档先用冻结的 Qwen3-Embedding-4B 编码�
 
 ## 无企业级适配的 SQLite 容量边界（2027-01-02）
 
-三个仍直连本地 SQLite、未接入企业后端端口的库都不能支撑多节点、高并发的企业量级调用；其定位是单机单写、中小规模场景。
+八个仍直连本地 SQLite、业务侧未接入企业后端端口的库都不能支撑多节点、高并发的企业量级调用；其定位是单机单写、中小规模场景。
 
 | 库 | 用途与连接 | 企业化瓶颈 |
 | --- | --- | --- |
 | `memory_graph.sqlite` | 记忆图节点、边、突触、锚点与实体；按租户根目录一库，租户内多 `scope_id` 共库；WAL + `busy_timeout=10000`，短连接现连现关 | 单写锁；全表维护随数据量退化；无读副本，只读连接遇 pending WAL 需整库复制到临时目录 |
 | `cold_sync.sqlite` | `synced(hash, at)` 去重表；直接 `sqlite3.connect`，未设 WAL 与 `busy_timeout`，异常被吞 | 并发写直接 `database is locked`，失败被静默当作未同步 |
 | `tool_output.sqlite` | `tool_output_log` 追加表，保留 5 天、仅在初始化时删除过期行；直接 `sqlite3.connect` | 高频写入单写锁；删除后不主动回收空间，文件持续增长 |
+| `data/memory_sync.sqlite` | 记忆投影队列、扫描游标与已见记录；主路径走 `durable_connection`，局部直连 `sqlite3.connect(timeout=1.0)` | 单写队列吞吐受限；局部短忙等待在并发投影下易失败 |
+| `data/scheduler_state.sqlite` | 调度租约与任务状态；走 `durable_connection` | 多节点争抢同一租约文件，无共享租约后端 |
+| `token_usage.sqlite` | `api_usage`、`gateway_log` 与用量缓存；直接 `sqlite3.connect`，清理时短忙等待 | 高频请求写入单写锁；追加写与清理竞争 |
+| `quality.sqlite` | 质量评分结果与缓存；直接 `sqlite3.connect`，WAL + `busy_timeout=1000` | 单写锁与 1 s 忙等待；多节点无法共享评分缓存 |
+| 项目 `graph.sqlite` | 单项目代码图与符号索引；按项目目录一库，直接 `sqlite3.connect`，WAL + `busy_timeout=5000` | 每项目单写文件，无法多节点共享索引与并发重建 |
 
 后续企业级适配必须补上以下四项，本轮只记录研究结论，不改代码：
 
 - 统一接入 `core/db.py:durable_connection`，补齐 WAL、忙等待、重试与损坏归档，消除散落的裸 `sqlite3.connect`。
-- `memory_graph.sqlite` 的多节点读写是图层的企业化卡点：正文与向量已在 Qdrant，需将图与维护状态迁至共享关系库，或按租户 / `scope_id` 拆库打散单写者。
-- `cold_sync` 去重与 `tool_output` 写入迁至已有 Outbox / 企业后端端口，并配套明确的过期清理与空间回收。
+- `memory_graph.sqlite` 与项目 `graph.sqlite` 的多节点读写是图层的企业化卡点：需迁至共享关系库，或按租户 / `scope_id` / 项目拆库打散单写者。
+- `cold_sync` 去重、投影队列、调度租约、工具输出、用量与质量记录迁至已有 Outbox / SchedulerLease / UsageStore / QualityStore / 企业后端端口，并配套明确的过期清理、空间回收与共享租约。
 - 验收以并发写压测、忙等待行为与游标续跑为准；单次实测数字留在证据记录，不作为通用阈值。
 
 > 依据：`agent-gateway/src/agent_gateway/core/db.py`、`services/memory/store.py`、`services/summarize/storage.py`、`services/proxy/usage_db.py` 与 P4 隔离 VM 证据记录。

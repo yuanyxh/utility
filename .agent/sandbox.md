@@ -598,3 +598,13 @@
 - 真实 LLM：VM 内 127.0.0.1:8613 已被 VM 自身 token_proxy 占用，改用临时 SSH 反向隧道把宿主内存桥接映射到 VM `127.0.0.1:19199`；VM 内以 `sk-dummy` 调用 `mimo-v2.6-flash` `/v1/messages` HTTP 200、`input_tokens=9`/`output_tokens=13`，生产密钥未进入 VM、仓库、日志与记忆。
 - 实跑发现并修复两项真实缺陷：`summary_rules._configured_levels` 无法解析字符串化的 dict 层级配置（自定义 order 失效）；`wiki_tools` 缓存路径在 71640 行下 VM 原 7.6 s 超时，改为行级权威分桶预筛、流式读缓存与词元哈希/分词 LRU 缓存后降至 1487.7 ms。
 - 清理：VM `/tmp/p3-e2e` 与宿主 `/tmp/p3-e2e-host` 均移入各自废纸篓，桥接与隧道进程停止，`lume stop utility-env` 成功，宿主生产笔记原件未改写。证据见 `agent-gateway/.agent/plans/2027-01-01-p3-layered-rules-wiki/evidence/P3_RULES_E2E_OK.md`。
+
+## 2027-01-02 剩余 SQLite 企业存储适配端到端
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`（macOS 26.4 arm64），不新建 VM、不删除镜像；用户 /goal 明确「改完 review(三轮)，虚拟机端到端实跑验证」。
+- 隔离对象：仅合成数据；VM 内独立 Postgres 16.16（127.0.0.1:5432，db `gw_e2e`）与独立 `/tmp/ent-e2e/home`；无生产凭据、无生产样本、无外部网络调用（`NO_PROXY=127.0.0.1,localhost`）。
+- Postgres 来源：宿主 `brew fetch` Tahoe  bottles（含 `@@HOMEBREW_PREFIX@@`/`@@HOMEBREW_CELLAR@@` 安装名重写与 VM 内 ad-hoc 签名），避免复制生产数据；VM 原有 `macos-base-clean`/`utility-env` 镜像与既有 Cellar 冲突目录移入 VM 废纸篓。
+- 验证路径：八库企业路由与 schema 隔离（每租户独立 schema，逐项目 `graph.sqlite` 独立 schema）→ 真实 DDL/DML/JSON 函数/PRAGMA/保存点/只读连接 → 冷同步去重与投影队列 → 8 写者租约互斥与 REAL 精度 → 用量与工具输出 `instr`/`%` 转义 → 质量缓存与 2000 行合成量 → 200 条批次 P95 17.27 ms → 故障注入（`capability_unsupported`、企业库断连）→ `pg_ctl restart` 恢复 → `pg_dump`/`psql` 备份恢复（2 nodes / 200 events / 2001 cache）。
+- 结果：`REMAINING_SQLITE_ENTERPRISE_OK`，`WRITE_RC=0`、`VERIFY_RC=0`，Postgres 日志 0 ERROR / 0 WARNING，Python 日志 0 Traceback。
+- 实跑发现并修复五项真实缺陷：`lastval()` 在无 identity 序列会话中污染事务（改为仅对 identity 表调用并 savepoint 隔离）、并发初始化 `CREATE OR REPLACE FUNCTION` 竞态（`pg_advisory_xact_lock` 串行化）、`PRAGMA user_version` 返回文本导致迁移误判、`INSERT OR REPLACE` 仅支持静态主键表（改为动态读取 PG 主键）、显式 `BEGIN` 与 psycopg 隐式事务冲突告警。
+- 清理：VM 内 Postgres 已停止，临时目录与冲突 Cellar 目录移入 VM `~/.Trash`；宿主临时包与脚本移入宿主废纸篓；`lume stop` 后 `utility-env`/`macos-base-clean` 均 stopped 且保留。证据见 `agent-gateway/.agent/plans/2027-01-02-remaining-sqlite-enterprise/evidence/`。
