@@ -13,7 +13,6 @@ enum GatewayErrorEnvelope {
         for key in [
             ProtocolConventions.Envelope.detail,
             ProtocolConventions.Envelope.errorCode,
-            ProtocolConventions.Envelope.legacyError,
         ] {
             if case .string(let value)? = json[key], !value.isEmpty {
                 return value

@@ -8,13 +8,6 @@ This page lists every Utility configuration key, its default, and common example
 - Gateway config: `~/.config/utility/agent-gateway.yaml`, generated and written by the host from the relevant options; you normally never edit it manually
 - Defaults live in `Sources/Resources/default-config.yaml`; user config only overrides them
 - Saving in Settings rewrites the whole `config.yaml` and keeps `config.yaml.bak`; YAML comments are lost, unknown top-level keys are preserved
-- After an upgrade, merge newly added keys and normalize scientific-notation scalars:
-
-```bash
-"$(swift build --show-bin-path)/utility" config --migrate --dry-run
-"$(swift build --show-bin-path)/utility" config --migrate
-```
-
 ## Settings window
 
 The Settings sidebar has 15 categories covering every configuration key:

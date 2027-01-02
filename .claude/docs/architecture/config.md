@@ -11,7 +11,7 @@
 - 配置键只用 camelCase；旧 snake_case 别名与 `ConfigTypes.decodeAny` 已移除，配置结构统一经 `CodingKeys` 解码，可容错字段经 `decodeOr` 回退默认值
 - `modelProxy.strictRouting` 写入 `agent-gateway.yaml` 的 `server.proxy.strictRouting`（默认 `false`，gateway 经 env `MODEL_PROXY_STRICT_ROUTING` 覆盖）；开启后未命中任何 provider `aliases`/`models` 的请求返回 400 `model_not_routed`，不回退 `providers[0]`；与单次请求内部头 `X-Gateway-Internal-Route: strict` 逻辑合并（任一开启即严格）
 - `modelProxy.classifierModel` 写入 `agent-gateway.yaml` 的 `server.proxy.classifierModel`，gateway 经统一 config 入口读取（env `MODEL_PROXY_CLASSIFIER_MODEL` 仅作覆盖）；空串表示不覆盖分类器请求模型，默认值只在默认模板与 `ConfigTypes` 回退中出现，agent-gateway 源码不写死模型名
-- `modelProxy.classifierAdapters` 写入 `server.proxy.classifierAdapters`，网关 `core.config` 转为小写下划线 JSON 经 `MODEL_PROXY_CLASSIFIER_ADAPTERS` 注入；旧 `modelProxy.clientAccel` / `server.proxy.clientAccel` 已移除，`ConfigManager.removedLegacyPaths` 与 `GatewayConfigWriter` 分别清理旧键，`utility config --migrate` 从默认模板补齐 `classifierAdapters`
+- `modelProxy.classifierAdapters` 写入 `server.proxy.classifierAdapters`，网关 `core.config` 转为小写下划线 JSON 经 `MODEL_PROXY_CLASSIFIER_ADAPTERS` 注入；配置结构统一按当前模型解码，无旧键回退
 - 默认值唯一来源是 `Sources/Resources/default-config.yaml`；用户配置只做覆盖，新增键先加默认段再改解码
 - 已移除 `general.httpTimeout` 与 `general.httpRetryCount`：LLM 超时由 `ai.llmTimeout`（gateway `llm.timeout`）与 Swift `ConfigDefaults.defaultAITimeout` 承担；旧配置键按 Codable 未知键忽略，`mergeUnknownKeys` 保存时会保留
 - `ai` 只保留 `ai.model`（模型名）与 `ai.llmTimeout`；`ai.baseURL`/`ai.apiKey` 已移除，写入 gateway 的 `llm` 也只有 `model`/`timeout`。翻译与网关内部 LLM 均按模型名经本地模型代理路由，提供方地址与密钥只存在于 `modelProxy.providers`。`GatewayConfigWriter` 写 gateway 配置时移除遗留 `llm.apiKey`/`llm.baseURL`；`ConfigManager.mergeUnknownKeys` 的 `removedLegacyPaths` 在宿主保存配置时移除 `ai.baseURL`/`ai.apiKey`，其余未知键继续保留

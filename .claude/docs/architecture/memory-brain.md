@@ -9,7 +9,7 @@
 原始记忆（`memory_nodes`，hot/cold 两层）→ episode 分组为神经元（`neurons`）→ 每日建边
 （`synapses`）→ 检索时按 CSR 图扩散/吸引子 → 召回强化与夜间重放调整权重。
 
-- 图存储：`memory_graph.sqlite`（v14 schema，`PRAGMA user_version=14`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列、`entities`/`anchors`/`entity_aliases` 的 `owner_user_id`；`anchors`/`entity_aliases` 的遗留 `scope` 列已在 v14 删除，升级旧库时先把非空 `scope` 迁入 `scope_id`/`owner_user_id` 再重建表并去重别名；个人旧 self 实体/锚点/别名归并到 scope canonical self（v13 及更早库连接时幂等修复，写入不静默吞唯一冲突），共享 scope self 按用户隔离，共享旧 self 按 evidence 重建或降级 `legacy_self`；升级前按版本生成 `pre-v14` 备份，迁移幂等可续跑）。
+- 图存储：`memory_graph.sqlite`（v14 schema，`PRAGMA user_version=14`，含 `idx_nodes_episode` 表达式索引、`scopes`/`networks` 表与 scope 列、`entities`/`anchors`/`entity_aliases` 的 `owner_user_id`；连接时直接按当前 schema 建表建索引，无旧库升级分支）
 - 关键表：`neurons`（质心、稀疏码、层级）、`synapses`（权重、kind、inferred）、
   `neuron_members`、`memory_nodes`、`entities`/`entity_mentions`、`memory_edges`（事实边）、
   `anchors`/`entity_aliases`（记忆锚点与别名）、`entity_merges`（实体归并审计）、`fact_embeddings`（强锚点事实嵌入）、`anchor_summaries`（锚点画像摘要缓存）、`replay_runs`（重放审计）、`activation_buffer`、`scopes`/`networks`（作用域与分层神经网容器）。
@@ -61,25 +61,7 @@
   `vectorWeight`、`profileWeight`、`coreBoost`、`coreSlots`、`coreDirectLimit`、`maxCandidates`、
   `embedBatch`、`sqliteChunk`）与 `retrieval.rerank.minScore`；各权重置 0 关闭对应信号，
   `coreSlots` 默认空（不启用核心加权与直通）。这些键同样不进入 `default-config.yaml` 或设置界面。
-- 冷层 Qdrant payload 写入 `scope_id`、`owner_scope_id`、`visibility_scope_id` 与 `protected`；迁移脚本
-  `migrate_cold_scope.py` 对已有复合 scope 的点补齐缺失 scope 字段与 `protected` 且保持 point id 不变，
-  仅 legacy 无 scope 点重建 id；SQLite 冷层投影 `node_meta` 保留 `protected`。冷层迁移或节点 id 重写时
-  把旧 point id / node id 保留在 `metadata.legacy_ids`，冷层召回与 episode 展开把 point id 解析为当前
-  节点 id 返回（按 `node_visible` 过滤），`memory_get` 按 `metadata.point_id` / `legacy_id` /
-  `legacy_ids` / `node_id` 均可解析；热度更新仍使用原始 point id。
-- v8→v9 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v9-<stamp>.sqlite`（同日一次），
-  建 `fact_embeddings(edge_id INTEGER PRIMARY KEY, model, dims, text_hash, vector BLOB, updated_at)`；
-  向量为 float32 小端字节，`model` 存 `EMBEDDER_SPEC.identity`，`text_hash` 为 `predicate object` 文本哈希，
-  任何一项不匹配即视为失效并在召回时重算。
-- v5→v6 迁移：`store.connect` 先 `VACUUM INTO` 备份为 `<stem>.pre-v6-<stamp>.sqlite`（同日一次），
-  `memory_edges` 增 `category`/`slot`/`polarity`/`confidence` 四列（默认 `other`/`''`/`''`/NULL），
-  建部分索引 `idx_edges_fact_profile(from_id, category, slot) WHERE type='fact'` 与
-  `entity_merges(merge_id, source_id, target_id, decision, reason, score, merged_at, metadata)`。
-- v6→v7 迁移：`store.connect` 启动时先 `VACUUM INTO` 备份为 `<stem>.pre-v7-<stamp>.sqlite`，
-  给 `memory_edges(type='fact')` 增 `anchor_worthy`/`anchor_reason`/`functional` 列与部分索引
-  `idx_edges_fact_anchor`。
-- v7→v8 迁移：`store.connect` 启动时先 `VACUUM INTO` 备份为 `<stem>.pre-v8-<stamp>.sqlite`，
-  给 `anchors.role` 与 `entity_aliases.role/source` 加列。
+- 冷层 Qdrant payload 写入 `scope_id`、`owner_scope_id`、`visibility_scope_id` 与 `protected`；SQLite 冷层投影 `node_meta` 保留 `protected`，按 `metadata.point_id` / `node_id` 解析节点，热度更新使用原始 point id。
 - 受控枚举在 `services/memory/facts.py`：category 为 `profile|relation|preference|device|task_meta|technical|other`
   （前四类为 personal）；slot 为 `residence|spouse|birthday|employer|occupation|preference|''`，
   单值槽位 `residence/spouse/birthday/employer/occupation` 写入时关闭同槽旧边，多值谓词并存；
@@ -217,12 +199,6 @@
 | `memory_network_rollback.py` | 从备份整库恢复（先 DELETE 再导入） |
 | `memory_centroids.py` | 用现役嵌入模型重算质心（`VACUUM INTO` 备份，`--dry-run`） |
 | `memory_brain_eval.py` | 拓扑评估（孤立率、分量、直径、检索延迟） |
-| `backfill_memory_anchors.py` | 锚点别名补齐、默认自我锚点、晋升与向量回填（自动备份，`--dry-run`） |
-| `migrate_memory_self.py` | 自我锚点 v8 迁移：合并分裂自我锚点/身份别名并分类别名来源（自动备份，`--dry-run`、分页游标） |
-| `backfill_memory_facts.py` | 事实四列分类、历史记忆事实抽取、实体归并审计（自动备份，`--dry-run`） |
-| `backfill_fact_embeddings.py` | 强锚点事实嵌入预热/抽查：默认 dry-run 只读，`--apply` 前 `VACUUM INTO` 备份 `pre-fact-embeddings-*`，按模型身份与文本哈希跳过就绪事实，`--force` 重算，幂等 |
-| `backfill_anchor_summaries.py` | 锚点画像摘要预热/回填/状态：默认 dry-run 只读，`--apply` 前 `VACUUM INTO` 备份 `pre-anchor-summary-*`，`--force` 全量重算，`--cursor` 分页，`--status` 输出 DB 统计，幂等 |
-| `backfill_cold_fact.py` | 冷层节点 `metadata.fact` 从冷层 Qdrant `payload.content` 回填（默认 dry-run，`--apply` 前备份 `<db>.bak-<时间戳>`，按 `point_id`/`legacy_ids` 匹配，幂等） |
 | `review_entity_merges.py` | 实体合并候选审查：`summary`/`list` 分页筛选、`approve`/`reject` 单条处理、`reject-blocked --apply` 批量拒绝确定性阻断候选（写入前自动 `VACUUM INTO` 备份为 `<stem>.pre-merge-review-<时间戳>.sqlite`） |
 
 运维脚本经 gateway `core.config` 读取配置（显式 env 可覆盖 `QDRANT_PATH`、`QDRANT_URL`、`QDRANT_API_KEY`、`GATEWAY_HOME`、`EMBEDDER_MODEL`）；共享 Qdrant 模式下冷/热 collection 带 `t_<slug>_<sha256(tenant_id NUL root)[:8]>` 命名空间，取值优先级与 embedder 目录见 `contracts/config.json` 与 `contracts/memory.json`，禁止绕过统一入口另读配置文件。

@@ -61,12 +61,12 @@ class ObservabilityTamperTests(unittest.TestCase):
             any("forbidden field outside controlled_fields" in p for p in problems)
         )
 
-    def test_missing_conventions_legacy_event(self) -> None:
+    def test_missing_conventions_logging_event(self) -> None:
         def mutate(_observability: dict[str, Any], conventions: dict[str, Any]) -> None:
             conventions["logging"]["fields"].pop("error_log")
 
         problems = self._check(mutate)
-        self.assertTrue(any("legacy_logging_events" in p for p in problems))
+        self.assertTrue(any("conventions_logging_events" in p for p in problems))
 
     def test_ghost_events_channel(self) -> None:
         def mutate(observability: dict[str, Any], _conventions: dict[str, Any]) -> None:

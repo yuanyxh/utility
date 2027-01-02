@@ -108,8 +108,8 @@ enum GatewayConfigWriter {
         )
         server["mcp"] = mcpPayload
         guard let proxy = config.modelProxy else {
-            server["proxy"] = strippingLegacyProxyURL(
-                merge(existing?["proxy"], .object(["enabled": .bool(false)]))
+            server["proxy"] = merge(
+                existing?["proxy"], .object(["enabled": .bool(false)])
             )
             return server
         }
@@ -132,15 +132,8 @@ enum GatewayConfigWriter {
                 "pricing": encoded(proxy.pricing, fallback: .object([:])),
             ])
         )
-        server["proxy"] = strippingLegacyProxyURL(proxyPayload)
+        server["proxy"] = proxyPayload
         return server
-    }
-
-    private static func strippingLegacyProxyURL(_ payload: ConfigValue) -> ConfigValue {
-        guard case .object(var map) = payload else { return payload }
-        map.removeValue(forKey: "url")
-        map.removeValue(forKey: "clientAccel")
-        return .object(map)
     }
 
     static func mergeMemory(

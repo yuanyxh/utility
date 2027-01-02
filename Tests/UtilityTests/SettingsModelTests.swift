@@ -425,7 +425,6 @@ final class SettingsModelTests: XCTestCase {
 
     func testMergeUnknownKeysPreservesNestedAndRespectsDynamicMaps() {
         let original: ConfigValue = .object([
-            "ai": .object(["baseURL": .string("http://legacy"), "apiKey": .string("sk-legacy")]),
             "search": .object(["runtime": .object(["parallel": .bool(false), "legacyExtra": .string("keep")])]),
             "rss": .object([
                 "daily": .object(["quality": .object(["threshold": .int(60), "mode": .string("replace")])])
@@ -444,7 +443,6 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["threshold"], .int(70))
         XCTAssertEqual(merged["rss"]?["daily"]?["quality"]?["mode"], .string("replace"))
         XCTAssertEqual(merged["mcp"]?["unknownNested"], .int(1))
-        XCTAssertNil(merged["ai"])
         XCTAssertEqual(merged["mcp"]?["synonyms"]?["new"], .string("here"))
         XCTAssertNil(merged["mcp"]?["synonyms"]?["old"])
     }
@@ -720,58 +718,6 @@ final class SettingsModelTests: XCTestCase {
                 L10n.Settings.errorInvalidFormat(
                     field: L10n.Settings.errorItemField(
                         field: L10n.Settings.fieldAdapterTranscriptEnd, index: 3))))
-    }
-
-    func testLegacyClientAccelMigratesIntoBuiltinAdapter() throws {
-        let template = try XCTUnwrap(ConfigManager.bundledTemplateValue())
-        let legacy = try ConfigValue.loadYAML(
-            """
-            modelProxy:
-              classifierModel: cls
-              clientAccel:
-                enabled: false
-                clients:
-                  - name: old-client
-                    userAgentContains: [old-agent]
-                    headerPresent: [x-old]
-            """)
-        let migrated = ConfigManager.migratingLegacyAdapters(legacy, template: template)
-        let yaml = try migrated.yamlString(sortedKeys: false)
-        let decoded = try YAMLDecoder().decode(AppConfig.self, from: Data(yaml.utf8))
-        let adapters = try XCTUnwrap(decoded.modelProxy?.classifierAdapters)
-        let builtin = try XCTUnwrap(adapters.first(where: { $0.builtin }))
-        XCTAssertFalse(builtin.enabled)
-        XCTAssertTrue(builtin.clients.contains(where: { $0.name == "old-client" }))
-        XCTAssertTrue(builtin.clients.contains(where: { $0.name == "claude-code:user-agent" }))
-
-        var replaceLegacy = try ConfigValue.loadYAML(
-            """
-            modelProxy:
-              clientAccel:
-                replaceDefaults: true
-                clients:
-                  - name: only-client
-                    userAgentContains: [only]
-            """)
-        replaceLegacy = ConfigManager.migratingLegacyAdapters(
-            replaceLegacy, template: template)
-        let replaceYaml = try replaceLegacy.yamlString(sortedKeys: false)
-        let replaceConfig = try YAMLDecoder().decode(
-            AppConfig.self, from: Data(replaceYaml.utf8))
-        let replaced = try XCTUnwrap(
-            replaceConfig.modelProxy?.classifierAdapters.first(where: { $0.builtin }))
-        XCTAssertEqual(replaced.clients.map(\.name), ["only-client"])
-
-        let custom = try ConfigValue.loadYAML(
-            """
-            modelProxy:
-              classifierAdapters:
-                - id: custom
-                  name: Custom
-                  apiFormat: openai
-            """)
-        XCTAssertEqual(
-            ConfigManager.migratingLegacyAdapters(custom, template: template), custom)
     }
 
     func testClassifierAdapterOpenAIHelperDefaultsAndValidation() throws {

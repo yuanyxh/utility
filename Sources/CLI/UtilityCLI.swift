@@ -18,7 +18,6 @@ struct UtilityCLI: ParsableCommand {
             WorkspaceCommand.self,
             ArchiveCheckCommand.self,
             SetupCheckCommand.self,
-            ConfigCommand.self,
             GraphCommand.self,
             SettingsCheckCommand.self,
         ],

@@ -36,19 +36,7 @@ public final class ConfigManager {
         }
         let data = try Data(contentsOf: configFile)
         let decoder = YAMLDecoder()
-        if let text = String(data: data, encoding: .utf8),
-            let raw = try? ConfigValue.loadYAML(text),
-            let template = Self.bundledTemplateValue()
-        {
-            let migrated = Self.migratingLegacyAdapters(raw, template: template)
-            if migrated != raw, let yaml = try? migrated.yamlString(sortedKeys: false) {
-                config = try decoder.decode(AppConfig.self, from: Data(yaml.utf8))
-            } else {
-                config = try decoder.decode(AppConfig.self, from: data)
-            }
-        } else {
-            config = try decoder.decode(AppConfig.self, from: data)
-        }
+        config = try decoder.decode(AppConfig.self, from: data)
         try GatewayConfigWriter.write(config)
         L10n.setup()
         EventBus.shared.publish(AppEvent.configDidLoad)
@@ -96,15 +84,6 @@ public final class ConfigManager {
         "mcp.synonyms", "mcp.toolDefaults",
     ]
 
-    /// Legacy keys no longer modeled by Swift; dropped on save instead of kept as unknown.
-    private static let removedLegacyPaths: Set<String> = [
-        "ai.baseURL", "ai.apiKey", "modelProxy.clientAccel",
-    ]
-
-    static func strippingRemovedKeys(_ value: ConfigValue) -> ConfigValue {
-        strippedRemovedKeys(value, path: "") ?? .object([:])
-    }
-
     static func bundledTemplateValue() -> ConfigValue? {
         guard
             let url = Bundle.module.url(
@@ -115,100 +94,10 @@ public final class ConfigManager {
         return try? ConfigValue.loadYAML(text)
     }
 
-    /// Adds built-in safety-classifier adapters to configs that predate the adapter list.
-    /// Legacy `modelProxy.clientAccel` entries are carried into the built-in adapter.
-    static func migratingLegacyAdapters(
-        _ original: ConfigValue, template: ConfigValue
-    ) -> ConfigValue {
-        guard case .object(var root) = original,
-            case .object(var proxy)? = root["modelProxy"],
-            proxy["classifierAdapters"] == nil,
-            case .object(let templateRoot) = template,
-            case .object(let templateProxy)? = templateRoot["modelProxy"],
-            case .array(var adapters)? = templateProxy["classifierAdapters"]
-        else { return original }
-        let legacy: [String: ConfigValue]
-        if case .object(let map)? = proxy["clientAccel"] {
-            legacy = map
-        } else {
-            legacy = [:]
-        }
-        let legacyDisabled = legacy["enabled"] == .bool(false)
-        let replaceDefaults = legacy["replaceDefaults"] == .bool(true)
-        let legacyClients: [ConfigValue]
-        if case .array(let values)? = legacy["clients"] {
-            legacyClients = values.filter {
-                if case .object = $0 { return true }
-                return false
-            }
-        } else {
-            legacyClients = []
-        }
-        for index in adapters.indices {
-            guard case .object(var adapter) = adapters[index] else { continue }
-            guard adapter["builtin"] == .bool(true) else {
-                adapters[index] = .object(adapter)
-                continue
-            }
-            if legacyDisabled {
-                adapter["enabled"] = .bool(false)
-            }
-            var existing: [ConfigValue]
-            if case .array(let values)? = adapter["clients"] {
-                existing = values
-            } else {
-                existing = []
-            }
-            if replaceDefaults {
-                existing = legacyClients
-            } else {
-                let existingNames = Set(
-                    existing.compactMap { item -> String? in
-                        guard case .object(let map) = item, case .string(let name)? = map["name"]
-                        else { return nil }
-                        return name
-                    })
-                for client in legacyClients {
-                    if case .object(let map) = client, case .string(let name)? = map["name"],
-                        existingNames.contains(name)
-                    {
-                        continue
-                    }
-                    existing.append(client)
-                }
-            }
-            adapter["clients"] = .array(existing)
-            adapters[index] = .object(adapter)
-        }
-        proxy["classifierAdapters"] = .array(adapters)
-        root["modelProxy"] = .object(proxy)
-        return .object(root)
-    }
-
     static func mergeUnknownKeys(
         _ updated: ConfigValue, original: ConfigValue, path: String,
     ) -> ConfigValue {
-        let merged = original.merging(updated, dynamicMapPaths: dynamicMapPaths, path: path)
-        return strippedRemovedKeys(merged, path: path) ?? .object([:])
-    }
-
-    private static func strippedRemovedKeys(_ value: ConfigValue, path: String) -> ConfigValue? {
-        guard case .object(var map) = value else { return value }
-        var removed = false
-        for (key, child) in Array(map) {
-            let childPath = path.isEmpty ? key : "\(path).\(key)"
-            if removedLegacyPaths.contains(childPath) {
-                map.removeValue(forKey: key)
-                removed = true
-            } else if let stripped = strippedRemovedKeys(child, path: childPath) {
-                map[key] = stripped
-            } else {
-                map.removeValue(forKey: key)
-                removed = true
-            }
-        }
-        if removed, map.isEmpty, !path.isEmpty { return nil }
-        return .object(map)
+        return original.merging(updated, dynamicMapPaths: dynamicMapPaths, path: path)
     }
 
     private func mergedWithUnknownKeys(_ encoded: String) throws -> String {
@@ -335,14 +224,6 @@ public final class ConfigManager {
 
     private static func decodeConfigWithMigrations(_ data: Data) -> AppConfig? {
         let decoder = YAMLDecoder()
-        guard let text = String(data: data, encoding: .utf8),
-            let raw = try? ConfigValue.loadYAML(text),
-            let template = bundledTemplateValue()
-        else { return try? decoder.decode(AppConfig.self, from: data) }
-        let migrated = migratingLegacyAdapters(raw, template: template)
-        if migrated != raw, let yaml = try? migrated.yamlString(sortedKeys: false) {
-            return try? decoder.decode(AppConfig.self, from: Data(yaml.utf8))
-        }
         return try? decoder.decode(AppConfig.self, from: data)
     }
 

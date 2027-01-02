@@ -35,20 +35,6 @@ utility --dir ~/projects/demo -a claude
 - 启动后同步项目图、监听文件变更，并向 Agent 子进程导出 `MCP_PORT` 与 `MINO_BRAIN_MCP_PORT`
 - 退出时停止 watcher 与索引器
 
-## 配置：`config`
-
-```bash
-utility config --migrate --dry-run
-utility config --migrate
-```
-
-| 选项 | 说明 |
-| --- | --- |
-| `--migrate` | 把默认模板新增的键合并进 `config.yaml`，并把浮点科学计数法改写为十进制 |
-| `--dry-run` | 只打印变更，不写文件 |
-
-输出 `added <键>` 与 `missing=<数量>`；写入时生成 `config.yaml.bak`。
-
 ## RSS：`rss`
 
 ```bash

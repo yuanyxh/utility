@@ -8,13 +8,6 @@
 - 网关配置：`~/.config/utility/agent-gateway.yaml`，由宿主根据相关配置项自动生成并写入，通常无需手动编辑
 - 默认值唯一来源：`Sources/Resources/default-config.yaml`，用户配置只做覆盖
 - 设置窗口保存时整份重写 `config.yaml` 并生成 `config.yaml.bak`，YAML 注释会丢失，未知顶层键会保留
-- 升级后补齐新版本新增的键并修正科学计数法标量：
-
-```bash
-"$(swift build --show-bin-path)/utility" config --migrate --dry-run
-"$(swift build --show-bin-path)/utility" config --migrate
-```
-
 ## 设置窗口
 
 设置窗口左侧有 15 个分类，覆盖全部配置键：

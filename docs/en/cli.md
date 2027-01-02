@@ -37,20 +37,6 @@ utility --dir ~/projects/demo -a claude
 - Syncs the project graph, watches file changes, and exports `MCP_PORT` and `MINO_BRAIN_MCP_PORT` to the agent subprocess
 - Stops the watcher and indexer on exit
 
-## Config: `config`
-
-```bash
-utility config --migrate --dry-run
-utility config --migrate
-```
-
-| Option | Description |
-| --- | --- |
-| `--migrate` | Merge new default keys into `config.yaml` and rewrite scientific-notation scalars as decimals |
-| `--dry-run` | Print changes without writing |
-
-Prints `added <key>` lines and `missing=<count>`; writing creates `config.yaml.bak`.
-
 ## RSS: `rss`
 
 ```bash

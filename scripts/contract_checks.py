@@ -1340,13 +1340,13 @@ def check_observability(
             if name not in events.get(channel, {}):
                 problems.append(f"privacy controlled event unknown: {channel}.{name}")
     conventions_fields = conventions.get("logging", {}).get("fields", {})
-    legacy_events = payload.get("legacy_logging_events")
+    legacy_events = payload.get("conventions_logging_events")
     if not isinstance(legacy_events, list) or not legacy_events:
-        problems.append("legacy_logging_events missing or empty")
+        problems.append("conventions_logging_events missing or empty")
         legacy_events = []
     if set(conventions_fields) != set(legacy_events):
         problems.append(
-            "conventions.logging.fields events differ from legacy_logging_events: "
+            "conventions.logging.fields events differ from conventions_logging_events: "
             f"{sorted(set(conventions_fields) ^ set(legacy_events))}"
         )
     for name in legacy_events:

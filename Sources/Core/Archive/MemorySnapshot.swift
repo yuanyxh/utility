@@ -550,9 +550,7 @@ enum MemorySnapshotService {
     static func hotPath(coldRoot: URL, tag: String) -> URL {
         let name =
             GatewayMemoryContract.knownEmbedders.first { $0.tag == tag }?.hotRootName
-            ?? (tag == GatewayMemoryContract.legacyEmbedderTag
-                ? GatewayMemoryContract.hotCollectionBase
-                : "\(GatewayMemoryContract.hotCollectionBase)_\(tag)")
+            ?? "\(GatewayMemoryContract.hotCollectionBase)_\(tag)"
         return coldRoot.appendingPathComponent(name, isDirectory: true)
     }
 

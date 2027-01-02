@@ -246,20 +246,6 @@ final class MemorySnapshotTests: XCTestCase {
         XCTAssertEqual(gateway["memory"]?["qdrantPath"]?.stringValue, destination.path)
     }
 
-    func testHotPathUsesLegacyNameForDefaultTag() throws {
-        let cold = root.appendingPathComponent("qdrant", isDirectory: true)
-        XCTAssertEqual(
-            MemorySnapshotService.hotPath(coldRoot: cold, tag: GatewayMemoryContract.legacyEmbedderTag)
-                .lastPathComponent,
-            "mem0"
-        )
-        XCTAssertEqual(
-            MemorySnapshotService.hotPath(coldRoot: cold, tag: "custom").lastPathComponent,
-            "mem0_custom"
-        )
-        XCTAssertEqual(EmbedderSpecs.tag(for: ""), GatewayMemoryContract.defaultEmbedderTag)
-    }
-
     func testManifestStructureRejectsMissingContractFields() throws {
         let snapshot = try makeSnapshot()
         let manifestURL = snapshot.appendingPathComponent("manifest.json")
