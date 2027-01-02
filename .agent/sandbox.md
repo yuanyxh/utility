@@ -608,3 +608,25 @@
 - 结果：`REMAINING_SQLITE_ENTERPRISE_OK`，`WRITE_RC=0`、`VERIFY_RC=0`，Postgres 日志 0 ERROR / 0 WARNING，Python 日志 0 Traceback。
 - 实跑发现并修复五项真实缺陷：`lastval()` 在无 identity 序列会话中污染事务（改为仅对 identity 表调用并 savepoint 隔离）、并发初始化 `CREATE OR REPLACE FUNCTION` 竞态（`pg_advisory_xact_lock` 串行化）、`PRAGMA user_version` 返回文本导致迁移误判、`INSERT OR REPLACE` 仅支持静态主键表（改为动态读取 PG 主键）、显式 `BEGIN` 与 psycopg 隐式事务冲突告警。
 - 清理：VM 内 Postgres 已停止，临时目录与冲突 Cellar 目录移入 VM `~/.Trash`；宿主临时包与脚本移入宿主废纸篓；`lume stop` 后 `utility-env`/`macos-base-clean` 均 stopped 且保留。证据见 `agent-gateway/.agent/plans/2027-01-02-remaining-sqlite-enterprise/evidence/`。
+
+## 2027-01-02 投影扫描与清理性能隔离端到端（计划）
+
+- Level: virtual-machine（L3 隔离实跑）。复用 Lume `utility-env`，不新建 VM、不删除镜像。
+- 授权：用户 /goal「开始，改完 review(两轮)，虚拟机端到端验证，生产数据复制过去，实际跑！允许 LLM 调用」，覆盖 sandbox 默认「禁止复制生产数据/默认拒绝外联」；仅只读一致副本，宿主原件只读、哈希不变，不写生产、不重启生产服务。
+- 被测：agent-gateway 当前工作树 `src/`、`contracts/`、`tests/`。
+- 隔离对象：
+  - 数据：宿主生产 `memory_sync.sqlite`（约 2.3 GB）经 SQLite 只读 backup 生成一致副本，传至 VM 独立目录；生产原件前后比对 mtime/size/SHA-256。
+  - 端口与进程：VM 内独立 HOME 与隔离端口，不触达宿主 8613/9001 及运行中进程。
+  - 凭据与网络：VM 内仅 dummy key；真实 LLM 若需调用则经宿主内存桥接反向隧道，生产密钥不落 VM 磁盘、不进仓库与日志。
+- 验证路径：VM 内定向测试 → 生产副本 `prune_history(keep_days=5)` → 生产副本 `prune_history(keep_days=0)` 分批游标续跑与并发写锁探测 → `record_scan_seen_batch` 512 行实测 → 真实服务 `recall` 与 `expand_breakdown` 追踪、`websearch_engine` 诊断日志、上游 500 熔断/退避探针；记录命令、退出码与耗时。
+- 拆除与残留检查：VM 临时目录与宿主临时目录移入各自废纸篓，桥接/隧道进程停止，`lume stop utility-env`；确认生产原件哈希与宿主端口无变化。
+- 限制：不做真实 GUI 点击；真实模型输出存在偶发波动。
+
+### 运行记录（2027-01-02）
+
+- VM `utility-env`（SSH metadata=no，经 `SSH_ASKPASS` 密码认证直连 192.168.64.14）；宿主只读 backup 生成 `memory_sync.sqlite`（2.3 GB / 10,060,625 行）、`memory_graph.sqlite`（5,468 神经元 / 15,223 突触）、`qdrant_data`、`fastembed_cache` 一致副本传入 VM `/tmp/proj-perf-e2e`；生产配置脱敏为 dummy key，真实 LLM 经宿主内存桥接反向隧道 127.0.0.1:19199 提供。VM 依赖覆盖层对齐宿主锁文件（pydantic 2.14.4 / mcp 2.4.0 / mcp_types 2.4.0），未改 VM 全局环境。
+- 定向 unittest 211 tests OK。生产副本 `vm_e2e.py` rc=0：`prune_history(keep_days=5)` 0.035s 删 10,000 行；`keep_days=0` 游标续跑 104 轮清空 865 扫描 / 10,036,166 行，单轮最大 0.278s，保留 1 running + 1 最新 complete；写锁下 `_connection()` 0.001s；512 行批量写入 0.003s 且幂等；真实 LLM `mimo-v2.6-flash` 返回「1+1等于2。」。
+- 实跑发现并修复真实缺陷：`prune_history` 单批达 2000 行即 break，导致 `max_batches=5` 实际只跑 1 批；改为整轮 `call_started` 预算与多批推进，按实际删除行数判停滞，补回归测试 `test_prune_runs_multiple_batches_per_call`；修复后全门禁 rc=0（2837 tests OK, skipped=1）。
+- 真实服务隔离 HOME 启动 memory-worker / scheduler-worker / edge（19051）：`/health` ready，MCP `recall` 命中 4 条生产副本结果，`retrieval_trace` 实测 `expand_breakdown={"hot":155.95,"cold":8.36,"edges":0.0,"associated":78.16,"embed":1.69}`；`web_search.websearch` 返回 3 条真实结果且诊断日志为合法 JSON（≤4096 字符）。
+- 清理：VM 与宿主测试进程停止、桥接与隧道关闭，VM `/tmp/proj-perf-e2e` 与宿主临时目录分别移入各自废纸篓，`lume stop utility-env` 成功且 `utility-env`/`macos-base-clean` 均 stopped 保留；宿主 19199 无监听，8613/9001 为验证前既有进程。宿主生产 `agent-gateway.yaml` 哈希未变；生产 `memory_sync.sqlite` 在验证期间由运行中 gateway 自身扫描正常增长，本轮只读 backup 未写生产（state 中无本轮游标键）。
+- 证据：`.agent/plans/2027-01-02-projection-scan-prune-perf/evidence/vm-e2e.md`。
